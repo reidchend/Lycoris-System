@@ -1,0 +1,459 @@
+/// Repositorio de reportes de Hostelería: ocupación, ingresos y estadísticas.
+///
+/// Consultas agregadas sobre `hosteleria_reservas`, `habitaciones`,
+/// `tipos_habitacion` y `hosteleria_cuentas`.
+library;
+
+import '../../../core/models/hosteleria_models.dart';
+import '../../../core/models/pos_models.dart';
+import 'hostel_db_backend.dart';
+
+class HostelReporteRepository {
+  HostelReporteRepository(this._db);
+
+  final HostelDbBackend _db;
+
+  // -------------------------------------------------------------------
+  // Ocupación
+  // -------------------------------------------------------------------
+
+  /// % de ocupación por día en un rango.
+  ///
+  /// Para cada día: (habitaciones con reserva activa ese día / total habitaciones activas) * 100.
+  Future<List<OcupacionDia>> ocupacionPorDia({
+    required DateTime desde,
+    required DateTime hasta,
+  }) async {
+    final totalHabitaciones = await _db.executeSql(
+      'SELECT COUNT(*) AS total FROM habitaciones WHERE activo = 1',
+    );
+    final total = (totalHabitaciones.first['total'] as num?)?.toInt() ?? 0;
+    if (total == 0) return const [];
+
+    final rows = await _db.executeSql('''
+      SELECT
+        d.dia::date AS dia,
+        COUNT(DISTINCT r.habitacion_id) AS ocupadas
+      FROM generate_series(\$1, \$2, '1 day') AS d(dia)
+      LEFT JOIN hosteleria_reservas r
+        ON r.estado IN ('reservada', 'ocupada')
+        AND r.fecha_inicio <= d.dia::date
+        AND r.fecha_fin >= d.dia::date
+      GROUP BY d.dia
+      ORDER BY d.dia
+    ''', params: [
+      _fechaSql(desde),
+      _fechaSql(hasta),
+    ]);
+
+    return rows.map((r) {
+      final ocupadas = (r['ocupadas'] as num?)?.toInt() ?? 0;
+      final pct = total > 0 ? (ocupadas / total * 100) : 0.0;
+      return OcupacionDia(
+        dia: _parseDate(r['dia']) ?? desde,
+        totalHabitaciones: total,
+        ocupadas: ocupadas,
+        porcentaje: pct,
+      );
+    }).toList();
+  }
+
+  /// % de ocupación por semana (agrupando 7 días).
+  Future<List<OcupacionSemana>> ocupacionPorSemana({
+    required DateTime desde,
+    required DateTime hasta,
+  }) async {
+    final dias = await ocupacionPorDia(desde: desde, hasta: hasta);
+    final porSemana = <DateTime, List<OcupacionDia>>{};
+    for (final d in dias) {
+      final lunes = d.dia.subtract(Duration(days: d.dia.weekday - 1));
+      (porSemana[lunes] ??= []).add(d);
+    }
+    return porSemana.entries.map((e) {
+      final diasSemana = e.value;
+      final prom = diasSemana.isEmpty
+          ? 0.0
+          : diasSemana.map((d) => d.porcentaje).reduce((a, b) => a + b) /
+              diasSemana.length;
+      return OcupacionSemana(
+        semanaInicio: e.key,
+        promedioOcupacion: prom,
+        dias: diasSemana,
+      );
+    }).toList()
+      ..sort((a, b) => a.semanaInicio.compareTo(b.semanaInicio));
+  }
+
+  /// % de ocupación por mes.
+  Future<List<OcupacionMes>> ocupacionPorMes({
+    required DateTime desde,
+    required DateTime hasta,
+  }) async {
+    final dias = await ocupacionPorDia(desde: desde, hasta: hasta);
+    final porMes = <String, List<OcupacionDia>>{};
+    for (final d in dias) {
+      final key = '${d.dia.year}-${d.dia.month.toString().padLeft(2, '0')}';
+      (porMes[key] ??= []).add(d);
+    }
+    return porMes.entries.map((e) {
+      final diasMes = e.value;
+      final prom = diasMes.isEmpty
+          ? 0.0
+          : diasMes.map((d) => d.porcentaje).reduce((a, b) => a + b) /
+              diasMes.length;
+      final partes = e.key.split('-');
+      return OcupacionMes(
+        ano: int.parse(partes[0]),
+        mes: int.parse(partes[1]),
+        promedioOcupacion: prom,
+        dias: diasMes,
+      );
+    }).toList()
+      ..sort((a, b) =>
+          (a.ano * 12 + a.mes).compareTo(b.ano * 12 + b.mes));
+  }
+
+  // -------------------------------------------------------------------
+  // Ingresos
+  // -------------------------------------------------------------------
+
+  /// Ingresos por tipo de habitación en un rango.
+  ///
+  /// Suma los cargos de `hosteleria_cuentas` (tipo='deuda') vinculados a
+  /// reservas finalizadas/ocupadas, agrupados por `tipos_habitacion.nombre`.
+  Future<List<IngresoPorTipo>> ingresosPorTipo({
+    required DateTime desde,
+    required DateTime hasta,
+  }) async {
+    final rows = await _db.executeSql('''
+      SELECT
+        th.nombre AS tipo,
+        COUNT(DISTINCT r.id) AS estancias,
+        COALESCE(SUM(c.monto), 0) AS total
+      FROM hosteleria_cuentas c
+      JOIN hosteleria_reservas r ON r.id = c.reserva_id
+      JOIN habitaciones h ON h.id = r.habitacion_id
+      JOIN tipos_habitacion th ON th.id = h.tipo_id
+      WHERE c.tipo = 'deuda'
+        AND r.estado IN ('ocupada', 'finalizada')
+        AND r.fecha_inicio >= \$1 AND r.fecha_fin <= \$2
+      GROUP BY th.nombre
+      ORDER BY total DESC
+    ''', params: [_fechaSql(desde), _fechaSql(hasta)]);
+
+    return rows.map((r) => IngresoPorTipo(
+          tipo: r['tipo'] as String,
+          estancias: (r['estancias'] as num?)?.toInt() ?? 0,
+          total: (r['total'] as num?)?.toDouble() ?? 0.0,
+        )).toList();
+  }
+
+  /// Ingresos por modalidad (noche vs horas/OP).
+  Future<List<IngresoPorModalidad>> ingresosPorModalidad({
+    required DateTime desde,
+    required DateTime hasta,
+  }) async {
+    final rows = await _db.executeSql('''
+      SELECT
+        r.modalidad,
+        COUNT(DISTINCT r.id) AS estancias,
+        COALESCE(SUM(c.monto), 0) AS total
+      FROM hosteleria_cuentas c
+      JOIN hosteleria_reservas r ON r.id = c.reserva_id
+      WHERE c.tipo = 'deuda'
+        AND r.estado IN ('ocupada', 'finalizada')
+        AND r.fecha_inicio >= \$1 AND r.fecha_fin <= \$2
+      GROUP BY r.modalidad
+      ORDER BY total DESC
+    ''', params: [_fechaSql(desde), _fechaSql(hasta)]);
+
+    return rows.map((r) => IngresoPorModalidad(
+          modalidad: ModalidadEstancia.fromDb(r['modalidad'] as String?),
+          estancias: (r['estancias'] as num?)?.toInt() ?? 0,
+          total: (r['total'] as num?)?.toDouble() ?? 0.0,
+        )).toList();
+  }
+
+  /// Ingresos por día (para gráfico de línea).
+  Future<List<IngresoDia>> ingresosPorDia({
+    required DateTime desde,
+    required DateTime hasta,
+  }) async {
+    final rows = await _db.executeSql('''
+      SELECT
+        r.fecha_inicio::date AS dia,
+        COUNT(DISTINCT r.id) AS estancias,
+        COALESCE(SUM(c.monto), 0) AS total
+      FROM hosteleria_cuentas c
+      JOIN hosteleria_reservas r ON r.id = c.reserva_id
+      WHERE c.tipo = 'deuda'
+        AND r.estado IN ('ocupada', 'finalizada')
+        AND r.fecha_inicio >= \$1 AND r.fecha_fin <= \$2
+      GROUP BY r.fecha_inicio
+      ORDER BY r.fecha_inicio
+    ''', params: [_fechaSql(desde), _fechaSql(hasta)]);
+
+    return rows.map((r) => IngresoDia(
+          dia: _parseDate(r['dia']) ?? desde,
+          estancias: (r['estancias'] as num?)?.toInt() ?? 0,
+          total: (r['total'] as num?)?.toDouble() ?? 0.0,
+        )).toList();
+  }
+
+  /// KPIs principales del periodo.
+  Future<KpisPeriodo> kpisPeriodo({
+    required DateTime desde,
+    required DateTime hasta,
+  }) async {
+    final totalHabitaciones = await _db.executeSql(
+      'SELECT COUNT(*) AS total FROM habitaciones WHERE activo = 1',
+    );
+    final totalHab = (totalHabitaciones.first['total'] as num?)?.toInt() ?? 0;
+
+    final dias = await ocupacionPorDia(desde: desde, hasta: hasta);
+    final ocupacionPromedio = dias.isEmpty
+        ? 0.0
+        : dias.map((d) => d.porcentaje).reduce((a, b) => a + b) / dias.length;
+
+    final ingresosRows = await _db.executeSql('''
+      SELECT
+        COUNT(DISTINCT r.id) AS total_estancias,
+        COALESCE(SUM(c.monto), 0) AS ingresos_totales,
+        COALESCE(AVG(c.monto), 0) AS ticket_promedio
+      FROM hosteleria_cuentas c
+      JOIN hosteleria_reservas r ON r.id = c.reserva_id
+      WHERE c.tipo = 'deuda'
+        AND r.estado IN ('ocupada', 'finalizada')
+        AND r.fecha_inicio >= \$1 AND r.fecha_fin <= \$2
+    ''', params: [_fechaSql(desde), _fechaSql(hasta)]);
+    final ir = ingresosRows.first;
+    final totalEstancias = (ir['total_estancias'] as num?)?.toInt() ?? 0;
+    final ingresosTotales = (ir['ingresos_totales'] as num?)?.toDouble() ?? 0.0;
+    final ticketPromedio = (ir['ticket_promedio'] as num?)?.toDouble() ?? 0.0;
+
+    // RevPAR = Ingresos totales / (habitaciones * días del periodo)
+    final diasPeriodo = hasta.difference(desde).inDays + 1;
+    final revpar = totalHab > 0 && diasPeriodo > 0
+        ? ingresosTotales / (totalHab * diasPeriodo)
+        : 0.0;
+
+    // ADR = Ingresos totales / estancias
+    final adr = totalEstancias > 0 ? ingresosTotales / totalEstancias : 0.0;
+
+    return KpisPeriodo(
+      desde: desde,
+      hasta: hasta,
+      totalHabitaciones: totalHab,
+      diasPeriodo: diasPeriodo,
+      ocupacionPromedio: ocupacionPromedio,
+      totalEstancias: totalEstancias,
+      ingresosTotales: ingresosTotales,
+      adr: adr,
+      revpar: revpar,
+      ticketPromedio: ticketPromedio,
+    );
+  }
+
+  /// Top 10 huéspedes por gasto en el periodo.
+  Future<List<TopHuesped>> topHuespedes({
+    required DateTime desde,
+    required DateTime hasta,
+    int limit = 10,
+  }) async {
+    final rows = await _db.executeSql('''
+      SELECT
+        h.id AS huesped_id,
+        h.nombre,
+        COUNT(DISTINCT r.id) AS estancias,
+        COALESCE(SUM(c.monto), 0) AS total_gasto
+      FROM hosteleria_cuentas c
+      JOIN hosteleria_reservas r ON r.id = c.reserva_id
+      JOIN hosteleria_huespedes h ON h.id = r.huesped_id
+      WHERE c.tipo = 'deuda'
+        AND r.estado IN ('ocupada', 'finalizada')
+        AND r.fecha_inicio >= \$1 AND r.fecha_fin <= \$2
+      GROUP BY h.id, h.nombre
+      ORDER BY total_gasto DESC
+      LIMIT \$3
+    ''', params: [_fechaSql(desde), _fechaSql(hasta), limit]);
+
+    return rows.map((r) => TopHuesped(
+          huespedId: (r['huesped_id'] as num?)?.toInt() ?? 0,
+          nombre: r['nombre'] as String,
+          estancias: (r['estancias'] as num?)?.toInt() ?? 0,
+          totalGasto: (r['total_gasto'] as num?)?.toDouble() ?? 0.0,
+        )).toList();
+  }
+
+  /// Ingresos por grupo (empresas/eventos).
+  Future<List<IngresoPorGrupo>> ingresosPorGrupo({
+    required DateTime desde,
+    required DateTime hasta,
+  }) async {
+    final rows = await _db.executeSql('''
+      SELECT
+        g.id AS grupo_id,
+        g.nombre AS grupo,
+        COUNT(DISTINCT r.id) AS estancias,
+        COALESCE(SUM(c.monto), 0) AS total
+      FROM hosteleria_cuentas c
+      JOIN hosteleria_reservas r ON r.id = c.reserva_id
+      JOIN hosteleria_grupos g ON g.id = r.grupo_id
+      WHERE c.tipo = 'deuda'
+        AND r.estado IN ('ocupada', 'finalizada')
+        AND r.fecha_inicio >= \$1 AND r.fecha_fin <= \$2
+      GROUP BY g.id, g.nombre
+      ORDER BY total DESC
+    ''', params: [_fechaSql(desde), _fechaSql(hasta)]);
+
+    return rows.map((r) => IngresoPorGrupo(
+          grupoId: (r['grupo_id'] as num?)?.toInt() ?? 0,
+          grupo: r['grupo'] as String,
+          estancias: (r['estancias'] as num?)?.toInt() ?? 0,
+          total: (r['total'] as num?)?.toDouble() ?? 0.0,
+        )).toList();
+  }
+
+  String _fechaSql(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  DateTime? _parseDate(dynamic v) {
+    if (v == null) return null;
+    if (v is DateTime) return v;
+    return DateTime.tryParse(v.toString());
+  }
+}
+
+// -------------------------------------------------------------------
+// Modelos de reportes
+// -------------------------------------------------------------------
+
+class OcupacionDia {
+  const OcupacionDia({
+    required this.dia,
+    required this.totalHabitaciones,
+    required this.ocupadas,
+    required this.porcentaje,
+  });
+
+  final DateTime dia;
+  final int totalHabitaciones;
+  final int ocupadas;
+  final double porcentaje; // 0-100
+}
+
+class OcupacionSemana {
+  const OcupacionSemana({
+    required this.semanaInicio,
+    required this.promedioOcupacion,
+    required this.dias,
+  });
+
+  final DateTime semanaInicio; // lunes
+  final double promedioOcupacion;
+  final List<OcupacionDia> dias;
+}
+
+class OcupacionMes {
+  const OcupacionMes({
+    required this.ano,
+    required this.mes,
+    required this.promedioOcupacion,
+    required this.dias,
+  });
+
+  final int ano;
+  final int mes;
+  final double promedioOcupacion;
+  final List<OcupacionDia> dias;
+}
+
+class IngresoPorTipo {
+  const IngresoPorTipo({
+    required this.tipo,
+    required this.estancias,
+    required this.total,
+  });
+
+  final String tipo;
+  final int estancias;
+  final double total;
+}
+
+class IngresoPorModalidad {
+  const IngresoPorModalidad({
+    required this.modalidad,
+    required this.estancias,
+    required this.total,
+  });
+
+  final ModalidadEstancia modalidad;
+  final int estancias;
+  final double total;
+}
+
+class IngresoDia {
+  const IngresoDia({
+    required this.dia,
+    required this.estancias,
+    required this.total,
+  });
+
+  final DateTime dia;
+  final int estancias;
+  final double total;
+}
+
+class KpisPeriodo {
+  const KpisPeriodo({
+    required this.desde,
+    required this.hasta,
+    required this.totalHabitaciones,
+    required this.diasPeriodo,
+    required this.ocupacionPromedio,
+    required this.totalEstancias,
+    required this.ingresosTotales,
+    required this.adr,
+    required this.revpar,
+    required this.ticketPromedio,
+  });
+
+  final DateTime desde;
+  final DateTime hasta;
+  final int totalHabitaciones;
+  final int diasPeriodo;
+  final double ocupacionPromedio; // %
+  final int totalEstancias;
+  final double ingresosTotales;
+  final double adr; // Average Daily Rate
+  final double revpar; // Revenue Per Available Room
+  final double ticketPromedio;
+}
+
+class TopHuesped {
+  const TopHuesped({
+    required this.huespedId,
+    required this.nombre,
+    required this.estancias,
+    required this.totalGasto,
+  });
+
+  final int huespedId;
+  final String nombre;
+  final int estancias;
+  final double totalGasto;
+}
+
+class IngresoPorGrupo {
+  const IngresoPorGrupo({
+    required this.grupoId,
+    required this.grupo,
+    required this.estancias,
+    required this.total,
+  });
+
+  final int grupoId;
+  final String grupo;
+  final int estancias;
+  final double total;
+}

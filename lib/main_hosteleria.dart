@@ -5,19 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/errors/error_widget_app.dart';
 import 'core/logging/log_bridge.dart';
-import 'features/hosteleria/data/hostel_sqlite_backend.dart';
 import 'features/hosteleria/presentation/hosteleria_app.dart';
 
 /// Punto de entrada de Lycoris Hosteleria (independiente de inventario y POS).
 ///
-/// Usa SQLite local por defecto (archivo `.db` junto al ejecutable) para
-/// pruebas sin tocar la base de datos real de PostgreSQL.
+/// En **release mode** usa PostgreSQL compartido con el POS (si está configurado).
+/// En **debug mode** o sin Postgres configurado, usa SQLite local (`.db` junto al ejecutable).
 ///
 /// Build: `flutter build windows --release -t lib/main_hosteleria.dart`.
 void main() {
-  // Inicializar FFI de SQLite (requerido en desktop con sqflite_common_ffi).
-  SqliteDbBackend.initFFI();
-
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();

@@ -1,0 +1,144 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/data/postgres_providers.dart';
+import 'hostel_db_backend.dart';
+import 'hostel_db_notifier.dart';
+import 'hostel_postgres_backend.dart';
+import 'hostel_reporte_repository.dart';
+
+export 'hostel_reporte_repository.dart';
+
+/// Repositorio de reportes compartido.
+final hostelReporteRepoProvider = Provider<HostelReporteRepository?>((ref) {
+  final backend = ref.watch(hostelDbBackendProvider);
+  if (backend == null) return null;
+  return HostelReporteRepository(backend);
+});
+
+/// Rango de fechas para los reportes (por defecto mes actual).
+class ReporteRango {
+  const ReporteRango({required this.desde, required this.hasta});
+
+  final DateTime desde;
+  final DateTime hasta;
+
+  static ReporteRango mesActual() {
+    final ahora = DateTime.now();
+    final desde = DateTime(ahora.year, ahora.month, 1);
+    final hasta = DateTime(ahora.year, ahora.month + 1, 0);
+    return ReporteRango(desde: desde, hasta: hasta);
+  }
+
+  static ReporteRango semanaActual() {
+    final ahora = DateTime.now();
+    final desde = ahora.subtract(Duration(days: ahora.weekday - 1));
+    final hasta = desde.add(const Duration(days: 6));
+    return ReporteRango(
+        desde: DateTime(desde.year, desde.month, desde.day),
+        hasta: DateTime(hasta.year, hasta.month, hasta.day));
+  }
+
+  static ReporteRango anoActual() {
+    final ahora = DateTime.now();
+    return ReporteRango(
+        desde: DateTime(ahora.year, 1, 1),
+        hasta: DateTime(ahora.year, 12, 31));
+  }
+}
+
+/// Provider del rango seleccionado (estado local de la pantalla de reportes).
+final hostelReporteRangoProvider =
+    StateProvider<ReporteRango>((ref) => ReporteRango.mesActual());
+
+/// KPIs del periodo.
+final hostelKpisProvider = FutureProvider.autoDispose<KpisPeriodo>((ref) async {
+  final repo = ref.watch(hostelReporteRepoProvider);
+  final rango = ref.watch(hostelReporteRangoProvider);
+  if (repo == null) {
+    return KpisPeriodo(
+      desde: rango.desde,
+      hasta: rango.hasta,
+      totalHabitaciones: 0,
+      diasPeriodo: 0,
+      ocupacionPromedio: 0,
+      totalEstancias: 0,
+      ingresosTotales: 0,
+      adr: 0,
+      revpar: 0,
+      ticketPromedio: 0,
+    );
+  }
+  return repo.kpisPeriodo(desde: rango.desde, hasta: rango.hasta);
+});
+
+/// Ocupación por día.
+final hostelOcupacionDiaProvider =
+    FutureProvider.autoDispose<List<OcupacionDia>>((ref) async {
+  final repo = ref.watch(hostelReporteRepoProvider);
+  final rango = ref.watch(hostelReporteRangoProvider);
+  if (repo == null) return const [];
+  return repo.ocupacionPorDia(desde: rango.desde, hasta: rango.hasta);
+});
+
+/// Ocupación por semana.
+final hostelOcupacionSemanaProvider =
+    FutureProvider.autoDispose<List<OcupacionSemana>>((ref) async {
+  final repo = ref.watch(hostelReporteRepoProvider);
+  final rango = ref.watch(hostelReporteRangoProvider);
+  if (repo == null) return const [];
+  return repo.ocupacionPorSemana(desde: rango.desde, hasta: rango.hasta);
+});
+
+/// Ocupación por mes.
+final hostelOcupacionMesProvider =
+    FutureProvider.autoDispose<List<OcupacionMes>>((ref) async {
+  final repo = ref.watch(hostelReporteRepoProvider);
+  final rango = ref.watch(hostelReporteRangoProvider);
+  if (repo == null) return const [];
+  return repo.ocupacionPorMes(desde: rango.desde, hasta: rango.hasta);
+});
+
+/// Ingresos por tipo de habitación.
+final hostelIngresosPorTipoProvider =
+    FutureProvider.autoDispose<List<IngresoPorTipo>>((ref) async {
+  final repo = ref.watch(hostelReporteRepoProvider);
+  final rango = ref.watch(hostelReporteRangoProvider);
+  if (repo == null) return const [];
+  return repo.ingresosPorTipo(desde: rango.desde, hasta: rango.hasta);
+});
+
+/// Ingresos por modalidad.
+final hostelIngresosPorModalidadProvider =
+    FutureProvider.autoDispose<List<IngresoPorModalidad>>((ref) async {
+  final repo = ref.watch(hostelReporteRepoProvider);
+  final rango = ref.watch(hostelReporteRangoProvider);
+  if (repo == null) return const [];
+  return repo.ingresosPorModalidad(desde: rango.desde, hasta: rango.hasta);
+});
+
+/// Ingresos por día (para gráfico).
+final hostelIngresosPorDiaProvider =
+    FutureProvider.autoDispose<List<IngresoDia>>((ref) async {
+  final repo = ref.watch(hostelReporteRepoProvider);
+  final rango = ref.watch(hostelReporteRangoProvider);
+  if (repo == null) return const [];
+  return repo.ingresosPorDia(desde: rango.desde, hasta: rango.hasta);
+});
+
+/// Top huéspedes.
+final hostelTopHuespedesProvider =
+    FutureProvider.autoDispose<List<TopHuesped>>((ref) async {
+  final repo = ref.watch(hostelReporteRepoProvider);
+  final rango = ref.watch(hostelReporteRangoProvider);
+  if (repo == null) return const [];
+  return repo.topHuespedes(desde: rango.desde, hasta: rango.hasta);
+});
+
+/// Ingresos por grupo.
+final hostelIngresosPorGrupoProvider =
+    FutureProvider.autoDispose<List<IngresoPorGrupo>>((ref) async {
+  final repo = ref.watch(hostelReporteRepoProvider);
+  final rango = ref.watch(hostelReporteRangoProvider);
+  if (repo == null) return const [];
+  return repo.ingresosPorGrupo(desde: rango.desde, hasta: rango.hasta);
+});

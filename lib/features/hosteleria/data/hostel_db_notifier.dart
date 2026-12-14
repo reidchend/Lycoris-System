@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/postgres_providers.dart';
+import '../../../core/data/postgres_service.dart';
+import '../../../core/network/postgres_client.dart';
 import 'hostel_db_backend.dart';
 import 'hostel_postgres_backend.dart';
 import 'hostel_sqlite_init.dart';
@@ -28,7 +30,21 @@ class HostelDbStateNotifier extends StateNotifier<HostelDbBackend?> {
   final Ref _ref;
 
   Future<void> _inicializar() async {
-    final pg = _ref.read(postgresServiceProvider);
+    // En release mode, esperar a que el pool de PostgreSQL esté listo antes de
+    // decidir el backend. Esto evita que pg sea null porque el pool aún no
+    // resolvió (el provider es lazy). En debug mode no esperamos: usamos SQLite
+    // directamente para no bloquear la UI.
+    PostgresService? pg;
+    if (kReleaseMode) {
+      try {
+        final pool = await _ref.read(postgresPoolProvider.future);
+        pg = PostgresService(pool);
+      } catch (_) {
+        pg = null;
+      }
+    } else {
+      pg = _ref.read(postgresServiceProvider);
+    }
 
     // Producción: una sola base compartida con el POS. No se hace fallback
     // silencioso a SQLite con Postgres configurado para no partir los datos.
