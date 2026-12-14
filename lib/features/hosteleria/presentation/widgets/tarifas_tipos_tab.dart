@@ -90,6 +90,7 @@ class TarifasTiposTab extends ConsumerWidget {
                                 onPressed: () => _editar(context, ref, tipo),
                               ),
                             ],
+                          ),
                         ),
                       );
                     },
