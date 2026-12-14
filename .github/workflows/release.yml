@@ -150,6 +150,8 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+      - name: Instalar unzip (requerido por flutter-action en Windows)
+        run: choco install unzip -y
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -190,6 +192,8 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+      - name: Instalar unzip (requerido por flutter-action en Windows)
+        run: choco install unzip -y
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -230,6 +234,8 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+      - name: Instalar unzip (requerido por flutter-action en Windows)
+        run: choco install unzip -y
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
