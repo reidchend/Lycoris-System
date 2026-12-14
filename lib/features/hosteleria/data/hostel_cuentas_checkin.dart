@@ -37,7 +37,8 @@ class HostelCuentasCheckin {
     PagoCheckin? pago,
   }) async {
     final filas = await tx.executeSql(
-      'SELECT h.numero, COALESCE(t.costo, 0) AS costo FROM habitaciones h '
+      'SELECT h.numero, COALESCE(t.costo, 0) AS costo, COALESCE(t.costo_horas, 0) AS costo_horas '
+      'FROM habitaciones h '
       'LEFT JOIN tipos_habitacion t ON t.id = h.tipo_id '
       'WHERE h.id = \$1 LIMIT 1',
       params: [habitacionId],
@@ -50,12 +51,15 @@ class HostelCuentasCheckin {
       huespedId: huespedId,
       pago: pago,
     );
-    final costoUnitario = (filas.first['costo'] as num?)?.toDouble() ?? 0;
+    final costoNoche = (filas.first['costo'] as num?)?.toDouble() ?? 0;
+    final costoHoras = (filas.first['costo_horas'] as num?)?.toDouble() ?? 0;
     final numero = filas.first['numero'] ?? '';
-    final nochesCobradas =
-        modalidad == ModalidadEstancia.horas ? 1 : (noches < 1 ? 1 : noches);
-    final costo = costoUnitario * nochesCobradas;
-    final detalle = modalidad == ModalidadEstancia.horas
+    final esHoras = modalidad == ModalidadEstancia.horas;
+    final nochesCobradas = esHoras ? 1 : (noches < 1 ? 1 : noches);
+    // Noche: costo por noche * noches. OP: costo fijo por bloque OP (configurado en tipo).
+    final costoUnitario = esHoras ? costoHoras : costoNoche;
+    final costo = costoUnitario * (esHoras ? 1 : nochesCobradas);
+    final detalle = esHoras
         ? 'OP ${bloqueHoras ?? 3} h'
         : nochesCobradas > 1
             ? '$nochesCobradas noches'

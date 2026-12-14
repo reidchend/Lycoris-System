@@ -153,6 +153,11 @@ const List<({String tabla, String columna, String ddl})> _migracionesColumnas =
   ),
   (
     tabla: 'tipos_habitacion',
+    columna: 'costo_horas',
+    ddl: 'ALTER TABLE tipos_habitacion ADD COLUMN costo_horas REAL DEFAULT 0',
+  ),
+  (
+    tabla: 'tipos_habitacion',
     columna: 'activo',
     ddl: 'ALTER TABLE tipos_habitacion ADD COLUMN activo INTEGER DEFAULT 1',
   ),

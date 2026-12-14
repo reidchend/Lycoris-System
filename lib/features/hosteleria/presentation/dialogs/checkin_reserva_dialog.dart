@@ -455,7 +455,7 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
     setState(() => _cargandoPago = true);
     try {
       final metodos = await widget.repo.cuentas.metodosPago();
-      final costo = await widget.repo.costoPorHabitacion(_habitacion!.id);
+      final costo = await widget.repo.costoPorHabitacion(_habitacion!.id, modalidad: _modalidad);
       final tasa = await widget.repo.cuentas.tasaCambio();
       final tasaFecha = await widget.repo.cuentas.tasaCambioActualizadaEn();
       final anteriores = _titular.huespedId == null

@@ -5,7 +5,9 @@ import '../../../../core/models/pos_models.dart';
 import '../../data/hosteleria_providers.dart';
 import '../../data/hosteleria_repository.dart';
 
-/// Edita el costo que se cargará al hacer check-in en un tipo de habitación.
+/// Edita los costos que se cargarán al hacer check-in en un tipo de habitación.
+/// - Costo noche: para modalidad noche (se multiplica por noches)
+/// - Costo OP: para modalidad horas/OP (se cobra por bloque de horas)
 Future<bool> showCostoTipoDialog(
   BuildContext context, {
   required HosteleriaRepository repo,
@@ -33,26 +35,35 @@ class CostoTipoDialog extends ConsumerStatefulWidget {
 }
 
 class _CostoTipoDialogState extends ConsumerState<CostoTipoDialog> {
-  late final TextEditingController _ctrl;
+  late final TextEditingController _ctrlNoche;
+  late final TextEditingController _ctrlHoras;
   bool _guardando = false;
   String _error = '';
 
   @override
   void initState() {
     super.initState();
-    _ctrl = TextEditingController(text: widget.tipo.costo.toStringAsFixed(2));
+    _ctrlNoche = TextEditingController(text: widget.tipo.costo.toStringAsFixed(2));
+    _ctrlHoras = TextEditingController(text: widget.tipo.costoHoras.toStringAsFixed(2));
   }
 
   @override
   void dispose() {
-    _ctrl.dispose();
+    _ctrlNoche.dispose();
+    _ctrlHoras.dispose();
     super.dispose();
   }
 
   Future<void> _guardar() async {
-    final costo = double.tryParse(_ctrl.text.trim().replaceFirst(',', '.'));
-    if (costo == null || costo < 0) {
-      setState(() => _error = 'Ingrese un monto válido (0 o mayor).');
+    final costoNoche = double.tryParse(_ctrlNoche.text.trim().replaceFirst(',', '.'));
+    final costoHoras = double.tryParse(_ctrlHoras.text.trim().replaceFirst(',', '.'));
+
+    if (costoNoche == null || costoNoche < 0) {
+      setState(() => _error = 'Ingrese un costo nocturno válido (0 o mayor).');
+      return;
+    }
+    if (costoHoras == null || costoHoras < 0) {
+      setState(() => _error = 'Ingrese un costo OP válido (0 o mayor).');
       return;
     }
     setState(() {
@@ -60,7 +71,7 @@ class _CostoTipoDialogState extends ConsumerState<CostoTipoDialog> {
       _error = '';
     });
     try {
-      await widget.repo.actualizarCostoTipo(widget.tipo.id, costo);
+      await widget.repo.actualizarCostosTipo(widget.tipo.id, costoNoche, costoHoras);
       ref.invalidate(hostelTiposHabitacionProvider);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -76,23 +87,34 @@ class _CostoTipoDialogState extends ConsumerState<CostoTipoDialog> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return AlertDialog(
-      title: Text('Costo · ${widget.tipo.nombre}'),
+      title: Text('Costos · ${widget.tipo.nombre}'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Se cargará como deuda al hacer check-in en una habitación de este tipo.',
+            'Estos costos se cargan como deuda al hacer check-in según la modalidad.',
             style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
           TextField(
-            controller: _ctrl,
+            controller: _ctrlNoche,
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(
-              labelText: 'Costo por noche / OP',
-              border: const OutlineInputBorder(),
+              labelText: 'Costo por noche',
+              border: OutlineInputBorder(),
+              helperText: 'Se multiplica por noches en modalidad noche',
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrlHoras,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'Costo por bloque OP (horas)',
+              border: OutlineInputBorder(),
+              helperText: 'Se cobra por bloque (ej. 3h) en modalidad horas/OP',
             ),
           ),
           if (_error.isNotEmpty) ...[

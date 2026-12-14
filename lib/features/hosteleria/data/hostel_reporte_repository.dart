@@ -314,6 +314,121 @@ class HostelReporteRepository {
         )).toList();
   }
 
+  /// Reporte diario de huéspedes: check-ins, check-outs y huéspedes en casa
+  /// en un rango de fechas. Incluye todos los datos del huésped y estancia.
+  Future<List<HuespedDiario>> huespedesDiarios({
+    required DateTime desde,
+    required DateTime hasta,
+  }) async {
+    final rows = await _db.executeSql('''
+      SELECT
+        r.id AS reserva_id,
+        r.fecha_inicio,
+        r.fecha_fin,
+        r.hora_entrada,
+        r.hora_salida,
+        r.estado,
+        r.modalidad,
+        r.bloque_horas,
+        h.numero AS habitacion_numero,
+        th.nombre AS habitacion_tipo,
+        hues.id AS huesped_id,
+        hues.nombre AS huesped_nombre,
+        hues.apellido,
+        hues.tipo_documento,
+        hues.numero_documento,
+        hues.telefono,
+        hues.nacionalidad,
+        hues.notas AS huesped_notas,
+        r.notas AS reserva_notas,
+        r.grupo_id,
+        g.nombre AS grupo_nombre
+      FROM hosteleria_reservas r
+      JOIN habitaciones h ON h.id = r.habitacion_id
+      LEFT JOIN tipos_habitacion th ON th.id = h.tipo_id
+      JOIN hosteleria_huespedes hues ON hues.id = r.huesped_id
+      LEFT JOIN hosteleria_grupos g ON g.id = r.grupo_id
+      WHERE r.fecha_inicio <= \$2 AND r.fecha_fin >= \$1
+      ORDER BY r.fecha_inicio, h.numero
+    ''', params: [_fechaSql(desde), _fechaSql(hasta)]);
+
+    // Acompañantes y vehículos por reserva
+    final reservasIds = rows.map((r) => r['reserva_id'] as int).toSet();
+    final acompanantesPorReserva = <int, List<Map<String, dynamic>>>{};
+    final vehiculosPorReserva = <int, List<Map<String, dynamic>>>{};
+
+    if (reservasIds.isNotEmpty) {
+      final idsParams = reservasIds.map((e) => '\$${reservasIds.toList().indexOf(e) + 3}').join(', ');
+      final params = [_fechaSql(desde), _fechaSql(hasta), ...reservasIds];
+
+      final acompanantes = await _db.executeSql('''
+        SELECT p.reserva_id, h.id AS huesped_id, h.nombre, h.apellido,
+               h.tipo_documento, h.numero_documento, h.telefono, h.nacionalidad
+        FROM hosteleria_reserva_personas p
+        JOIN hosteleria_huespedes h ON h.id = p.huesped_id
+        WHERE p.reserva_id IN ($idsParams) AND p.rol = 'acompanante'
+        ORDER BY p.reserva_id, h.nombre
+      ''', params: params);
+
+      for (final a in acompanantes) {
+        final rid = a['reserva_id'] as int;
+        (acompanantesPorReserva[rid] ??= []).add(a);
+      }
+
+      final vehiculos = await _db.executeSql('''
+        SELECT reserva_id, placa, modelo
+        FROM hosteleria_vehiculos
+        WHERE reserva_id IN ($idsParams)
+        ORDER BY reserva_id, placa
+      ''', params: params);
+
+      for (final v in vehiculos) {
+        final rid = v['reserva_id'] as int;
+        (vehiculosPorReserva[rid] ??= []).add(v);
+      }
+    }
+
+    return rows.map((r) {
+      final reservaId = r['reserva_id'] as int;
+      return HuespedDiario(
+        reservaId: reservaId,
+        fechaInicio: _parseDate(r['fecha_inicio']) ?? DateTime.now(),
+        fechaFin: _parseDate(r['fecha_fin']) ?? DateTime.now(),
+        horaEntrada: _parseDate(r['hora_entrada']),
+        horaSalida: _parseDate(r['hora_salida']),
+        estado: r['estado'] as String? ?? '',
+        modalidad: r['modalidad'] as String? ?? 'noche',
+        bloqueHoras: (r['bloque_horas'] as num?)?.toInt(),
+        habitacionNumero: r['habitacion_numero'] as String? ?? '',
+        habitacionTipo: r['habitacion_tipo'] as String? ?? '',
+        huespedId: (r['huesped_id'] as num?)?.toInt() ?? 0,
+        huespedNombre: r['huesped_nombre'] as String? ?? '',
+        huespedApellido: r['apellido'] as String?,
+        huespedTipoDocumento: r['tipo_documento'] as String?,
+        huespedNumeroDocumento: r['numero_documento'] as String?,
+        huespedTelefono: r['telefono'] as String?,
+        huespedNacionalidad: r['nacionalidad'] as String?,
+        huespedNotas: r['huesped_notas'] as String?,
+        reservaNotas: r['reserva_notas'] as String?,
+        grupoId: (r['grupo_id'] as num?)?.toInt(),
+        grupoNombre: r['grupo_nombre'] as String?,
+        acompanantes: (acompanantesPorReserva[reservaId] ?? []).map((a) => AcompananteReporte(
+          huespedId: (a['huesped_id'] as num?)?.toInt() ?? 0,
+          nombre: a['nombre'] as String? ?? '',
+          apellido: a['apellido'] as String?,
+          tipoDocumento: a['tipo_documento'] as String?,
+          numeroDocumento: a['numero_documento'] as String?,
+          telefono: a['telefono'] as String?,
+          nacionalidad: a['nacionalidad'] as String?,
+        )).toList(),
+        vehiculos: (vehiculosPorReserva[reservaId] ?? []).map((v) => VehiculoReporte(
+          placa: v['placa'] as String? ?? '',
+          modelo: v['modelo'] as String?,
+        )).toList(),
+      );
+    }).toList();
+  }
+
   String _fechaSql(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
@@ -456,4 +571,109 @@ class IngresoPorGrupo {
   final String grupo;
   final int estancias;
   final double total;
+}
+
+/// Huésped en el reporte diario (titular de la reserva).
+class HuespedDiario {
+  const HuespedDiario({
+    required this.reservaId,
+    required this.fechaInicio,
+    required this.fechaFin,
+    this.horaEntrada,
+    this.horaSalida,
+    required this.estado,
+    required this.modalidad,
+    this.bloqueHoras,
+    required this.habitacionNumero,
+    required this.habitacionTipo,
+    required this.huespedId,
+    required this.huespedNombre,
+    this.huespedApellido,
+    this.huespedTipoDocumento,
+    this.huespedNumeroDocumento,
+    this.huespedTelefono,
+    this.huespedNacionalidad,
+    this.huespedNotas,
+    this.reservaNotas,
+    this.grupoId,
+    this.grupoNombre,
+    required this.acompanantes,
+    required this.vehiculos,
+  });
+
+  final int reservaId;
+  final DateTime fechaInicio;
+  final DateTime fechaFin;
+  final DateTime? horaEntrada;
+  final DateTime? horaSalida;
+  final String estado;
+  final String modalidad;
+  final int? bloqueHoras;
+  final String habitacionNumero;
+  final String habitacionTipo;
+  final int huespedId;
+  final String huespedNombre;
+  final String? huespedApellido;
+  final String? huespedTipoDocumento;
+  final String? huespedNumeroDocumento;
+  final String? huespedTelefono;
+  final String? huespedNacionalidad;
+  final String? huespedNotas;
+  final String? reservaNotas;
+  final int? grupoId;
+  final String? grupoNombre;
+  final List<AcompananteReporte> acompanantes;
+  final List<VehiculoReporte> vehiculos;
+
+  String get nombreCompleto =>
+      [huespedNombre, huespedApellido].where((s) => s != null && s.isNotEmpty).join(' ');
+
+  String get documento =>
+      huespedNumeroDocumento ?? huespedTipoDocumento ?? '';
+
+  String get modalidadLabel =>
+      modalidad == 'horas' ? 'OP ${bloqueHoras ?? 3}h' : 'Noche';
+
+  String get estadoLabel => switch (estado) {
+        'ocupada' => 'En casa',
+        'finalizada' => 'Finalizada',
+        'reservada' => 'Reservada',
+        'cancelada' => 'Cancelada',
+        _ => estado,
+      };
+}
+
+/// Acompañante en el reporte diario.
+class AcompananteReporte {
+  const AcompananteReporte({
+    required this.huespedId,
+    required this.nombre,
+    this.apellido,
+    this.tipoDocumento,
+    this.numeroDocumento,
+    this.telefono,
+    this.nacionalidad,
+  });
+
+  final int huespedId;
+  final String nombre;
+  final String? apellido;
+  final String? tipoDocumento;
+  final String? numeroDocumento;
+  final String? telefono;
+  final String? nacionalidad;
+
+  String get nombreCompleto =>
+      [nombre, apellido].where((s) => s != null && s.isNotEmpty).join(' ');
+}
+
+/// Vehículo en el reporte diario.
+class VehiculoReporte {
+  const VehiculoReporte({
+    required this.placa,
+    this.modelo,
+  });
+
+  final String placa;
+  final String? modelo;
 }

@@ -55,7 +55,7 @@ class HosteleriaRepository {
   /// Catálogo de tipos con capacidad y costo configurado.
   Future<List<TipoHabitacion>> getTiposHabitacion() async {
     final rows = await _db.executeSql(
-      'SELECT id, nombre, capacidad, COALESCE(costo, 0) AS costo, '
+      'SELECT id, nombre, capacidad, COALESCE(costo, 0) AS costo, COALESCE(costo_horas, 0) AS costo_horas, '
       'COALESCE(activo, 1) AS activo, creado_en, updated_at '
       'FROM tipos_habitacion ORDER BY nombre',
     );
@@ -63,18 +63,44 @@ class HosteleriaRepository {
   }
 
   /// Costo vigente de una habitación, para mostrarlo en el paso de pago.
-  Future<double> costoPorHabitacion(int habitacionId) async {
+  /// Si se pasa [modalidad], devuelve el costo según la modalidad:
+  /// - noche: costo por noche
+  /// - horas: costo por bloque OP (tarifa fija de OP configurada en el tipo)
+  Future<double> costoPorHabitacion(int habitacionId, {ModalidadEstancia? modalidad}) async {
     final rows = await _db.executeSql(
-      'SELECT COALESCE(t.costo, 0) AS costo FROM habitaciones h '
+      'SELECT COALESCE(t.costo, 0) AS costo, COALESCE(t.costo_horas, 0) AS costo_horas '
+      'FROM habitaciones h '
       'LEFT JOIN tipos_habitacion t ON t.id = h.tipo_id '
       'WHERE h.id = \$1 LIMIT 1',
       params: [habitacionId],
     );
     if (rows.isEmpty) return 0;
-    return (rows.first['costo'] as num?)?.toDouble() ?? 0;
+    final costoNoche = (rows.first['costo'] as num?)?.toDouble() ?? 0;
+    final costoHoras = (rows.first['costo_horas'] as num?)?.toDouble() ?? 0;
+    if (modalidad == ModalidadEstancia.horas) {
+      return costoHoras;
+    }
+    return costoNoche;
   }
 
-  /// Asigna el costo que se cargará en el check-in de ese tipo.
+  /// Asigna los costos que se cargarán en el check-in de ese tipo.
+  /// - [costoNoche]: para modalidad noche (se multiplica por noches)
+  /// - [costoHoras]: para modalidad horas/OP (se cobra por bloque de horas)
+  Future<void> actualizarCostosTipo(int id, double costoNoche, double costoHoras) async {
+    if (costoNoche < 0) {
+      throw ArgumentError.value(costoNoche, 'costoNoche', 'No puede ser negativo');
+    }
+    if (costoHoras < 0) {
+      throw ArgumentError.value(costoHoras, 'costoHoras', 'No puede ser negativo');
+    }
+    await _db.updateById('tipos_habitacion', id, {
+      'costo': costoNoche,
+      'costo_horas': costoHoras,
+    });
+  }
+
+  /// Compatibilidad: actualiza solo el costo nocturno.
+  /// Mantiene costo_horas leyendo el valor actual.
   Future<void> actualizarCostoTipo(int id, double costo) async {
     if (costo < 0) {
       throw ArgumentError.value(costo, 'costo', 'No puede ser negativo');

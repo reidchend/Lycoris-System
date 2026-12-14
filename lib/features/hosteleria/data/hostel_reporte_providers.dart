@@ -142,3 +142,12 @@ final hostelIngresosPorGrupoProvider =
   if (repo == null) return const [];
   return repo.ingresosPorGrupo(desde: rango.desde, hasta: rango.hasta);
 });
+
+/// Huéspedes diarios (check-ins, check-outs, en casa) con todos sus datos.
+final hostelHuespedesDiariosProvider =
+    FutureProvider.autoDispose<List<HuespedDiario>>((ref) async {
+  final repo = ref.watch(hostelReporteRepoProvider);
+  final rango = ref.watch(hostelReporteRangoProvider);
+  if (repo == null) return const [];
+  return repo.huespedesDiarios(desde: rango.desde, hasta: rango.hasta);
+});

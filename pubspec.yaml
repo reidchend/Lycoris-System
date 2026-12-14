@@ -35,6 +35,11 @@ dependencies:
   file_selector_web: ^0.9.5
   excel: ^4.0.6
   package_info_plus: ^9.0.1
+  # Impresión y PDF
+  printing: ^5.13.0
+  pdf: ^3.11.0
+  # Abrir archivos
+  open_file: ^3.5.0
   # Impresión térmica nativa (Windows): envía bytes ESC/POS raw a la impresora
   # vía RAW datatype. No tiene efecto en web/Android (se usa preview + diálogo).
   windows_printer: ^0.2.1

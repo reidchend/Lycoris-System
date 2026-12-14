@@ -106,6 +106,7 @@ class TipoHabitacion {
     required this.nombre,
     this.capacidad = 1,
     this.costo = 0,
+    this.costoHoras = 0,
     this.activo = true,
     this.creadoEn,
     this.updatedAt,
@@ -115,8 +116,12 @@ class TipoHabitacion {
   final String nombre;
   final int capacidad;
 
-  /// Precio asignado al tipo; se usa como cargo al hacer check-in.
+  /// Precio asignado al tipo; se usa como cargo al hacer check-in en modalidad noche.
   final double costo;
+
+  /// Precio por bloque de horas (OP) para modalidad horas. Se cobra por bloque configurado (ej. 3h).
+  final double costoHoras;
+
   final bool activo;
   final String? creadoEn;
   final DateTime? updatedAt;
@@ -126,6 +131,7 @@ class TipoHabitacion {
         nombre: m['nombre'] as String,
         capacidad: (m['capacidad'] as int?) ?? 1,
         costo: (m['costo'] as num?)?.toDouble() ?? 0,
+        costoHoras: (m['costo_horas'] as num?)?.toDouble() ?? 0,
         activo: (m['activo'] as int?) == 1,
         creadoEn: m['creado_en'] as String?,
         updatedAt: _parseDt(m['updated_at']),
@@ -136,6 +142,7 @@ class TipoHabitacion {
         'nombre': nombre.trim(),
         'capacidad': capacidad,
         'costo': costo,
+        'costo_horas': costoHoras,
         'activo': activo ? 1 : 0,
         'creado_en': creadoEn,
       };

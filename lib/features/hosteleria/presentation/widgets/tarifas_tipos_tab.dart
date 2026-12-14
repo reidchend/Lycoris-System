@@ -58,25 +58,38 @@ class TarifasTiposTab extends ConsumerWidget {
                               style:
                                   const TextStyle(fontWeight: FontWeight.w600)),
                           subtitle:
-                              Text('Capacidad: ${tipo.capacidad} persona(s)'),
+                              Text('Capacidad: ${tipo.capacidad} persona(s)  ·  Noche: ${formatoMoneda(tipo.costo)}  ·  OP: ${formatoMoneda(tipo.costoHoras)}'),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                formatoMoneda(tipo.costo),
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    color: scheme.primary),
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    'Noche: ${formatoMoneda(tipo.costo)}',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: scheme.primary,
+                                        fontSize: 12),
+                                  ),
+                                  Text(
+                                    'OP: ${formatoMoneda(tipo.costoHoras)}',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w500,
+                                        color: scheme.primary,
+                                        fontSize: 11),
+                                  ),
+                                ],
                               ),
                               const SizedBox(width: 8),
                               IconButton(
-                                tooltip: 'Editar costo',
+                                tooltip: 'Editar costos',
                                 icon: const Icon(Icons.edit_outlined),
                                 color: scheme.primary,
                                 onPressed: () => _editar(context, ref, tipo),
                               ),
                             ],
-                          ),
                         ),
                       );
                     },

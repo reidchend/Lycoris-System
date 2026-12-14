@@ -16,6 +16,7 @@ final List<String> hosteleriaSqliteSchema = [
       nombre TEXT NOT NULL,
       capacidad INTEGER DEFAULT 1,
       costo REAL DEFAULT 0,
+      costo_horas REAL DEFAULT 0,
       activo INTEGER DEFAULT 1,
       creado_en TEXT,
       updated_at TEXT

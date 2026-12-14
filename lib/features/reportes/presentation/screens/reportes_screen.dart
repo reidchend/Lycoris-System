@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../inventario/presentation/dialogs/libro_inventario_dialog.dart';
+import 'package:control_entradas_salidas/features/hosteleria/presentation/screens/huespedes_diarios_report_screen.dart';
 import 'ventas_report_screen.dart';
 import 'movimientos_report_screen.dart';
 import 'estadisticas_report_screen.dart';
@@ -101,6 +102,16 @@ class ReportesScreen extends ConsumerWidget {
                         subtitulo: 'Kardex mensual por periodo,\nentradas, ventas, salidas, ajustes y saldo',
                         color: Colors.indigo.shade700,
                         onTap: () => showLibroInventarioMensualDialog(context),
+                      ),
+                      _ReporteCard(
+                        icon: Icons.hotel_outlined,
+                        titulo: 'Huéspedes Diarios',
+                        subtitulo: 'Check-ins, check-outs, en casa,\nexportar Excel, imprimir PDF',
+                        color: Colors.teal.shade700,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const HuespedesDiariosReportScreen()),
+                        ),
                       ),
                     ],
                   ),
