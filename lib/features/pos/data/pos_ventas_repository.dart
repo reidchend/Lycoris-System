@@ -448,7 +448,7 @@ class PosVentasRepository {
         .select('id, huesped_id')
         .eq('habitacion_id', habitacionId)
         .eq('estado', 'ocupada')
-        .order('fecha_ingreso', ascending: false)
+        .order('fecha_inicio', ascending: false)
         .limit(1);
     if (resRows.isEmpty) {
       throw Exception(
