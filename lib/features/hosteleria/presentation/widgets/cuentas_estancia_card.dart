@@ -141,6 +141,22 @@ class _CuentasEstanciaCardState extends ConsumerState<CuentasEstanciaCard> {
     }
   }
 
+  /// Agrega un saldo a favor (crédito) al huésped de esta estancia.
+  Future<void> _nuevaFavor() async {
+    final resultado = await showCuentaNuevaDialog(
+      context,
+      repo: widget.repo,
+      huespedId: widget.reserva.huespedId,
+      reservaId: widget.reserva.id,
+      tipoInicial: CuentaTipo.favor,
+    );
+    if (resultado == null || !mounted) return;
+
+    ref.invalidate(hostelEstadoProvider);
+    ref.invalidate(hostelResumenesCuentasProvider);
+    await _cargar();
+  }
+
   Future<void> _pagar() async {
     final resumen = _resumen;
     if (resumen == null) return;
@@ -272,6 +288,12 @@ class _CuentasEstanciaCardState extends ConsumerState<CuentasEstanciaCard> {
                   onPressed: _nueva,
                   icon: const Icon(Icons.add, size: 16),
                   label: const Text('Agregar cargo'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton.tonalIcon(
+                  onPressed: () => _nuevaFavor(),
+                  icon: const Icon(Icons.account_balance_wallet, size: 16),
+                  label: const Text('Agregar a favor'),
                 ),
               ],
             ),
