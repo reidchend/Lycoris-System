@@ -150,7 +150,13 @@ class _HabitacionTileState extends State<HabitacionTile> {
                             colorDeuda.withValues(alpha: esOscuro ? 0.28 : 0.50),
                             scheme.surfaceContainer,
                           )
-                        : scheme.surface,
+                        : visual.label != 'Disponible'
+                            ? Color.alphaBlend(
+                                catColor.withValues(
+                                    alpha: esOscuro ? 0.08 : 0.10),
+                                scheme.surfaceContainer,
+                              )
+                            : scheme.surface,
                     borderRadius: BorderRadius.circular(12),
                     border: Border(
                       bottom: BorderSide(
