@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:control_entradas_salidas/core/models/habitacion_models.dart';
 import 'package:control_entradas_salidas/core/models/hosteleria_models.dart';
 import 'package:control_entradas_salidas/core/theme/app_theme.dart';
+import 'package:control_entradas_salidas/core/utils/formato_moneda.dart';
 import 'package:control_entradas_salidas/features/hosteleria/presentation/widgets/habitacion_grid.dart';
 
 void main() {
@@ -52,9 +53,10 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.textContaining('Deuda'), findsOneWidget);
+    expect(find.text(formatoMoneda(1234.56)), findsOneWidget);
     expect(find.text('Sale hoy'), findsOneWidget);
     expect(find.text('Ana Pérez'), findsOneWidget);
+    expect(find.text('03'), findsOneWidget);
 
     // Desmontar para cancelar el ticker periódico del grid.
     await tester.pumpWidget(const SizedBox());
@@ -109,6 +111,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Empresa XYZ'), findsOneWidget);
+    expect(find.text('05'), findsOneWidget);
 
     // Desmontar para cancelar el ticker periódico del grid.
     await tester.pumpWidget(const SizedBox());

@@ -65,8 +65,8 @@ void main() {
       ),
     );
 
-    final origen = tester.getCenter(find.text('HAB 01'));
-    final fin = tester.getCenter(find.text('HAB 02'));
+    final origen = tester.getCenter(find.text('01'));
+    final fin = tester.getCenter(find.text('02'));
     await tester.dragFrom(origen, fin - origen);
     await tester.pumpAndSettle();
 
@@ -122,7 +122,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('HAB 01'));
+    await tester.tap(find.text('01'));
     await tester.pumpAndSettle();
 
     expect(abierta?.id, habA.id);

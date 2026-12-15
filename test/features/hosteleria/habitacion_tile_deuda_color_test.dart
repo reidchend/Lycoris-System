@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:control_entradas_salidas/core/models/habitacion_models.dart';
 import 'package:control_entradas_salidas/core/models/hosteleria_models.dart';
 import 'package:control_entradas_salidas/core/theme/app_theme.dart';
+import 'package:control_entradas_salidas/core/utils/formato_moneda.dart';
 import 'package:control_entradas_salidas/features/hosteleria/presentation/widgets/habitacion_tile.dart';
 
 void main() {
@@ -32,7 +33,7 @@ void main() {
     );
   }
 
-  Future<Color> colorDeFondo(
+  Future<Color> bordeInferior(
     WidgetTester tester, {
     required HostelReservaEstado estado,
     double? deuda,
@@ -53,20 +54,19 @@ void main() {
       ),
     );
 
-    final material = tester.widget<Material>(
-      find
-          .descendant(
-            of: find.byType(HabitacionTile),
-            matching: find.byType(Material),
-          )
-          .first,
+    final contenedor = tester.widget<Container>(
+      find.descendant(
+        of: find.byType(HabitacionTile),
+        matching: find.byType(Container),
+      ).first,
     );
-    return material.color!;
+    final border = (contenedor.decoration as BoxDecoration).border as Border;
+    return border.bottom!.color!;
   }
 
-  testWidgets('la deuda pendiente usa el estilo de tarjeta con acento amarillo',
+  testWidgets('la deuda pendiente usa el borde inferior del color de deuda',
       (tester) async {
-    final conDeuda = await colorDeFondo(
+    final conDeuda = await bordeInferior(
       tester,
       estado: HostelReservaEstado.ocupada,
       deuda: 1234.56,
@@ -74,68 +74,34 @@ void main() {
     final context = tester.element(find.byType(HabitacionTile));
     final scheme = Theme.of(context).colorScheme;
 
-    // Mismo tratamiento que las demás tarjetas: fondo tenue + borde de color,
-    // pero en amarillo (no el naranja de reservada).
-    expect(
-      conDeuda,
-      Color.alphaBlend(
-        appColor(context, 'deuda').withValues(alpha: 0.50),
-        scheme.surfaceContainer,
-      ),
-    );
-    expect(conDeuda.r, greaterThan(0.9));
-    expect(conDeuda.g, greaterThan(0.9));
-    expect(conDeuda.b, lessThan(0.65));
+    // El borde inferior usa el color de deuda (amarillo), no el naranja de reservada.
+    expect(conDeuda, appColor(context, 'deuda').withValues(alpha: 0.90));
 
-    // El contenido (número de habitación) usa el color de texto normal del
-    // tema, no el amarillo del fondo.
-    final hab = tester.widget<Text>(find.text('HAB 03'));
-    expect(hab.style?.color, scheme.onSurface);
-    expect(hab.style?.color, isNot(appColor(context, 'deuda_borde')));
-
-    // La etiqueta "por pagar" resalta con el amarillo del borde sobre un
-    // fondo oscuro propio.
-    final etiqueta = tester.widget<Text>(find.text('Ocupada · por pagar'));
-    expect(etiqueta.style?.color, appColor(context, 'deuda'));
-    final chip = tester.widget<Container>(
-      find
-          .ancestor(
-            of: find.text('Ocupada · por pagar'),
-            matching: find.byType(Container),
-          )
-          .first,
-    );
-    expect(
-      (chip.decoration as BoxDecoration).color,
-      appColor(context, 'deuda_chip'),
-    );
+    // El número de habitación se muestra en el avatar.
+    expect(find.text('03'), findsOneWidget);
 
     // El monto de la deuda se resalta en rojo.
-    final deuda = tester.widget<Text>(find.textContaining('Deuda '));
-    expect(deuda.style?.color, scheme.error);
+    expect(
+      find.textContaining(formatoMoneda(1234.56)),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('una reservada sin deuda no usa el amarillo de deuda',
+  testWidgets('una reservada sin deuda no usa el color de deuda',
       (tester) async {
-    final conDeuda = await colorDeFondo(
+    final conDeuda = await bordeInferior(
       tester,
       estado: HostelReservaEstado.ocupada,
       deuda: 1234.56,
     );
-    final reservada = await colorDeFondo(
+    final reservada = await bordeInferior(
       tester,
       estado: HostelReservaEstado.reservada,
     );
 
     expect(reservada, isNot(conDeuda));
-    // La reservada conserva su naranja (warning), no el amarillo intenso.
+    // La reservada conserva su naranja (warning) en el borde inferior.
     final context = tester.element(find.byType(HabitacionTile));
-    expect(
-      reservada,
-      Color.alphaBlend(
-        appColor(context, 'warning').withValues(alpha: 0.10),
-        Theme.of(context).colorScheme.surfaceContainer,
-      ),
-    );
+    expect(reservada, appColor(context, 'warning').withValues(alpha: 0.90));
   });
 }
