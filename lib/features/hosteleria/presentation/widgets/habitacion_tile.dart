@@ -326,6 +326,10 @@ class _HabitacionTileState extends State<HabitacionTile> {
                           ),
                         ),
                       ],
+                      // Espacio reservado para la franja inferior del grupo
+                      // para que no tape el contenido (ej. "Sale hoy").
+                      if (hayGrupo)
+                        const SizedBox(height: 32),
                     ],
                   ),
                 ),
