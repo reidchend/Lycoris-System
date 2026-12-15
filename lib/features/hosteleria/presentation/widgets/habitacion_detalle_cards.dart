@@ -1,4 +1,4 @@
-/// Tarjetas de detalle de una habitación: estancia activa o estado operativo.
+﻿/// Tarjetas de detalle de una habitación: estancia activa o estado operativo.
 /// La estancia se compone de cabecera + datos para no concentrar toda la UI
 /// en un solo archivo.
 library;
@@ -17,11 +17,13 @@ class ReservaDetalleCard extends StatelessWidget {
     required this.habitacion,
     required this.reserva,
     this.onEditarTitular,
+    this.onAsignarGrupo,
   });
 
   final Habitacion habitacion;
   final HostelReserva reserva;
   final VoidCallback? onEditarTitular;
+  final VoidCallback? onAsignarGrupo;
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +34,7 @@ class ReservaDetalleCard extends StatelessWidget {
           habitacion: habitacion,
           reserva: reserva,
           onEditarTitular: onEditarTitular,
+          onAsignarGrupo: onAsignarGrupo,
         ),
         const SizedBox(height: 12),
         HabitacionDetalleDatos(reserva: reserva),

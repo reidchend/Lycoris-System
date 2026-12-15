@@ -1,4 +1,4 @@
-/// Cabecera visual del modal de estancia: habitación, estado y titular.
+﻿/// Cabecera visual del modal de estancia: habitación, estado y titular.
 library;
 
 import 'package:flutter/material.dart';
@@ -13,6 +13,7 @@ class HabitacionDetalleHeader extends StatelessWidget {
     required this.habitacion,
     required this.reserva,
     this.onEditarTitular,
+    this.onAsignarGrupo,
   });
 
   final Habitacion habitacion;
@@ -20,6 +21,9 @@ class HabitacionDetalleHeader extends StatelessWidget {
 
   /// Abre la edición de la ficha del huésped principal.
   final VoidCallback? onEditarTitular;
+
+  /// Abre la asignación/cambio de grupo de la estancia.
+  final VoidCallback? onAsignarGrupo;
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +35,7 @@ class HabitacionDetalleHeader extends StatelessWidget {
       habitacion.tipo,
       if (habitacion.maxPersonas > 0) 'cap. ${habitacion.maxPersonas}',
     ].whereType<String>().join(' · ');
+    final grupoNombre = (reserva.grupoNombre ?? '').trim();
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -125,6 +130,44 @@ class HabitacionDetalleHeader extends StatelessWidget {
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      InkWell(
+                        onTap: onAsignarGrupo,
+                        borderRadius: BorderRadius.circular(6),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.groups_2_outlined,
+                                size: 15,
+                                color: grupoNombre.isEmpty
+                                    ? scheme.onSurfaceVariant
+                                    : scheme.primary,
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  grupoNombre.isEmpty
+                                      ? 'Sin grupo (tocar para asignar)'
+                                      : 'Grupo: $grupoNombre',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: grupoNombre.isEmpty
+                                        ? scheme.onSurfaceVariant
+                                        : scheme.primary,
+                                    fontWeight: grupoNombre.isEmpty
+                                        ? FontWeight.w400
+                                        : FontWeight.w600,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],

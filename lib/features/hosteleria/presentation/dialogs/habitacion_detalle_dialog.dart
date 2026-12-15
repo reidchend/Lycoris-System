@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../../../../core/models/hosteleria_models.dart';
 import '../../../../core/models/pos_models.dart';
@@ -8,6 +8,7 @@ import '../widgets/cuentas_estancia_card.dart';
 import '../widgets/habitacion_detalle_cards.dart';
 import '../widgets/observacion_estancia_card.dart';
 import '../widgets/personas_estancia_card.dart';
+import 'asignar_grupo_dialog.dart';
 import 'checkin_reserva_dialog.dart';
 import 'editar_huesped_dialog.dart';
 import 'pagar_cuenta_dialog.dart';
@@ -93,6 +94,22 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
     }
   }
 
+  Future<void> _asignarGrupo() async {
+    final r = widget.reserva;
+    if (r == null) return;
+    final ok = await showAsignarGrupoDialog(
+      context,
+      repo: widget.repo,
+      reservaId: r.id,
+      grupoIdActual: r.grupoId,
+      grupoNombreActual: r.grupoNombre,
+    );
+    if (ok && mounted) {
+      // Cerrar para refrescar el grid (nombre/color de grupo) en el caller.
+      Navigator.pop(context, true);
+    }
+  }
+
   Future<void> _renovarEstancia() async {
     final r = widget.reserva;
     if (r == null) return;
@@ -156,9 +173,6 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
     }
   }
 
-  String _fmt(DateTime d) =>
-      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-
   @override
   Widget build(BuildContext context) {
     final hab = widget.habitacion;
@@ -173,9 +187,9 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
       _ => 'Detalle de habitación',
     };
     final ocupada = r != null && r.estado == HostelReservaEstado.ocupada;
+    final puedeAsignarGrupo =
+        r != null && r.estado != HostelReservaEstado.finalizada;
 
-    // Lado izquierdo: datos de la habitación/reserva y observación. El panel de
-    // cuentas va aparte, a la derecha, y se puede plegar.
     final detalles = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -185,6 +199,7 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
             habitacion: hab,
             reserva: r,
             onEditarTitular: _editarTitular,
+            onAsignarGrupo: puedeAsignarGrupo ? _asignarGrupo : null,
           ),
           const SizedBox(height: 12),
           PersonasEstanciaCard(
