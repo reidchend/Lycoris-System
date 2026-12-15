@@ -1,9 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/data/postgres_providers.dart';
-import 'hostel_db_backend.dart';
 import 'hostel_db_notifier.dart';
-import 'hostel_postgres_backend.dart';
 import 'hostel_reporte_repository.dart';
 
 export 'hostel_reporte_repository.dart';
@@ -150,4 +147,37 @@ final hostelHuespedesDiariosProvider =
   final rango = ref.watch(hostelReporteRangoProvider);
   if (repo == null) return const [];
   return repo.huespedesDiarios(desde: rango.desde, hasta: rango.hasta);
+});
+
+/// Reservas vendidas/ocupadas durante un turno de hostelería.
+final hostelReservasTurnoProvider =
+    FutureProvider.autoDispose.family<List<ReservaTurnoResumen>, ({int sesionId, DateTime desde, DateTime hasta})>((ref, args) async {
+  final repo = ref.watch(hostelReporteRepoProvider);
+  if (repo == null) return const [];
+  return repo.reservasDelTurno(
+    sesionId: args.sesionId,
+    desde: args.desde,
+    hasta: args.hasta,
+  );
+});
+
+/// Reservas activas con ingreso dado pero cuenta pendiente.
+final hostelCuentaPendienteProvider =
+    FutureProvider.autoDispose<List<ReservaCuentaPendiente>>((ref) async {
+  final repo = ref.watch(hostelReporteRepoProvider);
+  if (repo == null) return const [];
+  return repo.reservasConCuentaPendiente();
+});
+
+/// Historial cronológico de pagos del turno.
+final hostelPagosTurnoProvider = FutureProvider.autoDispose
+    .family<List<PagoTurnoResumen>,
+        ({int sesionId, DateTime desde, DateTime hasta})>((ref, args) async {
+  final repo = ref.watch(hostelReporteRepoProvider);
+  if (repo == null) return const [];
+  return repo.pagosDelTurno(
+    sesionId: args.sesionId,
+    desde: args.desde,
+    hasta: args.hasta,
+  );
 });

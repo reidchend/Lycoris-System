@@ -13,6 +13,7 @@ class HostelTopBar extends ConsumerWidget {
     required this.onSync,
     required this.onLogout,
     this.onConfig,
+    this.onMiTurno,
     this.onCerrarTurno,
     this.turnoId,
     this.aperturistaNombre,
@@ -26,6 +27,9 @@ class HostelTopBar extends ConsumerWidget {
 
   /// Si no es nulo, muestra el botón de Configuración (solo administradores).
   final VoidCallback? onConfig;
+
+  /// Abre el libro de ingreso / resumen del turno.
+  final VoidCallback? onMiTurno;
 
   /// Si no es nulo, muestra el botón para cerrar el turno (solo aperturista).
   final VoidCallback? onCerrarTurno;
@@ -130,6 +134,13 @@ class HostelTopBar extends ConsumerWidget {
             tooltip: 'Sincronizar',
             onPressed: onSync,
           ),
+          if (onMiTurno != null)
+            IconButton(
+              icon: const Icon(Icons.menu_book_outlined),
+              color: appColor(context, 'header_subtitle'),
+              tooltip: 'Libro de ingreso / Mi turno',
+              onPressed: onMiTurno,
+            ),
           IconButton(
             icon: Icon(modo == ThemeMode.dark
                 ? Icons.light_mode_outlined

@@ -18,6 +18,7 @@ import 'dialogs/hostel_cierre_turno_dialog.dart';
 import 'dialogs/hostel_reporte_generado_dialog.dart';
 import 'dialogs/nueva_reserva_dialog.dart';
 import 'hosteleria_config_screen.dart';
+import 'screens/hostel_turno_resumen_screen.dart';
 import 'widgets/cuentas_panel.dart';
 import 'widgets/grupos_panel.dart';
 import 'widgets/habitacion_grid.dart';
@@ -259,6 +260,11 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
                       ),
                     )
                 : null,
+            onMiTurno: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const HostelTurnoResumenScreen(),
+              ),
+            ),
           ),
           Expanded(
             child: _seccion == 0
