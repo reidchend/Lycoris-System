@@ -160,13 +160,31 @@ class _HistorialTurnoCard extends ConsumerWidget {
     if (turnosRepo == null) {
       return const SizedBox.shrink();
     }
-    return FutureBuilder(
-      future: turnosRepo.getSesionPorId(sesionId),
-      builder: (context, snapSesion) {
-        final sesion = snapSesion.data;
+
+    // Obtener datos de la sesión (abiertaEn / cerradaEn) de forma independiente
+    // al historial de reservas. Esto evita anidar ref.watch dentro de un
+    // FutureBuilder, que era la causa de que el historial se quedara
+    // cargando indefinidamente.
+    final sesionAsync = ref.watch(hostelSesionPorIdProvider(sesionId));
+
+    return sesionAsync.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 24),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      error: (e, _) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Text(
+          'Error cargando turno: $e',
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+      ),
+      data: (sesion) {
         final desde = _parseDate(sesion?.abiertaEn) ??
             DateTime.now().subtract(const Duration(hours: 12));
-        final hasta = _parseDate(sesion?.cerradaEn) ?? DateTime.now();
+        final hasta =
+            _parseDate(sesion?.cerradaEn) ?? DateTime.now();
+
         final async = ref.watch(hostelReservasTurnoProvider((
           sesionId: sesionId,
           desde: desde,

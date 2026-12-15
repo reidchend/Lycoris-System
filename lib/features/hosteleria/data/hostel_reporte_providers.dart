@@ -2,8 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'hostel_db_notifier.dart';
 import 'hostel_reporte_repository.dart';
+import 'hostel_turno_models.dart';
 
 export 'hostel_reporte_repository.dart';
+
+/// Turnos de hostelería (para acceso al repositorio de turnos desde providers
+/// de reportes).
+import 'hosteleria_providers.dart' show hostelTurnosRepoProvider;
 
 /// Repositorio de reportes compartido.
 final hostelReporteRepoProvider = Provider<HostelReporteRepository?>((ref) {
@@ -159,6 +164,16 @@ final hostelReservasTurnoProvider =
     desde: args.desde,
     hasta: args.hasta,
   );
+});
+
+/// Sesión de turno por ID (para mostrar datos del turno en el historial).
+/// Se usa para evitar anidar `ref.watch` dentro de un `FutureBuilder`, lo que
+/// puede hacer que el historial se quede cargando indefinidamente.
+final hostelSesionPorIdProvider =
+    FutureProvider.family<HostelSesion?, int>((ref, sesionId) async {
+  final repo = ref.watch(hostelTurnosRepoProvider);
+  if (repo == null) return null;
+  return repo.getSesionPorId(sesionId);
 });
 
 /// Reservas activas con ingreso dado pero cuenta pendiente.
