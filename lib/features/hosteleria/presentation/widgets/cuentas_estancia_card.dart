@@ -10,8 +10,12 @@ import '../../data/hosteleria_repository.dart';
 import '../../data/metodo_pago_models.dart';
 import '../dialogs/cuenta_nueva_dialog.dart';
 import '../dialogs/pagar_cuenta_dialog.dart';
+import '../dialogs/pagar_grupo_dialog.dart';
 import 'cuenta_item_card.dart';
 import 'pago_item_card.dart';
+
+/// Alcance del pago cuando la reserva pertenece a un grupo.
+enum _AlcancePago { soloEsta, todoElGrupo }
 
 /// Cuenta de una estancia: total claro y movimientos vinculados a esa reserva.
 class CuentasEstanciaCard extends ConsumerStatefulWidget {
@@ -164,6 +168,38 @@ class _CuentasEstanciaCardState extends ConsumerState<CuentasEstanciaCard> {
         .where((c) => c.esDeuda && c.pendiente && c.saldoPendiente > 0.005)
         .toList();
     if (deudas.isEmpty) return;
+
+    final grupoId = widget.reserva.grupoId;
+    if (grupoId != null) {
+      final alcance = await _preguntarAlcancePago();
+      if (!mounted) return;
+      if (alcance == null) return;
+      if (alcance == _AlcancePago.todoElGrupo) {
+        final resumenGrupo = await widget.repo.getGrupoResumen(grupoId);
+        if (!mounted) return;
+        if (resumenGrupo == null || !resumenGrupo.tieneDeuda) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                  content: Text('El grupo no tiene deudas pendientes.')),
+            );
+          }
+          return;
+        }
+        final ok = await showPagarGrupoDialog(
+          context,
+          repo: widget.repo,
+          resumen: resumenGrupo,
+        );
+        if (!ok || !mounted) return;
+        ref.invalidate(hostelEstadoProvider);
+        ref.invalidate(hostelResumenesCuentasProvider);
+        await _cargar();
+        return;
+      }
+      // _AlcancePago.soloEsta: continuar con el pago individual abajo.
+    }
+
     final cuentaCompleta =
         await widget.repo.cuentas.resumen(widget.reserva.huespedId);
     final ok = await showPagarCuentasDialog(
@@ -176,6 +212,35 @@ class _CuentasEstanciaCardState extends ConsumerState<CuentasEstanciaCard> {
     ref.invalidate(hostelEstadoProvider);
     ref.invalidate(hostelResumenesCuentasProvider);
     await _cargar();
+  }
+
+  /// Pregunta si se quiere pagar solo esta habitación o todo el grupo.
+  Future<_AlcancePago?> _preguntarAlcancePago() async {
+    return showDialog<_AlcancePago>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Pagar cuentas del grupo'),
+        content: Text(
+          'Esta habitación pertenece al grupo '
+          '"${widget.reserva.grupoNombre ?? ''}". '
+          '¿Desea pagar las cuentas de:',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, _AlcancePago.soloEsta),
+            child: const Text('Solo esta habitación'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, _AlcancePago.todoElGrupo),
+            child: const Text('Todas las habitaciones del grupo'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, null),
+            child: const Text('Cancelar'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _entregarSaldo() async {
