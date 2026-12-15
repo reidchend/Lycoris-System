@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/hostel_reporte_providers.dart';
 import '../../data/hostel_session.dart';
+import '../../data/hostel_turno_models.dart';
 import '../../data/hosteleria_providers.dart' show hostelTurnosRepoProvider;
 import 'huespedes_diarios_report_screen.dart';
 
@@ -157,29 +158,64 @@ class _HistorialTurnoCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final turnosRepo = ref.watch(hostelTurnosRepoProvider);
-    if (turnosRepo == null) {
-      return const SizedBox.shrink();
+    final reporteRepo = ref.watch(hostelReporteRepoProvider);
+
+    // Si no hay repositorios disponibles, mostrar mensaje claro en vez de
+    // quedarse cargando indefinidamente.
+    if (turnosRepo == null || reporteRepo == null) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.error_outline,
+                  size: 48, color: Theme.of(context).colorScheme.error),
+              const SizedBox(height: 12),
+              Text(
+                'Base de datos no disponible',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Las tablas de turnos de Hostelería aún no están inicializadas. '
+                'Iniciá sesión para crear el turno.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
-    // Obtener datos de la sesión (abiertaEn / cerradaEn) de forma independiente
-    // al historial de reservas. Esto evita anidar ref.watch dentro de un
-    // FutureBuilder, que era la causa de que el historial se quedara
-    // cargando indefinidamente.
-    final sesionAsync = ref.watch(hostelSesionPorIdProvider(sesionId));
+    return FutureBuilder<HostelSesion?>(
+      future: turnosRepo.getSesionPorId(sesionId),
+      builder: (context, snapSesion) {
+        if (snapSesion.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snapSesion.hasError) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text(
+              'Error cargando turno: ${snapSesion.error}',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          );
+        }
 
-    return sesionAsync.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 24),
-        child: Center(child: CircularProgressIndicator()),
-      ),
-      error: (e, _) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Text(
-          'Error cargando turno: $e',
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
-      ),
-      data: (sesion) {
+        final sesion = snapSesion.data;
         final desde = _parseDate(sesion?.abiertaEn) ??
             DateTime.now().subtract(const Duration(hours: 12));
         final hasta =
@@ -224,10 +260,14 @@ class _HistorialTurnoCard extends ConsumerWidget {
                     padding: EdgeInsets.symmetric(vertical: 24),
                     child: Center(child: CircularProgressIndicator()),
                   ),
-                  error: (e, _) => Text('Error cargando historial: $e',
-                      style: TextStyle(color: scheme.error)),
+                  error: (e, _) => Text(
+                    'Error cargando historial: $e',
+                    style: TextStyle(color: scheme.error),
+                  ),
                   data: (items) {
-                    final pendientes = items.where((r) => r.saldoPendiente > 0.005).toList();
+                    final pendientes = items
+                        .where((r) => r.saldoPendiente > 0.005)
+                        .toList();
                     if (items.isEmpty) {
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 16),
@@ -256,7 +296,8 @@ class _HistorialTurnoCard extends ConsumerWidget {
                           const SizedBox(height: 4),
                           Text(
                             '${pendientes.length} con ingreso dado y cuenta pendiente (incluidas en la tabla).',
-                            style: TextStyle(fontSize: 12, color: scheme.tertiary),
+                            style: TextStyle(
+                                fontSize: 12, color: scheme.tertiary),
                           ),
                         ],
                         const SizedBox(height: 8),
@@ -285,15 +326,20 @@ class _HistorialTurnoCard extends ConsumerWidget {
                                 DataCell(Text(r.huespedNombre)),
                                 DataCell(Text(r.modalidadLabel)),
                                 DataCell(Text(r.estadoLabel)),
-                                DataCell(Text(_fmtDateTime(r.horaEntrada ?? r.fechaInicio))),
+                                DataCell(
+                                    Text(_fmtDateTime(r.horaEntrada ?? r.fechaInicio))),
                                 DataCell(Text(_fmtDate(r.fechaFin))),
                                 DataCell(Text(r.totalCobradoTurno > 0
                                     ? '\$${r.totalCobradoTurno.toStringAsFixed(0)}'
                                     : '-')),
                                 DataCell(Text(
-                                  pendiente ? '\$${r.saldoPendiente.toStringAsFixed(0)}' : '-',
+                                  pendiente
+                                      ? '\$${r.saldoPendiente.toStringAsFixed(0)}'
+                                      : '-',
                                   style: pendiente
-                                      ? TextStyle(color: scheme.tertiary, fontWeight: FontWeight.w600)
+                                      ? TextStyle(
+                                          color: scheme.tertiary,
+                                          fontWeight: FontWeight.w600)
                                       : null,
                                 )),
                               ]);
