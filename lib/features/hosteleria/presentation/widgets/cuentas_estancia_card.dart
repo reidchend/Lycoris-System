@@ -110,9 +110,8 @@ class _CuentasEstanciaCardState extends ConsumerState<CuentasEstanciaCard> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error al aplicar saldo a favor: $e')),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('Error al aplicar saldo a favor: $e')));
         }
       }
     }
@@ -280,31 +279,39 @@ class _CuentasEstanciaCardState extends ConsumerState<CuentasEstanciaCard> {
   List<CuentaItem> get _asientosSueltos {
     final resumen = _resumen;
     if (resumen == null) return const [];
-    final enPago = <int>{
-      for (final pago in _pagos) ...pago.aplicaciones.map((a) => a.cuentaId),
-      for (final pago in _pagos) ...pago.generados.map((g) => g.cuentaId),
-    };
+    final enPago = <int>{};
+    for (final pago in _pagos) {
+      for (final a in pago.aplicaciones) {
+        enPago.add(a.cuentaId);
+      }
+      for (final g in pago.generados) {
+        enPago.add(g.cuentaId);
+      }
+    }
     return resumen.cuentas.where((c) {
       if (!enPago.contains(c.id)) return true;
       return c.esDeuda && c.saldoPendiente > 0.005;
     }).toList();
   }
 
-  Map<int, CuentaItem> get _cuentasPorId => {
-        for (final c in _resumen?.cuentas ?? const <CuentaItem>[]) c.id: c,
-      };
+  Map<int, CuentaItem> get _cuentasPorId {
+    final map = <int, CuentaItem>{};
+    for (final c in _resumen?.cuentas ?? const <CuentaItem>[]) {
+      map[c.id] = c;
+    }
+    return map;
+  }
 
   Map<int, Map<int, double>> get _saldoTrasPagoPorPagoId {
     final pagosAsc = [..._pagos]..sort((a, b) {
-        final fa = a.creadoEn ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final fb = b.creadoEn ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final cmp = fa.compareTo(fb);
-        return cmp != 0 ? cmp : a.id.compareTo(b.id);
-      });
-    final saldoActual = <int, double>{
-      for (final c in _resumen?.cuentas ?? const <CuentaItem>[])
-        c.id: c.esDeuda ? c.saldoPendiente : 0.0,
-    };
+      final fa = a.creadoEn ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final fb = b.creadoEn ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return fa.compareTo(fb);
+    });
+    final saldoActual = <int, double>{};
+    for (final c in _resumen?.cuentas ?? const <CuentaItem>[]) {
+      saldoActual[c.id] = c.esDeuda ? c.saldoPendiente : 0.0;
+    }
     final aplicadoAcumulado = <int, double>{};
     for (final pago in pagosAsc) {
       for (final a in pago.aplicaciones.where((x) => x.esDeuda)) {
@@ -312,17 +319,21 @@ class _CuentasEstanciaCardState extends ConsumerState<CuentasEstanciaCard> {
             (aplicadoAcumulado[a.cuentaId] ?? 0) + a.monto;
       }
     }
-    final saldoEnPunto = <int, double>{
-      for (final c in _resumen?.cuentas ?? const <CuentaItem>[])
-        if (c.esDeuda)
-          c.id: (saldoActual[c.id] ?? 0) + (aplicadoAcumulado[c.id] ?? 0),
-    };
+    final saldoEnPunto = <int, double>{};
+    for (final c in _resumen?.cuentas ?? const <CuentaItem>[]) {
+      if (c.esDeuda) {
+        saldoEnPunto[c.id] = (saldoActual[c.id] ?? 0) +
+            (aplicadoAcumulado[c.id] ?? 0);
+      }
+    }
 
     final resultado = <int, Map<int, double>>{};
     for (final pago in pagosAsc) {
       for (final a in pago.aplicaciones.where((x) => x.esDeuda)) {
         saldoEnPunto[a.cuentaId] = (saldoEnPunto[a.cuentaId] ?? 0) - a.monto;
-        if (saldoEnPunto[a.cuentaId]! < 0) saldoEnPunto[a.cuentaId] = 0;
+        if (saldoEnPunto[a.cuentaId]! < 0) {
+          saldoEnPunto[a.cuentaId] = 0;
+        }
       }
       resultado[pago.id] = Map<int, double>.from(saldoEnPunto);
     }
@@ -333,116 +344,130 @@ class _CuentasEstanciaCardState extends ConsumerState<CuentasEstanciaCard> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final resumen = _resumen;
+
+    final hijos = <Widget>[
+      Row(
+        children: [
+          Icon(Icons.receipt_long_outlined,
+              size: 18, color: scheme.primary),
+          const SizedBox(width: 6),
+          const Expanded(
+            child: Text('Cuenta de la estancia',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      Row(
+        children: [
+          TextButton.icon(
+            onPressed: _nueva,
+            icon: const Icon(Icons.add, size: 16),
+            label: const Text('Agregar cargo'),
+          ),
+          const SizedBox(width: 8),
+          FilledButton.tonalIcon(
+            onPressed: () => _nuevaFavor(),
+            icon: const Icon(Icons.account_balance_wallet, size: 16),
+            label: const Text('Agregar a favor'),
+          ),
+        ],
+      ),
+      Text(
+        'Cargos pendientes y pagos realizados en esta habitación.',
+        style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+      ),
+      const SizedBox(height: 10),
+    ];
+
+    if (_cargando) {
+      hijos.add(const Center(child: CircularProgressIndicator()));
+    } else if (_error.isNotEmpty) {
+      hijos.add(Text(_error, style: TextStyle(fontSize: 12, color: scheme.error)));
+    } else if (resumen == null) {
+      hijos.add(const Text('Sin datos de cuenta'));
+    } else {
+      hijos.add(_TotalEstancia(
+        resumen: resumen,
+        resumenCliente: _resumenCliente,
+      ));
+      hijos.add(const SizedBox(height: 8));
+
+      // Botones de acción (pagar deudas / entregar saldo)
+      final accionButtons = <Widget>[];
+      if (resumen.tieneDeuda) {
+        accionButtons.add(Expanded(
+          child: FilledButton.icon(
+            onPressed: _pagar,
+            icon: const Icon(Icons.payments_outlined, size: 17),
+            label: const Text('Pagar deudas'),
+          ),
+        ));
+      }
+      if (resumen.tieneDeuda &&
+          (_resumenCliente?.tieneFavor ?? false)) {
+        accionButtons.add(const SizedBox(width: 8));
+      }
+      if ((_resumenCliente?.tieneFavor ?? false)) {
+        accionButtons.add(Expanded(
+          child: FilledButton.tonalIcon(
+            onPressed: _entregarSaldo,
+            icon: const Icon(Icons.account_balance_wallet_outlined,
+                size: 17),
+            label: const Text('Entregar saldo'),
+          ),
+        ));
+      }
+      hijos.add(Row(children: accionButtons));
+
+      hijos.add(const SizedBox(height: 10));
+
+      // Contenido de movimientos
+      if (_asientosSueltos.isEmpty && _pagos.isEmpty) {
+        hijos.add(Text(
+          'Sin movimientos. El costo de la habitación se carga al hacer check-in.',
+          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+        ));
+      } else {
+        if (_asientosSueltos.isNotEmpty) {
+          hijos.add(Text('Cargos y saldos',
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurfaceVariant)));
+          hijos.add(const SizedBox(height: 4));
+          for (final c in _asientosSueltos) {
+            hijos.add(CuentaItemCard(
+              item: c,
+              onMarcarPagada: _pagar,
+            ));
+          }
+        }
+        if (_pagos.isNotEmpty) {
+          hijos.add(const SizedBox(height: 10));
+          hijos.add(Text('Pagos realizados',
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurfaceVariant)));
+          hijos.add(const SizedBox(height: 4));
+          for (final p in _pagos) {
+            hijos.add(PagoItemCard(
+              pago: p,
+              cuentasPorId: _cuentasPorId,
+              saldoTrasPago: _saldoTrasPagoPorPagoId[p.id] ?? const {},
+            ));
+          }
+        }
+      }
+    }
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.receipt_long_outlined,
-                    size: 18, color: scheme.primary),
-                const SizedBox(width: 6),
-                const Expanded(
-                  child: Text('Cuenta de la estancia',
-                      style:
-                          TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                ),
-                TextButton.icon(
-                  onPressed: _nueva,
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Agregar cargo'),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.tonalIcon(
-                  onPressed: () => _nuevaFavor(),
-                  icon: const Icon(Icons.account_balance_wallet, size: 16),
-                  label: const Text('Agregar a favor'),
-                ),
-              ],
-            ),
-            Text(
-              'Cargos pendientes y pagos realizados en esta habitación.',
-              style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 10),
-            if (_cargando)
-              const Center(child: CircularProgressIndicator())
-            else if (_error.isNotEmpty)
-              Text(_error, style: TextStyle(fontSize: 12, color: scheme.error))
-            else if (resumen == null)
-              const Text('Sin datos de cuenta')
-            else ...[
-              _TotalEstancia(
-                resumen: resumen,
-                resumenCliente: _resumenCliente,
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  if (resumen.tieneDeuda)
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: _pagar,
-                        icon: const Icon(Icons.payments_outlined, size: 17),
-                        label: const Text('Pagar deudas'),
-                      ),
-                    ),
-                  if (resumen.tieneDeuda &&
-                      (_resumenCliente?.tieneFavor ?? false))
-                    const SizedBox(width: 8),
-                  if ((_resumenCliente?.tieneFavor ?? false))
-                    Expanded(
-                      child: FilledButton.tonalIcon(
-                        onPressed: _entregarSaldo,
-                        icon: const Icon(Icons.account_balance_wallet_outlined,
-                            size: 17),
-                        label: const Text('Entregar saldo'),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              if (_asientosSueltos.isEmpty && _pagos.isEmpty)
-                Text(
-                  'Sin movimientos. El costo de la habitación se carga al hacer check-in.',
-                  style:
-                      TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-                )
-              else ...[
-                if (_asientosSueltos.isNotEmpty) ...[
-                  Text('Cargos y saldos',
-                      style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: scheme.onSurfaceVariant)),
-                  const SizedBox(height: 4),
-                  ..._asientosSueltos.map(
-                    (c) => CuentaItemCard(
-                      item: c,
-                      onMarcarPagada: _pagar,
-                    ),
-                  ),
-                ],
-                if (_pagos.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text('Pagos realizados',
-                      style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: scheme.onSurfaceVariant)),
-                  const SizedBox(height: 4),
-                  ..._pagos.map((p) => PagoItemCard(
-                        pago: p,
-                        cuentasPorId: _cuentasPorId,
-                        saldoTrasPago:
-                            _saldoTrasPagoPorPagoId[p.id] ?? const {},
-                      )),
-                ],
-              ],
-            ],
-          ],
+          children: hijos,
         ),
       ),
     );
