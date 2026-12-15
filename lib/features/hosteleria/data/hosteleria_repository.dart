@@ -153,8 +153,21 @@ class HosteleriaRepository {
       setEstadoHabitacion(habitacionId, EstadoHabitacion.libre);
 
   /// Envía la habitación a aseo (limpieza pendiente).
-  Future<void> enviarAAseo(int habitacionId, {String? notas}) =>
-      setEstadoHabitacion(habitacionId, EstadoHabitacion.aseo, notas: notas);
+  ///
+  /// Si la habitación tiene una reserva en estado `ocupada`, primero realiza
+  /// el check-out (finaliza la reserva y registra la hora de salida) y luego
+  /// deja la habitación en `aseo`. Si no hay reserva ocupada, solo cambia el
+  /// estado operativo de la habitación.
+  Future<void> enviarAAseo(int habitacionId, {String? notas}) async {
+    final reserva = await getReservaActivaDeHabitacion(habitacionId);
+    if (reserva != null && reserva.estado == HostelReservaEstado.ocupada) {
+      // Check-out automático: finaliza la reserva y deja la habitación en aseo.
+      await realizarCheckOut(reserva.id, habitacionId: habitacionId);
+    } else {
+      await setEstadoHabitacion(habitacionId, EstadoHabitacion.aseo,
+          notas: notas);
+    }
+  }
 
   /// Pone la habitación en mantenimiento (no vendible).
   Future<void> ponerEnMantenimiento(int habitacionId, {String? notas}) =>
