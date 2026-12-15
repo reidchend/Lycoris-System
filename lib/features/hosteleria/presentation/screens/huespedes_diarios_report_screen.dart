@@ -218,9 +218,9 @@ class _HuespedesDiariosReportScreenState
                 }).toList(),
               ),
             ),
-          );
-        },
-      );
+          ),
+        );
+      },
     );
   }
 

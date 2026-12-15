@@ -507,77 +507,6 @@ class HostelReporteRepository {
     }).toList();
   }
 
-  /// Reservas/habitaciones vendidas u ocupadas durante un turno.
-  ///
-  /// Incluye reservas que recibieron un pago en la sesión [sesionId] o que
-  /// fueron creadas dentro de la ventana [desde]..[hasta]. Sirve para el
-  /// "historial del turno" que ve el recepcionista en Hostelería.
-  Future<List<ReservaTurnoResumen>> reservasDelTurno({
-    required int sesionId,
-    required DateTime desde,
-    required DateTime hasta,
-  }) async {
-    final rows = await _db.executeSql('''
-      SELECT
-        r.id AS reserva_id,
-        r.fecha_inicio,
-        r.fecha_fin,
-        r.hora_entrada,
-        r.hora_salida,
-        r.estado,
-        r.modalidad,
-        r.bloque_horas,
-        r.creado_en,
-        h.numero AS habitacion_numero,
-        th.nombre AS habitacion_tipo,
-        hues.nombre AS huesped_nombre,
-        hues.apellido,
-        COALESCE(pagos.total, 0) AS total_cobrado_turno,
-        COALESCE(pagos.cantidad, 0) AS cobros_turno
-      FROM hosteleria_reservas r
-      JOIN habitaciones h ON h.id = r.habitacion_id
-      LEFT JOIN tipos_habitacion th ON th.id = h.tipo_id
-      JOIN hosteleria_huespedes hues ON hues.id = r.huesped_id
-      LEFT JOIN (
-        SELECT reserva_id,
-               SUM(monto) AS total,
-               COUNT(*) AS cantidad
-        FROM hosteleria_pagos
-        WHERE sesion_id = $1 AND reserva_id IS NOT NULL
-        GROUP BY reserva_id
-      ) pagos ON pagos.reserva_id = r.id
-      WHERE r.estado != 'cancelada'
-        AND (
-          pagos.reserva_id IS NOT NULL
-          OR (r.creado_en >= $2 AND r.creado_en <= $3)
-        )
-      ORDER BY COALESCE(r.hora_entrada, r.creado_en) DESC, h.numero
-    ''', params: [sesionId, desde.toIso8601String(), hasta.toIso8601String()]);
-
-    return rows.map((r) {
-      return ReservaTurnoResumen(
-        reservaId: (r['reserva_id'] as num?)?.toInt() ?? 0,
-        fechaInicio: _parseDate(r['fecha_inicio']) ?? DateTime.now(),
-        fechaFin: _parseDate(r['fecha_fin']) ?? DateTime.now(),
-        horaEntrada: _parseDate(r['hora_entrada']),
-        horaSalida: _parseDate(r['hora_salida']),
-        estado: r['estado'] as String? ?? '',
-        modalidad: r['modalidad'] as String? ?? 'noche',
-        bloqueHoras: (r['bloque_horas'] as num?)?.toInt(),
-        habitacionNumero: r['habitacion_numero'] as String? ?? '',
-        habitacionTipo: r['habitacion_tipo'] as String? ?? '',
-        huespedNombre: [
-          r['huesped_nombre'] as String? ?? '',
-          r['apellido'] as String?,
-        ].where((s) => s != null && s.isNotEmpty).join(' '),
-        creadoEn: _parseDate(r['creado_en']),
-        totalCobradoTurno: (r['total_cobrado_turno'] as num?)?.toDouble() ?? 0,
-        cobrosTurno: (r['cobros_turno'] as num?)?.toInt() ?? 0,
-        saldoPendiente: (r['saldo_pendiente'] as num?)?.toDouble() ?? 0,
-      );
-    }).toList();
-  }
-
   /// Reservas ocupadas/activas con saldo pendiente (cuenta pendiente).
   Future<List<ReservaCuentaPendiente>> reservasConCuentaPendiente() async {
     final rows = await _db.executeSql('''
@@ -684,6 +613,211 @@ class HostelReporteRepository {
     if (v is DateTime) return v;
     return DateTime.tryParse(v.toString());
   }
+}
+
+
+// -------------------------------------------------------------------
+// Modelos de reportes
+// -------------------------------------------------------------------
+
+class OcupacionDia {
+  const OcupacionDia({
+    required this.dia,
+    required this.totalHabitaciones,
+    required this.ocupadas,
+    required this.porcentaje,
+  });
+
+  final DateTime dia;
+  final int totalHabitaciones;
+  final int ocupadas;
+  final double porcentaje; // 0-100
+}
+
+class OcupacionSemana {
+  const OcupacionSemana({
+    required this.semanaInicio,
+    required this.promedioOcupacion,
+    required this.dias,
+  });
+
+  final DateTime semanaInicio; // lunes
+  final double promedioOcupacion;
+  final List<OcupacionDia> dias;
+}
+
+class OcupacionMes {
+  const OcupacionMes({
+    required this.ano,
+    required this.mes,
+    required this.promedioOcupacion,
+    required this.dias,
+  });
+
+  final int ano;
+  final int mes;
+  final double promedioOcupacion;
+  final List<OcupacionDia> dias;
+}
+
+class IngresoPorTipo {
+  const IngresoPorTipo({
+    required this.tipo,
+    required this.estancias,
+    required this.total,
+  });
+
+  final String tipo;
+  final int estancias;
+  final double total;
+}
+
+class IngresoPorModalidad {
+  const IngresoPorModalidad({
+    required this.modalidad,
+    required this.estancias,
+    required this.total,
+  });
+
+  final ModalidadEstancia modalidad;
+  final int estancias;
+  final double total;
+}
+
+class IngresoDia {
+  const IngresoDia({
+    required this.dia,
+    required this.estancias,
+    required this.total,
+  });
+
+  final DateTime dia;
+  final int estancias;
+  final double total;
+}
+
+class KpisPeriodo {
+  const KpisPeriodo({
+    required this.desde,
+    required this.hasta,
+    required this.totalHabitaciones,
+    required this.diasPeriodo,
+    required this.ocupacionPromedio,
+    required this.totalEstancias,
+    required this.ingresosTotales,
+    required this.adr,
+    required this.revpar,
+    required this.ticketPromedio,
+  });
+
+  final DateTime desde;
+  final DateTime hasta;
+  final int totalHabitaciones;
+  final int diasPeriodo;
+  final double ocupacionPromedio; // %
+  final int totalEstancias;
+  final double ingresosTotales;
+  final double adr; // Average Daily Rate
+  final double revpar; // Revenue Per Available Room
+  final double ticketPromedio;
+}
+
+class TopHuesped {
+  const TopHuesped({
+    required this.huespedId,
+    required this.nombre,
+    required this.estancias,
+    required this.totalGasto,
+  });
+
+  final int huespedId;
+  final String nombre;
+  final int estancias;
+  final double totalGasto;
+}
+
+class IngresoPorGrupo {
+  const IngresoPorGrupo({
+    required this.grupoId,
+    required this.grupo,
+    required this.estancias,
+    required this.total,
+  });
+
+  final int grupoId;
+  final String grupo;
+  final int estancias;
+  final double total;
+}
+
+/// Hu?sped en el reporte diario (titular de la reserva).
+class HuespedDiario {
+  const HuespedDiario({
+    required this.reservaId,
+    required this.fechaInicio,
+    required this.fechaFin,
+    this.horaEntrada,
+    this.horaSalida,
+    required this.estado,
+    required this.modalidad,
+    this.bloqueHoras,
+    required this.habitacionNumero,
+    required this.habitacionTipo,
+    required this.huespedId,
+    required this.huespedNombre,
+    this.huespedApellido,
+    this.huespedTipoDocumento,
+    this.huespedNumeroDocumento,
+    this.huespedTelefono,
+    this.huespedNacionalidad,
+    this.huespedNotas,
+    this.reservaNotas,
+    this.grupoId,
+    this.grupoNombre,
+    required this.acompanantes,
+    required this.vehiculos,
+  });
+
+  final int reservaId;
+  final DateTime fechaInicio;
+  final DateTime fechaFin;
+  final DateTime? horaEntrada;
+  final DateTime? horaSalida;
+  final String estado;
+  final String modalidad;
+  final int? bloqueHoras;
+  final String habitacionNumero;
+  final String habitacionTipo;
+  final int huespedId;
+  final String huespedNombre;
+  final String? huespedApellido;
+  final String? huespedTipoDocumento;
+  final String? huespedNumeroDocumento;
+  final String? huespedTelefono;
+  final String? huespedNacionalidad;
+  final String? huespedNotas;
+  final String? reservaNotas;
+  final int? grupoId;
+  final String? grupoNombre;
+  final List<AcompananteReporte> acompanantes;
+  final List<VehiculoReporte> vehiculos;
+
+  String get nombreCompleto =>
+      [huespedNombre, huespedApellido].where((s) => s != null && s.isNotEmpty).join(' ');
+
+  String get documento =>
+      huespedNumeroDocumento ?? huespedTipoDocumento ?? '';
+
+  String get modalidadLabel =>
+      modalidad == 'horas' ? 'OP ${bloqueHoras ?? 3}h' : 'Noche';
+
+  String get estadoLabel => switch (estado) {
+        'ocupada' => 'En casa',
+        'finalizada' => 'Finalizada',
+        'reservada' => 'Reservada',
+        'cancelada' => 'Cancelada',
+        _ => estado,
+      };
 }
 
 /// Reserva con ingreso dado pero saldo pendiente.
