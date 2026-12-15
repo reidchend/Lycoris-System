@@ -37,6 +37,7 @@ class CostoTipoDialog extends ConsumerStatefulWidget {
 class _CostoTipoDialogState extends ConsumerState<CostoTipoDialog> {
   late final TextEditingController _ctrlNoche;
   late final TextEditingController _ctrlHoras;
+  late final TextEditingController _ctrlAnticipada;
   bool _guardando = false;
   String _error = '';
 
@@ -45,18 +46,24 @@ class _CostoTipoDialogState extends ConsumerState<CostoTipoDialog> {
     super.initState();
     _ctrlNoche = TextEditingController(text: widget.tipo.costo.toStringAsFixed(2));
     _ctrlHoras = TextEditingController(text: widget.tipo.costoHoras.toStringAsFixed(2));
+    _ctrlAnticipada = TextEditingController(
+      text: widget.tipo.costoAnticipada.toStringAsFixed(2),
+    );
   }
 
   @override
   void dispose() {
     _ctrlNoche.dispose();
     _ctrlHoras.dispose();
+    _ctrlAnticipada.dispose();
     super.dispose();
   }
 
   Future<void> _guardar() async {
     final costoNoche = double.tryParse(_ctrlNoche.text.trim().replaceFirst(',', '.'));
     final costoHoras = double.tryParse(_ctrlHoras.text.trim().replaceFirst(',', '.'));
+    final costoAnticipada =
+        double.tryParse(_ctrlAnticipada.text.trim().replaceFirst(',', '.'));
 
     if (costoNoche == null || costoNoche < 0) {
       setState(() => _error = 'Ingrese un costo nocturno válido (0 o mayor).');
@@ -66,12 +73,22 @@ class _CostoTipoDialogState extends ConsumerState<CostoTipoDialog> {
       setState(() => _error = 'Ingrese un costo OP válido (0 o mayor).');
       return;
     }
+    if (costoAnticipada == null || costoAnticipada < 0) {
+      setState(
+          () => _error = 'Ingrese un cargo de entrada anticipada válido (0 o mayor).');
+      return;
+    }
     setState(() {
       _guardando = true;
       _error = '';
     });
     try {
-      await widget.repo.actualizarCostosTipo(widget.tipo.id, costoNoche, costoHoras);
+      await widget.repo.actualizarCostosTipo(
+        widget.tipo.id,
+        costoNoche,
+        costoHoras,
+        costoAnticipada: costoAnticipada,
+      );
       ref.invalidate(hostelTiposHabitacionProvider);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -115,6 +132,16 @@ class _CostoTipoDialogState extends ConsumerState<CostoTipoDialog> {
               labelText: 'Costo por bloque OP (horas)',
               border: OutlineInputBorder(),
               helperText: 'Se cobra por bloque (ej. 3h) en modalidad horas/OP',
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrlAnticipada,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'Entrada anticipada (06:00 - 12:00)',
+              border: OutlineInputBorder(),
+              helperText: 'Cargo único por llegar antes de las 12:00',
             ),
           ),
           if (_error.isNotEmpty) ...[

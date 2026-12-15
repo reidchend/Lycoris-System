@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -8,7 +7,6 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
-import '../../../../core/utils/formato_moneda.dart';
 import '../../data/hostel_excel_export.dart';
 import '../../data/hostel_reporte_providers.dart';
 import '../../data/hostel_reporte_repository.dart';
@@ -30,7 +28,6 @@ class _HuespedesDiariosReportScreenState
 
   @override
   Widget build(BuildContext context) {
-    final rango = ref.watch(hostelReporteRangoProvider);
     final huespedesAsync = ref.watch(hostelHuespedesDiariosProvider);
 
     return Scaffold(
@@ -178,7 +175,9 @@ class _HuespedesDiariosReportScreenState
                   DataColumn(label: Text('Check-in')),
                   DataColumn(label: Text('Check-out')),
                   DataColumn(label: Text('Entrada')),
-                  DataColumn(label: Text('Salida')),
+                  DataColumn(label: Text('Salida (12:00)')),
+                  DataColumn(label: Text('Entrega real')),
+                  DataColumn(label: Text('Anticipada')),
                   DataColumn(label: Text('Huésped')),
                   DataColumn(label: Text('Documento')),
                   DataColumn(label: Text('Teléfono')),
@@ -199,7 +198,9 @@ class _HuespedesDiariosReportScreenState
                       DataCell(Text(_fmtDate(h.fechaInicio))),
                       DataCell(Text(_fmtDate(h.fechaFin))),
                       DataCell(Text(h.horaEntrada != null ? _fmtTime(h.horaEntrada!) : '')),
+                      DataCell(Text(_fmtTime(h.salidaOperativa))),
                       DataCell(Text(h.horaSalida != null ? _fmtTime(h.horaSalida!) : '')),
+                      DataCell(Text(h.entradaLabel)),
                       DataCell(Text(h.nombreCompleto)),
                       DataCell(Text(h.documento)),
                       DataCell(Text(h.huespedTelefono ?? '')),
@@ -306,7 +307,9 @@ class _HuespedesDiariosReportScreenState
               'Check-in',
               'Check-out',
               'Entrada',
-              'Salida',
+              'Salida 12:00',
+              'Entrega real',
+              'Anticipada',
               'Huésped',
               'Documento',
               'Teléfono',
@@ -325,7 +328,9 @@ class _HuespedesDiariosReportScreenState
               _fmtDate(h.fechaInicio),
               _fmtDate(h.fechaFin),
               h.horaEntrada != null ? _fmtTime(h.horaEntrada!) : '',
+              _fmtTime(h.salidaOperativa),
               h.horaSalida != null ? _fmtTime(h.horaSalida!) : '',
+              h.entradaLabel,
               h.nombreCompleto,
               h.documento,
               h.huespedTelefono ?? '',

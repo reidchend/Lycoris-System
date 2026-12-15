@@ -11,14 +11,62 @@ import 'dart:convert';
 import 'hostel_sqlite_backend.dart';
 import 'metodo_pago_models.dart';
 
-const List<({int id, String nombre, int capacidad, double costo, double costoHoras})>
-    tiposHabitacionSemilla = [
-  (id: 1, nombre: 'Individual', capacidad: 1, costo: 20, costoHoras: 7),
-  (id: 2, nombre: 'Matrimonial', capacidad: 2, costo: 25, costoHoras: 9),
-  (id: 3, nombre: 'Suite', capacidad: 2, costo: 35, costoHoras: 12),
-  (id: 4, nombre: 'Doble', capacidad: 3, costo: 30, costoHoras: 10),
-  (id: 5, nombre: 'Triple', capacidad: 4, costo: 40, costoHoras: 14),
-  (id: 6, nombre: 'Quintuple', capacidad: 5, costo: 50, costoHoras: 17),
+const List<({
+  int id,
+  String nombre,
+  int capacidad,
+  double costo,
+  double costoHoras,
+  double costoAnticipada,
+})> tiposHabitacionSemilla = [
+  (
+    id: 1,
+    nombre: 'Individual',
+    capacidad: 1,
+    costo: 20,
+    costoHoras: 7,
+    costoAnticipada: 0
+  ),
+  (
+    id: 2,
+    nombre: 'Matrimonial',
+    capacidad: 2,
+    costo: 25,
+    costoHoras: 9,
+    costoAnticipada: 0
+  ),
+  (
+    id: 3,
+    nombre: 'Suite',
+    capacidad: 2,
+    costo: 35,
+    costoHoras: 12,
+    costoAnticipada: 0
+  ),
+  (
+    id: 4,
+    nombre: 'Doble',
+    capacidad: 3,
+    costo: 30,
+    costoHoras: 10,
+    costoAnticipada: 0
+  ),
+  (
+    id: 5,
+    nombre: 'Triple',
+    capacidad: 4,
+    costo: 40,
+    costoHoras: 14,
+    costoAnticipada: 0
+  ),
+  (
+    id: 6,
+    nombre: 'Quintuple',
+    capacidad: 5,
+    costo: 50,
+    costoHoras: 17,
+    costoAnticipada: 0
+  ),
 ];
 
 /// Completa los tipos que falten sin sobrescribir los que ya tenía la BD.
@@ -28,11 +76,13 @@ const List<({int id, String nombre, int capacidad, double costo, double costoHor
 /// cantidad de tipos insertados.
 Future<int> ensureTiposHabitacion(SqliteDbBackend db) async {
   final filas = await db.executeSql(
-      'SELECT id, nombre, costo, costo_horas FROM tipos_habitacion');
+      'SELECT id, nombre, costo, costo_horas, costo_anticipada '
+      'FROM tipos_habitacion');
   final ids = <int>{};
   final nombres = <String>{};
   final costos = <int, double>{};
   final costosHoras = <int, double>{};
+  final costosAnticipada = <int, double>{};
   for (final fila in filas) {
     final id = fila['id'];
     if (id is int) ids.add(id);
@@ -41,6 +91,8 @@ Future<int> ensureTiposHabitacion(SqliteDbBackend db) async {
     if (id is int) {
       costos[id] = (fila['costo'] as num?)?.toDouble() ?? 0;
       costosHoras[id] = (fila['costo_horas'] as num?)?.toDouble() ?? 0;
+      costosAnticipada[id] =
+          (fila['costo_anticipada'] as num?)?.toDouble() ?? 0;
     }
   }
 
@@ -55,6 +107,10 @@ Future<int> ensureTiposHabitacion(SqliteDbBackend db) async {
       if ((costosHoras[tipo.id] ?? 0) <= 0 && tipo.costoHoras > 0) {
         cambios['costo_horas'] = tipo.costoHoras;
       }
+      if ((costosAnticipada[tipo.id] ?? 0) <= 0 &&
+          tipo.costoAnticipada > 0) {
+        cambios['costo_anticipada'] = tipo.costoAnticipada;
+      }
       if (cambios.isNotEmpty) {
         await db.updateById('tipos_habitacion', tipo.id, cambios);
       }
@@ -66,6 +122,7 @@ Future<int> ensureTiposHabitacion(SqliteDbBackend db) async {
       'capacidad': tipo.capacidad,
       'costo': tipo.costo,
       'costo_horas': tipo.costoHoras,
+      'costo_anticipada': tipo.costoAnticipada,
       'activo': 1,
       'creado_en': DateTime.now().toIso8601String(),
     });

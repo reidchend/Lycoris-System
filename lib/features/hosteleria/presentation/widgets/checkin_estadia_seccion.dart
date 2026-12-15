@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/models/hosteleria_models.dart';
 import '../../../../core/models/pos_models.dart';
-import '../../data/grupo_models.dart';
 import 'checkin_seccion_ui.dart';
 
 String _fmt(DateTime d) => '${d.day.toString().padLeft(2, '0')}/'
     '${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+String _fmtHora(DateTime d) =>
+    '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
 /// Sección "Estadía" del check-in: habitación, grupo, modalidad (noche/OP),
 /// fechas de entrada y salida, noches a cobrar o bloque de horas.
@@ -77,11 +79,13 @@ class EstadiaSeccion extends StatelessWidget {
             children: [
               Expanded(
                   child: _fechaBoton(
-                      'Entrada', ingreso, () => _pedirFecha(context, true))),
+                      'Entrada', ingreso, () => _pedirFechaHora(context),
+                      detalle: _fmtHora(ingreso))),
               const SizedBox(width: 8),
               Expanded(
                   child: _fechaBoton(
-                      'Salida', salida, () => _pedirFecha(context, false))),
+                      'Salida', salida, () => _pedirFecha(context, false),
+                      detalle: '12:00')),
             ],
           ),
           const SizedBox(height: 12),
@@ -91,7 +95,8 @@ class EstadiaSeccion extends StatelessWidget {
             children: [
               Expanded(
                   child: _fechaBoton(
-                      'Entrada', ingreso, () => _pedirFecha(context, true))),
+                      'Entrada', ingreso, () => _pedirFechaHora(context),
+                      detalle: _fmtHora(ingreso))),
               const SizedBox(width: 8),
               Expanded(child: _bloqueSelector()),
             ],
@@ -100,22 +105,51 @@ class EstadiaSeccion extends StatelessWidget {
     );
   }
 
-  Future<void> _pedirFecha(BuildContext context, bool esIngreso) async {
-    final base = esIngreso ? ingreso : salida;
-    final primera =
-        esIngreso ? DateTime.now() : ingreso.add(const Duration(days: 1));
+  Future<void> _pedirFechaHora(BuildContext context) async {
+    final hoy = DateTime.now();
+    final initialDate = ingreso.isBefore(hoy) ? hoy : ingreso;
     final d = await showDatePicker(
       context: context,
-      initialDate: base.isAfter(primera) ? base : primera,
-      firstDate: esIngreso ? DateTime.now() : primera,
-      lastDate: DateTime.now().add(const Duration(days: 366)),
+      initialDate: initialDate,
+      firstDate: DateTime(hoy.year, hoy.month, hoy.day),
+      lastDate: hoy.add(const Duration(days: 366)),
     );
     if (d == null) return;
+    final hora = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(ingreso),
+    );
+    if (hora == null) return;
+    onIngresoChanged(DateTime(
+      d.year,
+      d.month,
+      d.day,
+      hora.hour,
+      hora.minute,
+    ));
+  }
+
+  /// La salida siempre es a las 12:00; solo se elige la fecha. Se permite el
+  /// mismo día de entrada para estancias de madrugada o sin anticipada.
+  Future<void> _pedirFecha(BuildContext context, bool esIngreso) async {
     if (esIngreso) {
-      onIngresoChanged(d);
-    } else {
-      onSalidaChanged(d);
+      await _pedirFechaHora(context);
+      return;
     }
+    final hoy = DateTime.now();
+    final primera = DateTime(
+      ingreso.year,
+      ingreso.month,
+      ingreso.day,
+    );
+    final d = await showDatePicker(
+      context: context,
+      initialDate: salida.isBefore(primera) ? primera : salida,
+      firstDate: primera,
+      lastDate: hoy.add(const Duration(days: 366)),
+    );
+    if (d == null) return;
+    onSalidaChanged(DateTime(d.year, d.month, d.day, 12));
   }
 
   Widget _habitacionSelector() {
@@ -202,10 +236,19 @@ class EstadiaSeccion extends StatelessWidget {
     );
   }
 
-  Widget _fechaBoton(String label, DateTime fecha, VoidCallback onTap) {
+  Widget _fechaBoton(
+    String label,
+    DateTime fecha,
+    VoidCallback onTap, {
+    String? detalle,
+  }) {
     return OutlinedButton.icon(
-      icon: const Icon(Icons.calendar_today, size: 16),
-      label: Text('$label: ${_fmt(fecha)}'),
+      icon: const Icon(Icons.calendar_today),
+      label: Text(
+        detalle == null
+            ? '$label: ${_fmt(fecha)}'
+            : '$label: ${_fmt(fecha)} · $detalle',
+      ),
       onPressed: guardando ? null : onTap,
     );
   }

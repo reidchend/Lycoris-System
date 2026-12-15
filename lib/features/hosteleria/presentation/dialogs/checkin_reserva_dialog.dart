@@ -3,13 +3,14 @@ import 'package:flutter/material.dart';
 import '../../../../core/models/hosteleria_models.dart';
 import '../../../../core/models/pos_models.dart';
 import '../../data/cuenta_models.dart';
+import '../../data/hostel_estancia_calculos.dart';
 import '../../data/hosteleria_repository.dart';
 import '../../data/metodo_pago_models.dart';
 import '../forms/huesped_draft.dart';
 import '../widgets/checkin_acompanantes_seccion.dart';
 import '../widgets/checkin_cliente_seccion.dart';
+import '../widgets/checkin_entrada_anticipada_seccion.dart';
 import '../widgets/checkin_estadia_seccion.dart';
-import '../widgets/checkin_estancias_anteriores_card.dart';
 import '../widgets/checkin_pago_paso.dart';
 import '../widgets/checkin_seccion_ui.dart';
 import '../widgets/huesped_form.dart';
@@ -92,6 +93,12 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
   int _bloqueHoras = 3;
   int _noches = 1;
 
+  /// Entrada anticipada (llegada 06:00-12:00): salida al día siguiente a las
+  /// 12:00 con cargo por tipo. La excepción conserva la salida pero no cobra.
+  bool _entradaAnticipada = true;
+  bool _excepcionAnticipada = false;
+  double _costoAnticipada = 0;
+
   /// Grupo de habitaciones al que se asignará esta estancia (opcional).
   int? _grupoId;
   List<HostelGrupo> _grupos = const [];
@@ -151,6 +158,16 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
       .where((c) => _deudasAnterioresSeleccionadas.contains(c.id))
       .fold(0.0, (sum, c) => sum + c.saldoPendiente);
 
+  CalculoSalidaEstancia get _calculoSalida => calcularSalidaEstancia(_ingreso);
+
+  bool get _permiteAnticipada =>
+      _modalidad == ModalidadEstancia.noche && _calculoSalida.permiteAnticipada;
+
+  double get _cargoAnticipada =>
+      _permiteAnticipada && _entradaAnticipada && !_excepcionAnticipada
+          ? _costoAnticipada
+          : 0;
+
   double get _favorAnterior => _pendientesAnteriores
       .where((c) => c.esFavor)
       .fold(0.0, (sum, c) => sum + c.saldoPendiente);
@@ -160,7 +177,7 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
     final base = _modalidad == ModalidadEstancia.noche
         ? _costoHabitacion * (_noches < 1 ? 1 : _noches)
         : _costoHabitacion;
-    return base + _deudaAnterior;
+    return base + _cargoAnticipada + _deudaAnterior;
   }
 
   /// Saldo a favor que se aplicará al cobro actual (sin pasarse del total).
@@ -175,9 +192,12 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
     return total < 0 ? 0 : total;
   }
 
-  double get _costoEstanciaActual => _modalidad == ModalidadEstancia.noche
-      ? _costoHabitacion * (_noches < 1 ? 1 : _noches)
-      : _costoHabitacion;
+  double get _costoEstanciaActual {
+    final base = _modalidad == ModalidadEstancia.noche
+        ? _costoHabitacion * (_noches < 1 ? 1 : _noches)
+        : _costoHabitacion;
+    return base + _cargoAnticipada;
+  }
 
   int get _capacidad => _habitacion?.maxPersonas ?? 1;
   int get _personas => 1 + _acompanantes.length;
@@ -196,7 +216,7 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
   void initState() {
     super.initState();
     _ingreso = DateTime.now();
-    _salida = DateTime.now().add(const Duration(days: 1));
+    _salida = _calculoSalida.salida;
     _clienteListo = !_usarBuscadorDocumento;
     _clienteExistente = widget.titularExistente != null;
     final t = widget.titularExistente;
@@ -228,14 +248,22 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
       _habitacion = match.isEmpty ? null : match.first;
     }
     if (r != null) {
-      _ingreso = r.fechaIngreso;
-      _salida = r.fechaSalida;
+      final hacerCheckin = widget.modo == CheckinModo.checkinDesdeReserva;
+      // En check-in manda la hora real de llegada; al editar una reserva se
+      // conservan las fechas previstas.
+      _ingreso = hacerCheckin
+          ? (r.horaEntrada ?? DateTime.now())
+          : r.fechaIngreso;
+      _salida = hacerCheckin
+          ? anclarSalidaMediodia(r.fechaSalida)
+          : r.salidaOperativa;
       _modalidad = r.modalidad;
       _bloqueHoras = r.bloqueHoras ?? 3;
-      final diff = _salida
-          .difference(DateTime(_ingreso.year, _ingreso.month, _ingreso.day))
-          .inDays;
-      _noches = diff < 1 ? 1 : diff;
+      _entradaAnticipada =
+          hacerCheckin ? true : r.entradaAnticipada;
+      _excepcionAnticipada =
+          hacerCheckin ? false : r.excepcionAnticipada;
+      _noches = nochesEntre(_ingreso, _salida);
       try {
         var huesped = widget.titularExistente;
         huesped ??= await widget.repo.getHuespedById(r.huespedId);
@@ -371,20 +399,39 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
 
   void _syncSalidaDesdeNoches() {
     if (_modalidad == ModalidadEstancia.horas) return;
-    final inDate = DateTime(_ingreso.year, _ingreso.month, _ingreso.day);
+    final calculo = _calculoSalida;
+    if (calculo.esMadrugada) {
+      _noches = 1;
+      _salida = calculo.salidaBase;
+      return;
+    }
     final noches = _noches < 1 ? 1 : _noches;
     _noches = noches;
-    _salida = inDate.add(Duration(days: noches));
+    _salida = anclarSalidaMediodia(
+      diaDe(_ingreso).add(Duration(days: noches)),
+    );
+    if (calculo.permiteAnticipada && !_entradaAnticipada) {
+      _salida = calculo.salidaBase;
+    }
   }
 
   void _syncNochesDesdeSalida() {
     if (_modalidad == ModalidadEstancia.horas) return;
-    final inDate = DateTime(_ingreso.year, _ingreso.month, _ingreso.day);
-    final outDate = DateTime(_salida.year, _salida.month, _salida.day);
-    var diff = outDate.difference(inDate).inDays;
-    if (diff < 1) diff = 1;
-    _noches = diff;
-    _salida = inDate.add(Duration(days: _noches));
+    if (_calculoSalida.esMadrugada) {
+      _syncSalidaDesdeNoches();
+      return;
+    }
+    final diff = diaDe(_salida).difference(diaDe(_ingreso)).inDays;
+    _noches = diff < 1 ? 1 : diff;
+    _salida = anclarSalidaMediodia(_salida);
+  }
+
+  void _aplicarIngreso(DateTime ingreso) {
+    _ingreso = ingreso;
+    _entradaAnticipada = true;
+    _excepcionAnticipada = false;
+    if (_calculoSalida.esMadrugada) _noches = 1;
+    _syncSalidaDesdeNoches();
   }
 
   Future<HostelHuesped> _guardar(HuespedDraft d) => widget.repo.saveHuesped(
@@ -456,6 +503,8 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
     try {
       final metodos = await widget.repo.cuentas.metodosPago();
       final costo = await widget.repo.costoPorHabitacion(_habitacion!.id, modalidad: _modalidad);
+      final costoAnticipada =
+          await widget.repo.costoAnticipadoPorHabitacion(_habitacion!.id);
       final tasa = await widget.repo.cuentas.tasaCambio();
       final tasaFecha = await widget.repo.cuentas.tasaCambioActualizadaEn();
       final anteriores = _titular.huespedId == null
@@ -474,6 +523,7 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
         _tasaActualizadaEn = tasaFecha;
         _lineas = const [];
         _costoHabitacion = costo;
+        _costoAnticipada = costoAnticipada;
         _pendientesAnteriores = anteriores;
         // El saldo a favor se aplica por defecto; se puede desmarcar.
         _usarSaldoFavor = anteriores.any((c) => c.esFavor);
@@ -586,6 +636,10 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
           notas: _titular.notas,
           pago: pago,
           grupoId: _grupoId,
+          fechaIngreso: _ingreso,
+          fechaSalida: _salida,
+          entradaAnticipada: _entradaAnticipada,
+          excepcionAnticipada: _excepcionAnticipada,
         );
       } else {
         await widget.repo.crearEstancia(
@@ -603,6 +657,8 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
           notas: _titular.notas,
           pago: pago,
           grupoId: _grupoId,
+          entradaAnticipada: _entradaAnticipada,
+          excepcionAnticipada: _excepcionAnticipada,
         );
       }
       if (mounted) Navigator.pop(context, true);
@@ -809,12 +865,11 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
                                       onModalidadChanged: (m) => setState(() {
                                         _modalidad = m;
                                         if (m == ModalidadEstancia.noche) {
-                                          _syncNochesDesdeSalida();
+                                          _syncSalidaDesdeNoches();
                                         }
                                       }),
                                       onIngresoChanged: (d) => setState(() {
-                                        _ingreso = d;
-                                        _syncSalidaDesdeNoches();
+                                        _aplicarIngreso(d);
                                       }),
                                       onSalidaChanged: (d) => setState(() {
                                         _salida = d;
@@ -826,6 +881,24 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
                                       }),
                                       onBloqueChanged: (v) =>
                                           setState(() => _bloqueHoras = v),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    EntradaAnticipadaSeccion(
+                                      visible: _permiteAnticipada,
+                                      entradaAnticipada: _entradaAnticipada,
+                                      excepcionAnticipada:
+                                          _excepcionAnticipada,
+                                      costoAnticipada: _costoAnticipada,
+                                      salida: _salida,
+                                      guardando: _guardando,
+                                      onAceptarChanged: (v) => setState(() {
+                                        _entradaAnticipada = v;
+                                        _excepcionAnticipada = false;
+                                        _syncSalidaDesdeNoches();
+                                      }),
+                                      onExcepcionChanged: (v) => setState(() {
+                                        _excepcionAnticipada = v;
+                                      }),
                                     ),
                                   ],
                                 ),

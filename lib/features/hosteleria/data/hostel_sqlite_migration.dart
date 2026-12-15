@@ -158,6 +158,11 @@ const List<({String tabla, String columna, String ddl})> _migracionesColumnas =
   ),
   (
     tabla: 'tipos_habitacion',
+    columna: 'costo_anticipada',
+    ddl: 'ALTER TABLE tipos_habitacion ADD COLUMN costo_anticipada REAL DEFAULT 0',
+  ),
+  (
+    tabla: 'tipos_habitacion',
     columna: 'activo',
     ddl: 'ALTER TABLE tipos_habitacion ADD COLUMN activo INTEGER DEFAULT 1',
   ),
@@ -225,6 +230,21 @@ const List<({String tabla, String columna, String ddl})> _migracionesColumnas =
     tabla: 'hosteleria_reservas',
     columna: 'grupo_id',
     ddl: 'ALTER TABLE hosteleria_reservas ADD COLUMN grupo_id INTEGER',
+  ),
+  (
+    tabla: 'hosteleria_reservas',
+    columna: 'entrada_anticipada',
+    ddl: 'ALTER TABLE hosteleria_reservas ADD COLUMN entrada_anticipada INTEGER DEFAULT 0',
+  ),
+  (
+    tabla: 'hosteleria_reservas',
+    columna: 'cargo_anticipada',
+    ddl: 'ALTER TABLE hosteleria_reservas ADD COLUMN cargo_anticipada REAL DEFAULT 0',
+  ),
+  (
+    tabla: 'hosteleria_reservas',
+    columna: 'excepcion_anticipada',
+    ddl: 'ALTER TABLE hosteleria_reservas ADD COLUMN excepcion_anticipada INTEGER DEFAULT 0',
   ),
   (
     tabla: 'hosteleria_grupos',

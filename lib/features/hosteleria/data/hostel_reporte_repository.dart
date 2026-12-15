@@ -326,6 +326,9 @@ class HostelReporteRepository {
         r.fecha_fin,
         r.hora_entrada,
         r.hora_salida,
+        r.entrada_anticipada,
+        r.cargo_anticipada,
+        r.excepcion_anticipada,
         r.estado,
         r.modalidad,
         r.bloque_horas,
@@ -395,6 +398,9 @@ class HostelReporteRepository {
         fechaFin: _parseDate(r['fecha_fin']) ?? DateTime.now(),
         horaEntrada: _parseDate(r['hora_entrada']),
         horaSalida: _parseDate(r['hora_salida']),
+        entradaAnticipada: (r['entrada_anticipada'] as num?) == 1,
+        cargoAnticipada: (r['cargo_anticipada'] as num?)?.toDouble() ?? 0,
+        excepcionAnticipada: (r['excepcion_anticipada'] as num?) == 1,
         estado: r['estado'] as String? ?? '',
         modalidad: r['modalidad'] as String? ?? 'noche',
         bloqueHoras: (r['bloque_horas'] as num?)?.toInt(),
@@ -758,6 +764,9 @@ class HuespedDiario {
     required this.fechaFin,
     this.horaEntrada,
     this.horaSalida,
+    this.entradaAnticipada = false,
+    this.cargoAnticipada = 0,
+    this.excepcionAnticipada = false,
     required this.estado,
     required this.modalidad,
     this.bloqueHoras,
@@ -782,7 +791,12 @@ class HuespedDiario {
   final DateTime fechaInicio;
   final DateTime fechaFin;
   final DateTime? horaEntrada;
+
+  /// Momento real en que el huésped entregó la habitación.
   final DateTime? horaSalida;
+  final bool entradaAnticipada;
+  final double cargoAnticipada;
+  final bool excepcionAnticipada;
   final String estado;
   final String modalidad;
   final int? bloqueHoras;
@@ -802,11 +816,21 @@ class HuespedDiario {
   final List<AcompananteReporte> acompanantes;
   final List<VehiculoReporte> vehiculos;
 
+  /// Salida operativa de la estancia: 12:00 del día de `fechaFin`.
+  DateTime get salidaOperativa =>
+      DateTime(fechaFin.year, fechaFin.month, fechaFin.day, 12);
+
   String get nombreCompleto =>
       [huespedNombre, huespedApellido].where((s) => s != null && s.isNotEmpty).join(' ');
 
   String get documento =>
       huespedNumeroDocumento ?? huespedTipoDocumento ?? '';
+
+  String get entradaLabel => !entradaAnticipada
+      ? ''
+      : excepcionAnticipada
+          ? 'Anticipada (excepción)'
+          : 'Anticipada';
 
   String get modalidadLabel =>
       modalidad == 'horas' ? 'OP ${bloqueHoras ?? 3}h' : 'Noche';

@@ -4,6 +4,7 @@ import 'cuenta_models.dart';
 import 'grupo_models.dart';
 import 'hostel_cuentas_repository.dart';
 import 'hostel_db_backend.dart';
+import 'hostel_estancia_calculos.dart';
 import 'metodo_pago_models.dart';
 
 /// Repositorio del módulo Hostelería.
@@ -55,7 +56,9 @@ class HosteleriaRepository {
   /// Catálogo de tipos con capacidad y costo configurado.
   Future<List<TipoHabitacion>> getTiposHabitacion() async {
     final rows = await _db.executeSql(
-      'SELECT id, nombre, capacidad, COALESCE(costo, 0) AS costo, COALESCE(costo_horas, 0) AS costo_horas, '
+      'SELECT id, nombre, capacidad, COALESCE(costo, 0) AS costo, '
+      'COALESCE(costo_horas, 0) AS costo_horas, '
+      'COALESCE(costo_anticipada, 0) AS costo_anticipada, '
       'COALESCE(activo, 1) AS activo, creado_en, updated_at '
       'FROM tipos_habitacion ORDER BY nombre',
     );
@@ -66,15 +69,23 @@ class HosteleriaRepository {
   /// Si se pasa [modalidad], devuelve el costo según la modalidad:
   /// - noche: costo por noche
   /// - horas: costo por bloque OP (tarifa fija de OP configurada en el tipo)
-  Future<double> costoPorHabitacion(int habitacionId, {ModalidadEstancia? modalidad}) async {
+  Future<double> costoPorHabitacion(
+    int habitacionId, {
+    ModalidadEstancia? modalidad,
+    bool entradaAnticipada = false,
+  }) async {
     final rows = await _db.executeSql(
-      'SELECT COALESCE(t.costo, 0) AS costo, COALESCE(t.costo_horas, 0) AS costo_horas '
+      'SELECT COALESCE(t.costo, 0) AS costo, COALESCE(t.costo_horas, 0) AS costo_horas, '
+      'COALESCE(t.costo_anticipada, 0) AS costo_anticipada '
       'FROM habitaciones h '
       'LEFT JOIN tipos_habitacion t ON t.id = h.tipo_id '
       'WHERE h.id = \$1 LIMIT 1',
       params: [habitacionId],
     );
     if (rows.isEmpty) return 0;
+    if (entradaAnticipada) {
+      return (rows.first['costo_anticipada'] as num?)?.toDouble() ?? 0;
+    }
     final costoNoche = (rows.first['costo'] as num?)?.toDouble() ?? 0;
     final costoHoras = (rows.first['costo_horas'] as num?)?.toDouble() ?? 0;
     if (modalidad == ModalidadEstancia.horas) {
@@ -83,20 +94,36 @@ class HosteleriaRepository {
     return costoNoche;
   }
 
+  /// Tarifa única de entrada anticipada de una habitación.
+  Future<double> costoAnticipadoPorHabitacion(int habitacionId) =>
+      costoPorHabitacion(habitacionId, entradaAnticipada: true);
+
   /// Asigna los costos que se cargarán en el check-in de ese tipo.
   /// - [costoNoche]: para modalidad noche (se multiplica por noches)
   /// - [costoHoras]: para modalidad horas/OP (se cobra por bloque de horas)
-  Future<void> actualizarCostosTipo(int id, double costoNoche, double costoHoras) async {
+  /// - [costoAnticipada]: cargo único si se acepta entrada anticipada
+  Future<void> actualizarCostosTipo(
+    int id,
+    double costoNoche,
+    double costoHoras, {
+    double? costoAnticipada,
+  }) async {
     if (costoNoche < 0) {
       throw ArgumentError.value(costoNoche, 'costoNoche', 'No puede ser negativo');
     }
     if (costoHoras < 0) {
       throw ArgumentError.value(costoHoras, 'costoHoras', 'No puede ser negativo');
     }
-    await _db.updateById('tipos_habitacion', id, {
+    if (costoAnticipada != null && costoAnticipada < 0) {
+      throw ArgumentError.value(
+          costoAnticipada, 'costoAnticipada', 'No puede ser negativo');
+    }
+    final cambios = <String, dynamic>{
       'costo': costoNoche,
       'costo_horas': costoHoras,
-    });
+      if (costoAnticipada != null) 'costo_anticipada': costoAnticipada,
+    };
+    await _db.updateById('tipos_habitacion', id, cambios);
   }
 
   /// Compatibilidad: actualiza solo el costo nocturno.
@@ -481,6 +508,23 @@ class HosteleriaRepository {
     );
   }
 
+  /// Tarifa anticipada vigente dentro de la transacción que crea/actualiza
+  /// la estancia, para guardar el cargo exacto en la reserva y en la cuenta.
+  Future<double> _costoAnticipadaEnTx(
+    HostelDbBackend tx,
+    int habitacionId,
+  ) async {
+    final filas = await tx.executeSql(
+      'SELECT COALESCE(t.costo_anticipada, 0) AS costo_anticipada '
+      'FROM habitaciones h '
+      'LEFT JOIN tipos_habitacion t ON t.id = h.tipo_id '
+      'WHERE h.id = \$1 LIMIT 1',
+      params: [habitacionId],
+    );
+    if (filas.isEmpty) return 0;
+    return (filas.first['costo_anticipada'] as num?)?.toDouble() ?? 0;
+  }
+
   /// Crea una estancia con titular + acompañantes + vehículos.
   ///
   /// Si [ocupar] es `true` (check-in directo) la reserva nace en estado
@@ -501,25 +545,52 @@ class HosteleriaRepository {
     String? notas,
     PagoCheckin? pago,
     int? grupoId,
+    bool? entradaAnticipada,
+    bool excepcionAnticipada = false,
   }) async {
     _validarCapacidad(1 + acompanantes.length, capacidadMax);
     final ahora = DateTime.now();
     final esHoras = modalidad == ModalidadEstancia.horas;
     final horas = (bloqueHoras == null || bloqueHoras < 1) ? 3 : bloqueHoras;
+    final calculo = calcularSalidaEstancia(fechaIngreso);
+    // Una reserva futura no tiene hora real de llegada: solo se ancla la
+    // salida a las 12:00. La anticipada se decide al hacer el check-in.
+    final anticipada = ocupar &&
+        !esHoras &&
+        calculo.permiteAnticipada &&
+        (entradaAnticipada ?? true);
+    final salidaEfectiva = !ocupar
+        ? anclarSalidaMediodia(fechaSalida)
+        : esHoras
+            ? fechaIngreso
+            : salidaParaEstancia(
+                entrada: fechaIngreso,
+                fechaSalidaSolicitada: fechaSalida,
+                aceptaAnticipada: entradaAnticipada,
+              );
+    final nochesEfectivas = ocupar && !esHoras
+        ? nochesEntre(fechaIngreso, salidaEfectiva)
+        : noches;
     final newId = await _db.transaction((tx) async {
+      final cargoAnticipada = anticipada && !excepcionAnticipada
+          ? await _costoAnticipadaEnTx(tx, habitacionId)
+          : 0.0;
       final reservaId = await tx.insert('hosteleria_reservas', {
         'habitacion_id': habitacionId,
         'huesped_id': titular.id,
         'fecha_inicio': _fechaSql(fechaIngreso),
-        'fecha_fin': _fechaSql(fechaSalida),
+        'fecha_fin': _fechaSql(salidaEfectiva),
         'estado': ocupar ? 'ocupada' : 'reservada',
-        'hora_entrada': ocupar ? ahora.toIso8601String() : null,
+        'hora_entrada': ocupar ? fechaIngreso.toIso8601String() : null,
         'modalidad': modalidad.toDb(),
         'bloque_horas': esHoras ? horas : null,
         'hora_limite': (ocupar && esHoras)
-            ? ahora.add(Duration(hours: horas)).toIso8601String()
+            ? fechaIngreso.add(Duration(hours: horas)).toIso8601String()
             : null,
         'grupo_id': grupoId,
+        'entrada_anticipada': anticipada ? 1 : 0,
+        'cargo_anticipada': cargoAnticipada,
+        'excepcion_anticipada': anticipada && excepcionAnticipada ? 1 : 0,
         'notas': _limpiar(notas),
       });
       await _insertPersonas(tx, reservaId, titular, acompanantes);
@@ -542,7 +613,8 @@ class HosteleriaRepository {
           habitacionId: habitacionId,
           modalidad: modalidad,
           bloqueHoras: esHoras ? horas : null,
-          noches: noches,
+          noches: nochesEfectivas,
+          cargoAnticipada: cargoAnticipada,
           pago: pago,
         );
       }
@@ -566,6 +638,10 @@ class HosteleriaRepository {
     String? notas,
     PagoCheckin? pago,
     int? grupoId,
+    DateTime? fechaIngreso,
+    DateTime? fechaSalida,
+    bool? entradaAnticipada,
+    bool excepcionAnticipada = false,
   }) async {
     _validarCapacidad(1 + acompanantes.length, capacidadMax);
     final reservaActual = await _getReservaById(reservaId);
@@ -573,20 +649,43 @@ class HosteleriaRepository {
       throw Exception('No existe la reserva $reservaId');
     }
     final ahora = DateTime.now();
+    final ingresoEfectivo = fechaIngreso ?? ahora;
     final esHoras = modalidad == ModalidadEstancia.horas;
     final horas = (bloqueHoras == null || bloqueHoras < 1) ? 3 : bloqueHoras;
+    final calculo = calcularSalidaEstancia(ingresoEfectivo);
+    final anticipada = !esHoras &&
+        calculo.permiteAnticipada &&
+        (entradaAnticipada ?? true);
+    final salidaEfectiva = esHoras
+        ? ingresoEfectivo
+        : salidaParaEstancia(
+            entrada: ingresoEfectivo,
+            fechaSalidaSolicitada: fechaSalida ?? reservaActual.fechaSalida,
+            aceptaAnticipada: entradaAnticipada,
+          );
+    final nochesEfectivas = esHoras
+        ? noches
+        : nochesEntre(ingresoEfectivo, salidaEfectiva);
     await _db.transaction((tx) async {
+      final cargoAnticipada = anticipada && !excepcionAnticipada
+          ? await _costoAnticipadaEnTx(tx, reservaActual.habitacionId)
+          : 0.0;
       await tx.updateById('hosteleria_reservas', reservaId, {
         'huesped_id': titular.id,
         'estado': 'ocupada',
-        'hora_entrada': ahora.toIso8601String(),
+        'fecha_inicio': _fechaSql(ingresoEfectivo),
+        'fecha_fin': _fechaSql(salidaEfectiva),
+        'hora_entrada': ingresoEfectivo.toIso8601String(),
         'modalidad': modalidad.toDb(),
         'bloque_horas': esHoras ? horas : null,
         'hora_limite': esHoras
-            ? ahora.add(Duration(hours: horas)).toIso8601String()
+            ? ingresoEfectivo.add(Duration(hours: horas)).toIso8601String()
             : null,
         // El diálogo precarga el grupo actual, por lo que enviar null lo quita.
         'grupo_id': grupoId,
+        'entrada_anticipada': anticipada ? 1 : 0,
+        'cargo_anticipada': cargoAnticipada,
+        'excepcion_anticipada': anticipada && excepcionAnticipada ? 1 : 0,
         // Solo se escribe si el check-in trajo una observación; si no, se
         // conserva la que ya tenía la reserva (o queda null).
         if (notas != null) 'notas': _limpiar(notas),
@@ -616,7 +715,8 @@ class HosteleriaRepository {
         habitacionId: reservaActual.habitacionId,
         modalidad: modalidad,
         bloqueHoras: esHoras ? horas : null,
-        noches: noches,
+        noches: nochesEfectivas,
+        cargoAnticipada: cargoAnticipada,
         pago: pago,
       );
     });
@@ -704,13 +804,33 @@ class HosteleriaRepository {
     });
   }
 
+  /// Check-in simple (sin formulario completo). Aplica la misma regla de
+  /// salida a las 12:00 y la entrada anticipada por defecto cuando corresponde.
   Future<void> realizarCheckIn(int reservaId, {PagoCheckin? pago}) async {
     final reserva = await _getReservaById(reservaId);
     if (reserva == null) throw Exception('No existe la reserva $reservaId');
+    final ahora = DateTime.now();
+    final esHoras = reserva.modalidad == ModalidadEstancia.horas;
+    final calculo = calcularSalidaEstancia(ahora);
+    final anticipada = !esHoras && calculo.permiteAnticipada;
+    final salidaEfectiva = esHoras
+        ? ahora
+        : salidaParaEstancia(
+            entrada: ahora,
+            fechaSalidaSolicitada: reserva.fechaSalida,
+          );
+    final nochesEfectivas = esHoras ? 1 : nochesEntre(ahora, salidaEfectiva);
     await _db.transaction((tx) async {
+      final cargoAnticipada = anticipada
+          ? await _costoAnticipadaEnTx(tx, reserva.habitacionId)
+          : 0.0;
       await tx.updateById('hosteleria_reservas', reservaId, {
         'estado': 'ocupada',
-        'hora_entrada': DateTime.now().toIso8601String(),
+        'fecha_fin': _fechaSql(salidaEfectiva),
+        'hora_entrada': ahora.toIso8601String(),
+        'entrada_anticipada': anticipada ? 1 : 0,
+        'cargo_anticipada': cargoAnticipada,
+        'excepcion_anticipada': 0,
       });
       await cuentas.registrarCobroCheckIn(
         tx: tx,
@@ -719,6 +839,8 @@ class HosteleriaRepository {
         habitacionId: reserva.habitacionId,
         modalidad: reserva.modalidad,
         bloqueHoras: reserva.bloqueHoras,
+        noches: nochesEfectivas,
+        cargoAnticipada: cargoAnticipada,
         pago: pago,
       );
     });
@@ -744,12 +866,8 @@ class HosteleriaRepository {
     }
 
     final ahora = DateTime.now();
-    final fechaSalidaAnterior = DateTime(
-      reserva.fechaSalida.year,
-      reserva.fechaSalida.month,
-      reserva.fechaSalida.day,
-    );
-    final nuevaSalida = fechaSalidaAnterior.add(Duration(days: noches));
+    final fechaSalidaAnterior = anclarSalidaMediodia(reserva.fechaSalida);
+    final nuevaSalida = salidaRenovada(fechaSalidaAnterior, noches);
     int? cuentaId;
 
     await _db.transaction((tx) async {

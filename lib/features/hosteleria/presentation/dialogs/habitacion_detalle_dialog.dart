@@ -3,6 +3,7 @@
 import '../../../../core/models/hosteleria_models.dart';
 import '../../../../core/models/pos_models.dart';
 import '../../../../core/utils/formato_moneda.dart';
+import '../../data/hostel_estancia_calculos.dart';
 import '../../data/hosteleria_repository.dart';
 import '../widgets/cuentas_estancia_card.dart';
 import '../widgets/habitacion_detalle_cards.dart';
@@ -119,7 +120,7 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
       builder: (_) => _RenovarEstanciaDialog(
         habitacionNumero: widget.habitacion.numero,
         costoNoche: costoNoche,
-        salidaActual: r.fechaSalida,
+        salidaActual: r.salidaOperativa,
       ),
     );
     if (resultado == null || !mounted) return;
@@ -400,11 +401,7 @@ class _RenovarEstanciaDialogState extends State<_RenovarEstanciaDialog> {
 
   double get _total => widget.costoNoche * _noches;
 
-  DateTime get _nuevaSalida => DateTime(
-        widget.salidaActual.year,
-        widget.salidaActual.month,
-        widget.salidaActual.day,
-      ).add(Duration(days: _noches));
+  DateTime get _nuevaSalida => salidaRenovada(widget.salidaActual, _noches);
 
   String _fmt(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';

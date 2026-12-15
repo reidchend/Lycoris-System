@@ -57,8 +57,12 @@ class TarifasTiposTab extends ConsumerWidget {
                           title: Text(tipo.nombre,
                               style:
                                   const TextStyle(fontWeight: FontWeight.w600)),
-                          subtitle:
-                              Text('Capacidad: ${tipo.capacidad} persona(s)  ·  Noche: ${formatoMoneda(tipo.costo)}  ·  OP: ${formatoMoneda(tipo.costoHoras)}'),
+                          subtitle: Text(
+                            'Capacidad: ${tipo.capacidad} persona(s)  ·  '
+                            'Noche: ${formatoMoneda(tipo.costo)}  ·  '
+                            'OP: ${formatoMoneda(tipo.costoHoras)}  ·  '
+                            'Anticipada: ${formatoMoneda(tipo.costoAnticipada)}',
+                          ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -75,6 +79,13 @@ class TarifasTiposTab extends ConsumerWidget {
                                   ),
                                   Text(
                                     'OP: ${formatoMoneda(tipo.costoHoras)}',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w500,
+                                        color: scheme.primary,
+                                        fontSize: 11),
+                                  ),
+                                  Text(
+                                    'Anticipada: ${formatoMoneda(tipo.costoAnticipada)}',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w500,
                                         color: scheme.primary,

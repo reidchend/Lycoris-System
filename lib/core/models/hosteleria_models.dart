@@ -191,6 +191,9 @@ class HostelReserva {
     this.creadoEn,
     this.updatedAt,
     this.personasAlojadas,
+    this.entradaAnticipada = false,
+    this.cargoAnticipada = 0,
+    this.excepcionAnticipada = false,
   });
 
   final int id;
@@ -235,6 +238,17 @@ class HostelReserva {
   /// Cantidad de personas registradas en la estancia (titular + acompañantes).
   /// Se llena en consultas que incluyen el subquery `personas_alojadas`.
   final int? personasAlojadas;
+
+  /// Entrada anticipada aceptada (llegada entre 06:00 y 12:00) con salida al
+  /// día siguiente a las 12:00. El cargo se guarda para auditoría y reportes;
+  /// [excepcionAnticipada] permite conservar la salida sin cobrar el extra.
+  final bool entradaAnticipada;
+  final double cargoAnticipada;
+  final bool excepcionAnticipada;
+
+  /// Salida operativa de la estancia: siempre a las 12:00 del día de salida.
+  DateTime get salidaOperativa =>
+      DateTime(fechaSalida.year, fechaSalida.month, fechaSalida.day, 12);
 
   /// Una reserva ocupa la habitación si no está cancelada/finalizada.
   bool get ocupaHabitacion =>
@@ -287,6 +301,10 @@ class HostelReserva {
         creadoEn: _parseDt(m['creado_en']),
         updatedAt: _parseDt(m['updated_at']),
         personasAlojadas: (m['personas_alojadas'] as num?)?.toInt(),
+        entradaAnticipada: (m['entrada_anticipada'] as num?) == 1,
+        cargoAnticipada:
+            (m['cargo_anticipada'] as num?)?.toDouble() ?? 0,
+        excepcionAnticipada: (m['excepcion_anticipada'] as num?) == 1,
       );
 
   Map<String, dynamic> toMap() => {
@@ -301,6 +319,9 @@ class HostelReserva {
         'hora_limite': horaLimite?.toIso8601String(),
         'grupo_id': grupoId,
         'notas': notas,
+        'entrada_anticipada': entradaAnticipada ? 1 : 0,
+        'cargo_anticipada': cargoAnticipada,
+        'excepcion_anticipada': excepcionAnticipada ? 1 : 0,
       };
 
   /// Formato `YYYY-MM-DD` para DATE de PostgreSQL.

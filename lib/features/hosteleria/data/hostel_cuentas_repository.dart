@@ -168,6 +168,7 @@ class HostelCuentasRepository {
     required ModalidadEstancia modalidad,
     int? bloqueHoras,
     int noches = 1,
+    double cargoAnticipada = 0,
     PagoCheckin? pago,
   }) =>
       _checkin.registrarCobroCheckIn(
@@ -178,6 +179,7 @@ class HostelCuentasRepository {
         modalidad: modalidad,
         bloqueHoras: bloqueHoras,
         noches: noches,
+        cargoAnticipada: cargoAnticipada,
         pago: pago,
       );
 

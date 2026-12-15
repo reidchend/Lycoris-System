@@ -21,11 +21,9 @@ class HabitacionDetalleDatos extends StatelessWidget {
     final ingreso = reserva.horaEntrada != null
         ? _fechaHora(reserva.horaEntrada!)
         : _fecha(reserva.fechaIngreso);
-    final salida = reserva.horaSalida != null
-        ? _fechaHora(reserva.horaSalida!)
-        : reserva.horaLimite != null
-            ? _fechaHora(reserva.horaLimite!)
-            : _fecha(reserva.fechaSalida);
+    final salida = reserva.esPorHoras && reserva.horaLimite != null
+        ? _fechaHora(reserva.horaLimite!)
+        : _fechaHora(reserva.salidaOperativa);
 
     final datos = <Widget>[
       // En una estancia ocupada el color de la tarjeta ya distingue noche
@@ -74,10 +72,10 @@ class HabitacionDetalleDatos extends StatelessWidget {
           titulo: 'Check-in real',
           valor: _fechaHora(reserva.horaEntrada!),
         ),
-      if (!ocupada && reserva.horaSalida != null)
+      if (reserva.horaSalida != null)
         _DatoTile(
           icon: Icons.logout,
-          titulo: 'Check-out real',
+          titulo: 'Entrega real',
           valor: _fechaHora(reserva.horaSalida!),
         ),
     ];

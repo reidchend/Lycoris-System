@@ -107,6 +107,7 @@ class TipoHabitacion {
     this.capacidad = 1,
     this.costo = 0,
     this.costoHoras = 0,
+    this.costoAnticipada = 0,
     this.activo = true,
     this.creadoEn,
     this.updatedAt,
@@ -122,6 +123,9 @@ class TipoHabitacion {
   /// Precio por bloque de horas (OP) para modalidad horas. Se cobra por bloque configurado (ej. 3h).
   final double costoHoras;
 
+  /// Cargo único por entrada anticipada (llegada entre 06:00 y 12:00).
+  final double costoAnticipada;
+
   final bool activo;
   final String? creadoEn;
   final DateTime? updatedAt;
@@ -132,6 +136,7 @@ class TipoHabitacion {
         capacidad: (m['capacidad'] as int?) ?? 1,
         costo: (m['costo'] as num?)?.toDouble() ?? 0,
         costoHoras: (m['costo_horas'] as num?)?.toDouble() ?? 0,
+        costoAnticipada: (m['costo_anticipada'] as num?)?.toDouble() ?? 0,
         activo: (m['activo'] as int?) == 1,
         creadoEn: m['creado_en'] as String?,
         updatedAt: _parseDt(m['updated_at']),
@@ -143,6 +148,7 @@ class TipoHabitacion {
         'capacidad': capacidad,
         'costo': costo,
         'costo_horas': costoHoras,
+        'costo_anticipada': costoAnticipada,
         'activo': activo ? 1 : 0,
         'creado_en': creadoEn,
       };

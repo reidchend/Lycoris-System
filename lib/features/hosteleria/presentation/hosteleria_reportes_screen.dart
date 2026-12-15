@@ -600,6 +600,7 @@ class OcupacionMesList extends StatelessWidget {
                 ],
               ),
             ),
+          ],
           if (datos.isEmpty)
             Padding(
               padding: const EdgeInsets.all(24),
@@ -676,6 +677,7 @@ class IngresosModalidadList extends StatelessWidget {
                 ],
               ),
             ),
+          ],
           if (datos.isEmpty)
             Padding(
               padding: const EdgeInsets.all(24),

@@ -34,6 +34,7 @@ class HostelCuentasCheckin {
     required ModalidadEstancia modalidad,
     int? bloqueHoras,
     int noches = 1,
+    double cargoAnticipada = 0,
     PagoCheckin? pago,
   }) async {
     final filas = await tx.executeSql(
@@ -92,6 +93,37 @@ class HostelCuentasCheckin {
       });
     }
 
+    // La entrada anticipada se cobra una sola vez al ingresar, como asiento
+    // independiente para que los reportes de ingresos puedan conciliarla.
+    int? idDeudaAnticipada;
+    if (cargoAnticipada > 0.005) {
+      final baseAnticipada = 'Entrada anticipada Habitación $numero';
+      final descripcionAnticipada = pago == null
+          ? '$baseAnticipada · Pendiente por cancelar'
+          : baseAnticipada;
+      final anticipadaExistente = await tx.executeSql(
+        'SELECT id FROM hosteleria_cuentas '
+        "WHERE reserva_id = \$1 AND tipo = 'deuda' "
+        "AND descripcion LIKE 'Entrada anticipada %' LIMIT 1",
+        params: [reservaId],
+      );
+      if (anticipadaExistente.isNotEmpty) {
+        idDeudaAnticipada = anticipadaExistente.first['id'] as int;
+      } else {
+        idDeudaAnticipada = await tx.insert('hosteleria_cuentas', {
+          'huesped_id': huespedId,
+          'reserva_id': reservaId,
+          'tipo': CuentaTipo.deuda,
+          'descripcion': descripcionAnticipada,
+          'monto': cargoAnticipada,
+          'monto_original': cargoAnticipada,
+          'monto_pendiente': cargoAnticipada,
+          'estado': CuentaEstado.pendiente,
+          'creado_en': DateTime.now().toIso8601String(),
+        });
+      }
+    }
+
     final cobro = pago;
     if (cobro == null || (cobro.montoRecibido <= 0 && !cobro.usarSaldoFavor)) {
       return;
@@ -107,6 +139,7 @@ class HostelCuentasCheckin {
     final ids = <int>{
       if (cobro.cuentaIds != null) ...cobro.cuentaIds!,
       if (idDeudaHabitacion != null) idDeudaHabitacion,
+      if (idDeudaAnticipada != null) idDeudaAnticipada,
     };
     await _pagos.registrarPago(
       txExistente: tx,

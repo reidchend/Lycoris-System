@@ -365,10 +365,29 @@ Archivo: `supabase/migrations/20261114000000_pos_comandas_habitaciones.sql`.
 > Si la migración no se aplica, el POS la omite y avisa por `onAviso`; la
 > integración POS→Hostelería sigue funcionando porque usa `habitacion_id`.
 
-## 8. Verificación rápida
+## 8. Tarifa OP y entrada anticipada (salida operativa 12:00) — pendiente
+
+- [ ] Ejecutar `supabase/migrations/20261214000000_tipos_habitacion_costo_horas.sql`
+      con el rol `postgres` (no `control_app`). Agrega
+      `public.tipos_habitacion.costo_horas`.
+- [ ] Ejecutar `supabase/migrations/20261215000000_hosteleria_entrada_anticipada.sql`
+      con el rol `postgres` (no `control_app`). Agrega:
+      - `public.tipos_habitacion.costo_anticipada` (tarifa por tipo).
+      - `public.hosteleria_reservas.entrada_anticipada`,
+        `cargo_anticipada` y `excepcion_anticipada`.
+
+Archivos en `supabase/migrations/`. **No ejecutar sin autorización** con el rol
+`postgres`. La app local SQLite ya tiene las columnas mediante
+`hostel_sqlite_migration.dart`.
+
+## 9. Verificación rápida
 
 ```sql
-SELECT id, nombre, capacidad, costo FROM public.tipos_habitacion ORDER BY id;
+SELECT id, nombre, capacidad, costo, costo_horas, costo_anticipada
+FROM public.tipos_habitacion ORDER BY id;
+SELECT column_name FROM information_schema.columns
+WHERE table_name = 'hosteleria_reservas'
+  AND column_name IN ('entrada_anticipada', 'cargo_anticipada', 'excepcion_anticipada');
 SELECT count(*) FROM public.hosteleria_cuentas;
 SELECT count(*) FROM public.hosteleria_sesiones WHERE cerrada_en IS NULL;
 SELECT tablename, tableowner FROM pg_tables WHERE tablename IN (
