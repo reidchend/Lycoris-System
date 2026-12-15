@@ -344,12 +344,26 @@ class HostelReporteRepository {
         hues.notas AS huesped_notas,
         r.notas AS reserva_notas,
         r.grupo_id,
-        g.nombre AS grupo_nombre
+        g.nombre AS grupo_nombre,
+        COALESCE(pagos.total, 0) AS total_cobrado_turno,
+        COALESCE(deudas.pendiente, 0) AS saldo_pendiente
       FROM hosteleria_reservas r
       JOIN habitaciones h ON h.id = r.habitacion_id
       LEFT JOIN tipos_habitacion th ON th.id = h.tipo_id
       JOIN hosteleria_huespedes hues ON hues.id = r.huesped_id
       LEFT JOIN hosteleria_grupos g ON g.id = r.grupo_id
+      LEFT JOIN (
+        SELECT reserva_id, SUM(monto) AS total
+        FROM hosteleria_pagos
+        WHERE sesion_id IS NOT NULL AND reserva_id IS NOT NULL
+        GROUP BY reserva_id
+      ) pagos ON pagos.reserva_id = r.id
+      LEFT JOIN (
+        SELECT reserva_id, SUM(monto_pendiente) AS pendiente
+        FROM hosteleria_cuentas
+        WHERE tipo = 'deuda' AND estado = 'pendiente' AND reserva_id IS NOT NULL
+        GROUP BY reserva_id
+      ) deudas ON deudas.reserva_id = r.id
       WHERE r.fecha_inicio <= \$2 AND r.fecha_fin >= \$1
       ORDER BY r.fecha_inicio, h.numero
     ''', params: [_fechaSql(desde), _fechaSql(hasta)]);
@@ -430,6 +444,8 @@ class HostelReporteRepository {
           placa: v['placa'] as String? ?? '',
           modelo: v['modelo'] as String?,
         )).toList(),
+        totalCobradoTurno: (r['total_cobrado_turno'] as num?)?.toDouble() ?? 0,
+        saldoPendiente: (r['saldo_pendiente'] as num?)?.toDouble() ?? 0,
       );
     }).toList();
   }
@@ -785,6 +801,8 @@ class HuespedDiario {
     this.grupoNombre,
     required this.acompanantes,
     required this.vehiculos,
+    this.totalCobradoTurno = 0,
+    this.saldoPendiente = 0,
   });
 
   final int reservaId;
@@ -815,6 +833,8 @@ class HuespedDiario {
   final String? grupoNombre;
   final List<AcompananteReporte> acompanantes;
   final List<VehiculoReporte> vehiculos;
+  final double totalCobradoTurno;
+  final double saldoPendiente;
 
   /// Salida operativa de la estancia: 12:00 del día de `fechaFin`.
   DateTime get salidaOperativa =>

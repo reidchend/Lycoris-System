@@ -7,11 +7,15 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../data/hostel_excel_export.dart';
 import '../../data/hostel_reporte_providers.dart';
-import '../../data/hostel_reporte_repository.dart';
 
 /// Pantalla del reporte diario de huéspedes con exportación a Excel e impresión.
+///
+/// Diseño mejorado: tarjetas por huésped con badges de estado, resumen de KPIs
+/// en el header y agrupación visual de fechas (operativa 12:00 vs entrega real),
+/// entrada anticipada y grupo.
 class HuespedesDiariosReportScreen extends ConsumerStatefulWidget {
   const HuespedesDiariosReportScreen({super.key});
 
@@ -38,7 +42,8 @@ class _HuespedesDiariosReportScreenState
           PopupMenuButton<ReporteRango>(
             tooltip: 'Rango predefinido',
             icon: const Icon(Icons.date_range),
-            onSelected: (r) => ref.read(hostelReporteRangoProvider.notifier).state = r,
+            onSelected: (r) =>
+                ref.read(hostelReporteRangoProvider.notifier).state = r,
             itemBuilder: (context) => [
               const PopupMenuItem(
                 value: null,
@@ -77,7 +82,10 @@ class _HuespedesDiariosReportScreenState
               child: Center(
                 child: Text(
                   '${_fmt(_desde)} - ${_fmt(_hasta)}',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
@@ -125,9 +133,16 @@ class _HuespedesDiariosReportScreenState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
+              Icon(
+                Icons.error_outline,
+                size: 48,
+                color: Theme.of(context).colorScheme.error,
+              ),
               const SizedBox(height: 12),
-              Text('Error cargando reporte: $e', textAlign: TextAlign.center),
+              Text(
+                'Error cargando reporte: $e',
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: () => ref.invalidate(hostelHuespedesDiariosProvider),
@@ -143,86 +158,575 @@ class _HuespedesDiariosReportScreenState
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.hotel_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
+                  Icon(
+                    Icons.hotel_outlined,
+                    size: 64,
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
                   const SizedBox(height: 16),
-                  Text('Sin huéspedes en el rango seleccionado',
-                      style: TextStyle(fontSize: 16, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                  Text(
+                    'Sin huéspedes en el rango seleccionado',
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ],
               ),
             );
           }
-          return _buildTabla(huespedes);
+          return _buildBody(huespedes);
         },
       ),
     );
   }
 
-  Widget _buildTabla(List<HuespedDiario> huespedes) {
+  /// Cuerpo con KPIs + lista de tarjetas por huésped.
+  Widget _buildBody(List<HuespedDiario> huespedes) {
+    final scheme = Theme.of(context).colorScheme;
+    final ocupadas = huespedes.where((h) => h.estado == 'ocupada').length;
+    final reservadas =
+        huespedes.where((h) => h.estado == 'reservada').length;
+    final anticipadas = huespedes.where((h) => h.entradaAnticipada).length;
+    final totalCobrado = huespedes
+        .fold<double>(0, (s, h) => s + h.totalCobradoTurno);
+
     return LayoutBuilder(
       builder: (context, constraints) {
+        final esMobile = constraints.maxWidth < 700;
         return SingleChildScrollView(
-          scrollDirection: Axis.vertical,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: constraints.maxWidth),
-              child: DataTable(
-                columnSpacing: 12,
-                headingRowColor: WidgetStateProperty.resolveWith(
-                  (states) => Theme.of(context).colorScheme.primaryContainer,
-                ),
-                columns: const [
-                  DataColumn(label: Text('Check-in')),
-                  DataColumn(label: Text('Check-out')),
-                  DataColumn(label: Text('Entrada')),
-                  DataColumn(label: Text('Salida (12:00)')),
-                  DataColumn(label: Text('Entrega real')),
-                  DataColumn(label: Text('Anticipada')),
-                  DataColumn(label: Text('Huésped')),
-                  DataColumn(label: Text('Documento')),
-                  DataColumn(label: Text('Teléfono')),
-                  DataColumn(label: Text('Nacionalidad')),
-                  DataColumn(label: Text('Hab.')),
-                  DataColumn(label: Text('Tipo')),
-                  DataColumn(label: Text('Modalidad')),
-                  DataColumn(label: Text('Estado')),
-                  DataColumn(label: Text('Acompañantes')),
-                  DataColumn(label: Text('Vehículos')),
-                  DataColumn(label: Text('Grupo')),
-                  DataColumn(label: Text('Notas Huésped')),
-                  DataColumn(label: Text('Notas Reserva')),
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // KPIs del rango
+              Row(
+                children: [
+                  _kpiCard(
+                    context,
+                    'Total',
+                    '${huespedes.length}',
+                    Icons.people_outline,
+                    scheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  _kpiCard(
+                    context,
+                    'Ocupadas',
+                    '$ocupadas',
+                    Icons.hotel,
+                    appColor(context, 'success'),
+                  ),
+                  const SizedBox(width: 8),
+                  _kpiCard(
+                    context,
+                    'Reservadas',
+                    '$reservadas',
+                    Icons.event_available,
+                    appColor(context, 'warning'),
+                  ),
+                  const SizedBox(width: 8),
+                  _kpiCard(
+                    context,
+                    'Anticipadas',
+                    '$anticipadas',
+                    Icons.access_time,
+                    appColor(context, 'info'),
+                  ),
+                  const SizedBox(width: 8),
+                  _kpiCard(
+                    context,
+                    'Cobrado',
+                    '\$${totalCobrado.toStringAsFixed(0)}',
+                    Icons.attach_money,
+                    scheme.secondary,
+                  ),
                 ],
-                rows: huespedes.map((h) {
-                  return DataRow(
-                    cells: [
-                      DataCell(Text(_fmtDate(h.fechaInicio))),
-                      DataCell(Text(_fmtDate(h.fechaFin))),
-                      DataCell(Text(h.horaEntrada != null ? _fmtTime(h.horaEntrada!) : '')),
-                      DataCell(Text(_fmtTime(h.salidaOperativa))),
-                      DataCell(Text(h.horaSalida != null ? _fmtTime(h.horaSalida!) : '')),
-                      DataCell(Text(h.entradaLabel)),
-                      DataCell(Text(h.nombreCompleto)),
-                      DataCell(Text(h.documento)),
-                      DataCell(Text(h.huespedTelefono ?? '')),
-                      DataCell(Text(h.huespedNacionalidad ?? '')),
-                      DataCell(Text(h.habitacionNumero)),
-                      DataCell(Text(h.habitacionTipo)),
-                      DataCell(Text(h.modalidadLabel)),
-                      DataCell(Text(h.estadoLabel)),
-                      DataCell(Text(h.acompanantes.map((a) => a.nombreCompleto).join(', '))),
-                      DataCell(Text(h.vehiculos.map((v) => v.placa).join(', '))),
-                      DataCell(Text(h.grupoNombre ?? '')),
-                      DataCell(Text(h.huespedNotas ?? '')),
-                      DataCell(Text(h.reservaNotas ?? '')),
-                    ],
-                  );
-                }).toList(),
               ),
-            ),
+              const SizedBox(height: 16),
+
+              // Lista de tarjetas o tabla según el ancho de pantalla
+              if (esMobile) ...[
+                for (final h in huespedes) ...[
+                  _huespedCard(h: h),
+                  const SizedBox(height: 8),
+                ],
+              ] else ...[
+                _buildTable(huespedes),
+              ],
+            ],
           ),
         );
       },
     );
+  }
+
+  /// Tarjeta KPI simple.
+  Widget _kpiCard(
+    BuildContext context,
+    String titulo,
+    String valor,
+    IconData icono,
+    Color color,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Icon(icono, size: 18, color: color),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      valor,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onSurface,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                titulo,
+                style: TextStyle(
+                  fontSize: 10,
+                  color: scheme.onSurfaceVariant,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Tabla compacta para pantallas anchas (escritorio).
+  Widget _buildTable(List<HuespedDiario> huespedes) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 1100),
+        child: DataTable(
+          columnSpacing: 12,
+          headingRowColor: WidgetStateProperty.resolveWith(
+            (states) => Theme.of(context).colorScheme.primaryContainer,
+          ),
+          columns: const [
+            DataColumn(label: Text('Hab.')),
+            DataColumn(label: Text('Huésped')),
+            DataColumn(label: Text('Estado')),
+            DataColumn(label: Text('Check-in')),
+            DataColumn(label: Text('Salida 12:00')),
+            DataColumn(label: Text('Entrega real')),
+            DataColumn(label: Text('Entrada')),
+            DataColumn(label: Text('Anticipada')),
+            DataColumn(label: Text('Doc.')),
+            DataColumn(label: Text('Teléfono')),
+            DataColumn(label: Text('Nac.')),
+            DataColumn(label: Text('Tipo')),
+            DataColumn(label: Text('Mod.')),
+            DataColumn(label: Text('Acomp.')),
+            DataColumn(label: Text('Veh.')),
+            DataColumn(label: Text('Grupo')),
+          ],
+          rows: huespedes.map((h) {
+            return DataRow(
+              cells: [
+                DataCell(Text(h.habitacionNumero)),
+                DataCell(
+                  Text(
+                    h.nombreCompleto,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                DataCell(
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _estadoColor(h, context)
+                          .withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      h.estadoLabel,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: _estadoColor(h, context),
+                      ),
+                    ),
+                  ),
+                ),
+                DataCell(Text(_fmtDate(h.fechaInicio))),
+                DataCell(Text(_fmtTime(h.salidaOperativa))),
+                DataCell(Text(
+                  h.horaSalida != null ? _fmtTime(h.horaSalida!) : '-',
+                )),
+                DataCell(Text(
+                  h.horaEntrada != null ? _fmtTime(h.horaEntrada!) : '-',
+                )),
+                DataCell(
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: h.entradaAnticipada
+                          ? appColor(context, 'info')
+                              .withValues(alpha: 0.12)
+                          : null,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      h.entradaLabel.isEmpty ? '-' : h.entradaLabel,
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w600,
+                        color: h.entradaAnticipada
+                            ? appColor(context, 'info')
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                DataCell(Text(h.documento)),
+                DataCell(Text(h.huespedTelefono ?? '')),
+                DataCell(Text(h.huespedNacionalidad ?? '')),
+                DataCell(Text(h.habitacionTipo)),
+                DataCell(Text(h.modalidadLabel)),
+                DataCell(Text(
+                  h.acompanantes.length.toString(),
+                )),
+                DataCell(Text(
+                  h.vehiculos.length.toString(),
+                )),
+                DataCell(Text(h.grupoNombre ?? '')),
+              ],
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  /// Tarjeta individual de huésped para pantallas móviles.
+  Widget _huespedCard({required HuespedDiario h}) {
+    final scheme = Theme.of(context).colorScheme;
+    final estadoColor = _estadoColor(h, context);
+    final tieneDeuda = h.saldoPendiente > 0.005;
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header: habitación + nombre + estado
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: estadoColor,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        blurRadius: 6,
+                        color: estadoColor.withValues(alpha: 0.35),
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    h.habitacionNumero,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        h.nombreCompleto,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${h.habitacionTipo} · ${h.modalidadLabel}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: estadoColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    h.estadoLabel,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      color: estadoColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // Sección de fechas
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                _fechaChip(
+                  context,
+                  icon: Icons.login,
+                  label: 'Entrada',
+                  valor: h.horaEntrada != null
+                      ? '${_fmtDate(h.fechaInicio)} ${_fmtTime(h.horaEntrada!)}'
+                      : _fmtDate(h.fechaInicio),
+                  color: scheme.primary,
+                ),
+                const SizedBox(width: 8),
+                _fechaChip(
+                  context,
+                  icon: Icons.schedule,
+                  label: 'Salida (12:00)',
+                  valor: _fmtTime(h.salidaOperativa),
+                  color: appColor(context, 'info'),
+                ),
+                const SizedBox(width: 8),
+                _fechaChip(
+                  context,
+                  icon: Icons.logout,
+                  label: 'Entrega real',
+                  valor: h.horaSalida != null
+                      ? _fmtTime(h.horaSalida!)
+                      : '-',
+                  color: appColor(context, 'info'),
+                ),
+                const SizedBox(width: 8),
+                if (tieneDeuda)
+                  _fechaChip(
+                    context,
+                    icon: Icons.receipt_long,
+                    label: 'Pendiente',
+                    valor: '\$${h.saldoPendiente.toStringAsFixed(0)}',
+                    color: scheme.error,
+                  ),
+              ],
+            ),
+          ),
+          // Sección de anticipada y grupo
+          if (h.entradaAnticipada || h.grupoNombre != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  if (h.entradaAnticipada)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: appColor(context, 'info')
+                            .withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        h.entradaLabel,
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w600,
+                          color: appColor(context, 'info'),
+                        ),
+                      ),
+                    ),
+                  if (h.entradaAnticipada && h.grupoNombre != null)
+                    const SizedBox(width: 8),
+                  if (h.grupoNombre != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.tertiary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        'Grupo: ${h.grupoNombre}',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.tertiary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  const Spacer(),
+                  if (h.acompanantes.isNotEmpty || h.vehiculos.isNotEmpty)
+                    Text(
+                      'Acomp: ${h.acompanantes.length} · Veh: ${h.vehiculos.length}',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          // Divider + notas
+          if ((h.huespedNotas != null && h.huespedNotas!.isNotEmpty) ||
+              (h.reservaNotas != null && h.reservaNotas!.isNotEmpty))
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 8,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (h.huespedNotas != null && h.huespedNotas!.isNotEmpty)
+                    ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        'Nota huésped: ${h.huespedNotas}',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  if (h.reservaNotas != null && h.reservaNotas!.isNotEmpty)
+                    ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Nota reserva: ${h.reservaNotas}',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                ],
+              ),
+            ),
+          const SizedBox(height: 6),
+        ],
+      ),
+    );
+  }
+
+  /// Chip de fecha/valor.
+  Widget _fechaChip(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required String valor,
+    required Color color,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: color.withValues(alpha: 0.25),
+          width: 1,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 5),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 8.5,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+              Text(
+                valor,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Color semántico por estado de la estancia.
+  Color _estadoColor(HuespedDiario h, BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    switch (h.estado) {
+      case 'ocupada':
+        return appColor(context, 'success');
+      case 'reservada':
+        return appColor(context, 'warning');
+      case 'finalizada':
+        return scheme.onSurfaceVariant;
+      case 'cancelada':
+        return scheme.error;
+      default:
+        return scheme.primary;
+    }
   }
 
   Future<void> _selectorFechaPersonalizado() async {
@@ -234,7 +738,9 @@ class _HuespedesDiariosReportScreenState
       initialDateRange: DateTimeRange(start: _desde, end: _hasta),
       locale: const Locale('es', 'ES'),
       builder: (context, child) => Theme(
-        data: Theme.of(context).copyWith(colorScheme: Theme.of(context).colorScheme),
+        data: Theme.of(context).copyWith(
+          colorScheme: Theme.of(context).colorScheme,
+        ),
         child: child!,
       ),
     );
@@ -268,7 +774,10 @@ class _HuespedesDiariosReportScreenState
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error exportando: $e'), backgroundColor: Theme.of(context).colorScheme.error),
+        SnackBar(
+          content: Text('Error exportando: $e'),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
       );
     } finally {
       if (mounted) setState(() => _exportando = false);
@@ -285,7 +794,8 @@ class _HuespedesDiariosReportScreenState
     );
   }
 
-  Future<Uint8List> _generarPDF(List<HuespedDiario> huespedes, PdfPageFormat format) async {
+  Future<Uint8List> _generarPDF(List<HuespedDiario> huespedes,
+      PdfPageFormat format) async {
     final pdf = pw.Document();
 
     pdf.addPage(
@@ -319,7 +829,7 @@ class _HuespedesDiariosReportScreenState
               'Mod.',
               'Estado',
               'Acomp.',
-              'Vehíc.',
+              'Veh.',
               'Grupo',
               'Notas Huésped',
               'Notas Reserva',
@@ -345,7 +855,11 @@ class _HuespedesDiariosReportScreenState
               h.huespedNotas ?? '',
               h.reservaNotas ?? '',
             ]).toList(),
-            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 7, color: PdfColors.white),
+            headerStyle: pw.TextStyle(
+              fontWeight: pw.FontWeight.bold,
+              fontSize: 7,
+              color: PdfColors.white,
+            ),
             headerDecoration: const pw.BoxDecoration(color: PdfColors.teal800),
             cellStyle: pw.TextStyle(fontSize: 6),
             cellAlignment: pw.Alignment.centerLeft,
@@ -356,9 +870,9 @@ class _HuespedesDiariosReportScreenState
               3: const pw.FixedColumnWidth(35),
               4: const pw.FlexColumnWidth(2),
               5: const pw.FlexColumnWidth(1.5),
-              6: const pw.FlexColumnWidth(1.5),
-              7: const pw.FlexColumnWidth(1),
-              8: const pw.FixedColumnWidth(30),
+              6: const pw.FlexColumnWidth(1),
+              7: const pw.FixedColumnWidth(30),
+              8: const pw.FlexColumnWidth(1),
               9: const pw.FlexColumnWidth(1),
               10: const pw.FlexColumnWidth(1),
               11: const pw.FlexColumnWidth(1),
@@ -367,6 +881,7 @@ class _HuespedesDiariosReportScreenState
               14: const pw.FlexColumnWidth(1),
               15: const pw.FlexColumnWidth(1.5),
               16: const pw.FlexColumnWidth(1.5),
+              17: const pw.FlexColumnWidth(1.5),
             },
           ),
         ],
