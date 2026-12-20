@@ -180,10 +180,139 @@ class _PagarGrupoDialogState extends State<_PagarGrupoDialog> {
     }
   }
 
+  /// Panel izquierdo: selección de habitaciones, total del grupo.
+  Widget _panelDeudas(ColorScheme scheme, double total) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Seleccione las habitaciones a cobrar:',
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              ),
+            ),
+            TextButton(
+              onPressed: () => setState(() {
+                if (_seleccionadas.length == _deudas.length) {
+                  _seleccionadas.clear();
+                } else {
+                  _seleccionadas
+                    ..clear()
+                    ..addAll(_deudas.map((d) => d.id));
+                }
+              }),
+              child: Text(
+                _seleccionadas.length == _deudas.length
+                    ? 'Quitar todas'
+                    : 'Todas',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        ..._deudas.map(
+          (c) => CheckboxListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            value: _seleccionadas.contains(c.id),
+            onChanged: (v) => setState(() {
+              if (v ?? false) {
+                _seleccionadas.add(c.id);
+              } else {
+                _seleccionadas.remove(c.id);
+              }
+            }),
+            title: Text(
+              [
+                if (_habitacionDe(c).isNotEmpty) 'Hab. ${_habitacionDe(c)}',
+                c.huespedNombre ?? 'Cliente',
+                c.descripcion,
+              ].join(' · '),
+              style: const TextStyle(fontSize: 12.5),
+            ),
+            secondary: Text(
+              formatoMoneda(c.saldoPendiente),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Total seleccionado', style: TextStyle(fontSize: 12)),
+              Text(
+                formatoMoneda(total),
+                style:
+                    const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Panel derecho (o inferior en pantallas estrechas): cobro y avisos.
+  Widget _panelCobro(
+    ColorScheme scheme,
+    double total, {
+    required bool puedeCobrar,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        PagoMultiForm(
+          metodos: _metodos,
+          total: total,
+          credito: 0,
+          tasa: _tasa,
+          tasaActualizadaEn: _tasaActualizadaEn,
+          onLineasChanged: (lineas) => setState(() => _lineas = lineas),
+          onEditarTasa: _editarTasa,
+        ),
+        if (!puedeCobrar && _error.isEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Agregue un cobro para habilitar «Confirmar cobro».',
+            key: const Key('pagar_grupo_aviso_sin_cobro'),
+            style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+          ),
+        ],
+        if (_error.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          SelectableText(
+            _error,
+            style: TextStyle(color: scheme.error, fontSize: 12.5),
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final total = _totalSeleccionado;
+
+    // Aprovecha el ancho de la pantalla: dos columnas en escritorio y una
+    // sola cuando la ventana es estrecha.
+    final ancho = math.min(
+      980.0,
+      math.max(600.0, MediaQuery.sizeOf(context).width - 96),
+    );
+    final dosColumnas = ancho >= 720;
+    final puedeCobrar = _seleccionadas.isNotEmpty && _totalLineas > 0.005;
 
     return AlertDialog(
       title: Text(
@@ -192,7 +321,7 @@ class _PagarGrupoDialogState extends State<_PagarGrupoDialog> {
             : 'Cobrar habitación · ${widget.resumen.grupo.nombre}',
       ),
       content: SizedBox(
-        width: 600,
+        width: ancho,
         child: _cargando
             ? const SizedBox(
                 height: 120,
@@ -218,109 +347,44 @@ class _PagarGrupoDialogState extends State<_PagarGrupoDialog> {
                     ),
                   )
                 : SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Seleccione las habitaciones a cobrar:',
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    color: scheme.onSurfaceVariant),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () => setState(() {
-                                if (_seleccionadas.length == _deudas.length) {
-                                  _seleccionadas.clear();
-                                } else {
-                                  _seleccionadas
-                                    ..clear()
-                                    ..addAll(_deudas.map((d) => d.id));
-                                }
-                              }),
-                              child: Text(
-                                _seleccionadas.length == _deudas.length
-                                    ? 'Quitar todas'
-                                    : 'Todas',
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        ..._deudas.map(
-                          (c) => CheckboxListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            value: _seleccionadas.contains(c.id),
-                            onChanged: (v) => setState(() {
-                              if (v ?? false) {
-                                _seleccionadas.add(c.id);
-                              } else {
-                                _seleccionadas.remove(c.id);
-                              }
-                            }),
-                            title: Text(
-                              [
-                                if (_habitacionDe(c).isNotEmpty)
-                                  'Hab. ${_habitacionDe(c)}',
-                                c.huespedNombre ?? 'Cliente',
-                                c.descripcion,
-                              ].join(' · '),
-                              style: const TextStyle(fontSize: 12.5),
-                            ),
-                            secondary: Text(
-                              formatoMoneda(c.saldoPendiente),
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        ),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    child: dosColumnas
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Total seleccionado',
-                                  style: TextStyle(fontSize: 12)),
-                              Text(
-                                formatoMoneda(total),
-                                style: const TextStyle(
-                                    fontSize: 15, fontWeight: FontWeight.bold),
+                              Expanded(
+                                flex: 5,
+                                child: KeyedSubtree(
+                                  key: const Key('pagar_grupo_col_deudas'),
+                                  child: _panelDeudas(scheme, total),
+                                ),
+                              ),
+                              const SizedBox(width: 18),
+                              Expanded(
+                                flex: 7,
+                                child: KeyedSubtree(
+                                  key: const Key('pagar_grupo_col_cobro'),
+                                  child: _panelCobro(
+                                    scheme,
+                                    total,
+                                    puedeCobrar: puedeCobrar,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _panelDeudas(scheme, total),
+                              const SizedBox(height: 12),
+                              _panelCobro(
+                                scheme,
+                                total,
+                                puedeCobrar: puedeCobrar,
                               ),
                             ],
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        PagoMultiForm(
-                          metodos: _metodos,
-                          total: total,
-                          credito: 0,
-                          tasa: _tasa,
-                          tasaActualizadaEn: _tasaActualizadaEn,
-                          onLineasChanged: (lineas) =>
-                              setState(() => _lineas = lineas),
-                          onEditarTasa: _editarTasa,
-                        ),
-                        if (_error.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          SelectableText(
-                            _error,
-                            style:
-                                TextStyle(color: scheme.error, fontSize: 12.5),
-                          ),
-                        ],
-                      ],
-                    ),
                   ),
       ),
       actions: [
@@ -328,10 +392,15 @@ class _PagarGrupoDialogState extends State<_PagarGrupoDialog> {
           onPressed: _guardando ? null : () => Navigator.pop(context, false),
           child: const Text('Cancelar'),
         ),
-        FilledButton(
-          onPressed:
-              _guardando || _cargando || _deudas.isEmpty ? null : _confirmar,
-          child: Text(_guardando ? 'Guardando…' : 'Confirmar cobro'),
+        Tooltip(
+          message: puedeCobrar
+              ? ''
+              : 'Agregue un cobro para confirmar el cobro del grupo',
+          child: FilledButton(
+            onPressed:
+                _guardando || _cargando || !puedeCobrar ? null : _confirmar,
+            child: Text(_guardando ? 'Guardando…' : 'Confirmar cobro'),
+          ),
         ),
       ],
     );

@@ -224,8 +224,7 @@ class _PagarCuentasDialogState extends State<PagarCuentasDialog> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Total seleccionado',
-                  style: TextStyle(fontSize: 12)),
+              const Text('Total seleccionado', style: TextStyle(fontSize: 12)),
               Text(formatoMoneda(total),
                   style: const TextStyle(
                       fontSize: 15, fontWeight: FontWeight.bold)),
@@ -278,8 +277,7 @@ class _PagarCuentasDialogState extends State<PagarCuentasDialog> {
             'Agregue un cobro o use saldo a favor para habilitar '
             '«Confirmar pago».',
             key: const Key('pagar_cuenta_aviso_sin_cobro'),
-            style: TextStyle(
-                fontSize: 11.5, color: scheme.onSurfaceVariant),
+            style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
           ),
         ],
         if (_error.isNotEmpty) ...[

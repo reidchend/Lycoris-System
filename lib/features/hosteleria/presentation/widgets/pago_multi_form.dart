@@ -291,7 +291,8 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
             entradaBs: _entradaBs,
             montoCtrl: _montoCtrl,
             error: _error,
-            controlDato: (requisito) => _controlDato(_metodoAbierto!, requisito),
+            controlDato: (requisito) =>
+                _controlDato(_metodoAbierto!, requisito),
             onCerrar: _cerrarFormulario,
             onCambiarEntrada: _cambiarEntrada,
             onAgregar: _agregarLinea,

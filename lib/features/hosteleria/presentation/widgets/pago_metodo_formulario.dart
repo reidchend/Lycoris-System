@@ -154,9 +154,10 @@ class PagoMetodoFormulario extends StatelessWidget {
                         child: TextField(
                           controller: controlDato(requisito),
                           keyboardType: _teclado(requisito),
-                          maxLength: requisito == MetodoPagoRequisito.ultimosDigitos
-                              ? 4
-                              : null,
+                          maxLength:
+                              requisito == MetodoPagoRequisito.ultimosDigitos
+                                  ? 4
+                                  : null,
                           decoration: InputDecoration(
                             labelText: MetodoPagoRequisito.etiqueta(requisito),
                             border: const OutlineInputBorder(),
