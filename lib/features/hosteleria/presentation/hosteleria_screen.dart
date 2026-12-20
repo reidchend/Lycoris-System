@@ -23,9 +23,9 @@ import 'widgets/cuentas_panel.dart';
 import 'widgets/grupos_panel.dart';
 import 'widgets/habitacion_grid.dart';
 import 'widgets/habitaciones_timeline.dart';
+import 'widgets/hostel_nav_island.dart';
 import 'widgets/hostel_rango_nav.dart';
 import 'widgets/hostel_top_bar.dart';
-import 'widgets/hostel_vista_selector.dart';
 
 /// Pantalla principal de Lycoris Hosteleria: grid de habitaciones con estado y
 /// panel de reservas. Orquesta widgets y diálogos (separación por
@@ -38,8 +38,11 @@ class HosteleriaScreen extends ConsumerStatefulWidget {
 }
 
 class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
-  /// La pestaña va en la barra superior: no consume altura del grid.
+  /// Pestaña activa (0 = habitaciones, 1 = cuentas, 2 = grupos).
   int _seccion = 0;
+
+  /// Estado de la isla de navegación (colapsada/expandida).
+  bool _islaAbierta = false;
 
   /// Fuerza un rebuild al cambiar el día para que una reserva futura pase a
   /// naranja cuando llega su fecha, sin necesidad de refrescar a mano.
@@ -81,7 +84,8 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
 
   @override
   void dispose() {
-    _disposed = true; // Marcar ANTES de cancelar timers para evitar race conditions
+    _disposed =
+        true; // Marcar ANTES de cancelar timers para evitar race conditions
     _relojDia?.cancel();
     _relojTurno?.cancel();
     _relojPos?.cancel();
@@ -236,128 +240,135 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
     final modoPruebas = ref.watch(hostelModoPruebasProvider);
     final estadoActual = habs.valueOrNull;
     final scheme = Theme.of(context).colorScheme;
+    final anchoVentana = MediaQuery.sizeOf(context).width;
+    final topIsla =
+        MediaQuery.paddingOf(context).top + (anchoVentana >= 1000 ? 8 : 72);
 
     return Scaffold(
-      body: Column(
+      body: Stack(
         children: [
-          HostelTopBar(
-            nombreOperador: sesion?.usuario.nombre ?? '',
-            turnoId: sesion?.sesionId,
-            aperturistaNombre: sesion?.aperturistaNombre,
-            seccion: _seccion,
-            onSeccionChanged: (i) => setState(() => _seccion = i),
-            onSync: () => _invalidar(ref),
-            onCerrarTurno: (sesion?.puedeCerrarTurno ?? false)
-                ? () => _cerrarTurno(context, ref)
-                : null,
-            onLogout: () => ref
-                .read(hostelSessionProvider.notifier)
-                .salirDelTurno(),
-            onConfig: (sesion?.usuario.esAdmin ?? false)
-                ? () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const HosteleriaConfigScreen(),
-                      ),
-                    )
-                : null,
-            onMiTurno: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const HostelTurnoResumenScreen(),
+          Column(
+            children: [
+              HostelTopBar(
+                nombreOperador: sesion?.usuario.nombre ?? '',
+                turnoId: sesion?.sesionId,
+                aperturistaNombre: sesion?.aperturistaNombre,
+                onSync: () => _invalidar(ref),
+                onCerrarTurno: (sesion?.puedeCerrarTurno ?? false)
+                    ? () => _cerrarTurno(context, ref)
+                    : null,
+                onLogout: () =>
+                    ref.read(hostelSessionProvider.notifier).salirDelTurno(),
+                onConfig: (sesion?.usuario.esAdmin ?? false)
+                    ? () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const HosteleriaConfigScreen(),
+                          ),
+                        )
+                    : null,
+                onMiTurno: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const HostelTurnoResumenScreen(),
+                  ),
+                ),
               ),
-            ),
-          ),
-          Expanded(
-            child: _seccion == 0
-                ? Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 8),
-                        child: Row(
-                          children: [
-                            // El selector puede desplazarse en horizontal en
-                            // teléfonos angostos; el botón Reservar queda
-                            // siempre visible a la derecha.
-                            Expanded(
-                              child: SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: Row(
-                                  children: [
-                                    HostelVistaSelector(
-                                      vista: vista,
-                                      onChanged: (v) => ref
-                                          .read(hostelVistaProvider.notifier)
-                                          .state = v,
-                                    ),
-                                    if (vista != HostelVista.actual) ...[
-                                      const SizedBox(width: 12),
-                                      HostelRangoNav(
+              Expanded(
+                child: _seccion == 0
+                    ? Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 8),
+                            child: Row(
+                              children: [
+                                if (vista != HostelVista.actual)
+                                  Expanded(
+                                    child: SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      child: HostelRangoNav(
                                         vista: vista,
                                         ancla: ancla,
                                         onMover: (d) => ref
                                             .read(hostelAnclaProvider.notifier)
                                             .state = d,
                                       ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            FilledButton.icon(
-                              key: const Key('btn_reservar_habitacion'),
-                              onPressed: estadoActual == null
-                                  ? null
-                                  : () => _nuevaReserva(
-                                        context,
-                                        ref,
-                                        estadoActual,
-                                      ),
-                              icon: const Icon(Icons.add, size: 18),
-                              label: const Text('Reservar'),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (modoPruebas) _indicadorModoPruebas(context, ref),
-                      Expanded(
-                        child: habs.when(
-                          loading: () =>
-                              const Center(child: CircularProgressIndicator()),
-                          error: (e, _) => Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.error_outline,
-                                    size: 60, color: scheme.error),
-                                const SizedBox(height: 12),
-                                Text('Error cargando habitaciones: $e',
-                                    style: const TextStyle(fontSize: 14)),
-                                const SizedBox(height: 16),
+                                    ),
+                                  )
+                                else
+                                  const Spacer(),
+                                const SizedBox(width: 8),
                                 FilledButton.icon(
-                                  onPressed: () => _invalidar(ref),
-                                  icon: const Icon(Icons.refresh),
-                                  label: const Text('Reintentar'),
+                                  key: const Key('btn_reservar_habitacion'),
+                                  onPressed: estadoActual == null
+                                      ? null
+                                      : () => _nuevaReserva(
+                                            context,
+                                            ref,
+                                            estadoActual,
+                                          ),
+                                  icon: const Icon(Icons.add, size: 18),
+                                  label: const Text('Reservar'),
                                 ),
                               ],
                             ),
                           ),
-                          data: (estado) {
-                            final lista = estado.habitaciones;
-                            if (lista.isEmpty) return _vacio(context, ref);
-                            if (vista == HostelVista.actual) {
-                              return _vistaActual(context, ref, estado);
-                            }
-                            return _vistaRango(
-                                context, ref, lista, vista, ancla);
-                          },
-                        ),
-                      ),
-                    ],
-                  )
-                : _seccion == 1
-                    ? const CuentasPanel()
-                    : const GruposPanel(),
+                          if (modoPruebas) _indicadorModoPruebas(context, ref),
+                          Expanded(
+                            child: habs.when(
+                              loading: () => const Center(
+                                  child: CircularProgressIndicator()),
+                              error: (e, _) => Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.error_outline,
+                                        size: 60, color: scheme.error),
+                                    const SizedBox(height: 12),
+                                    Text('Error cargando habitaciones: $e',
+                                        style: const TextStyle(fontSize: 14)),
+                                    const SizedBox(height: 16),
+                                    FilledButton.icon(
+                                      onPressed: () => _invalidar(ref),
+                                      icon: const Icon(Icons.refresh),
+                                      label: const Text('Reintentar'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              data: (estado) {
+                                final lista = estado.habitaciones;
+                                if (lista.isEmpty) return _vacio(context, ref);
+                                if (vista == HostelVista.actual) {
+                                  return _vistaActual(context, ref, estado);
+                                }
+                                return _vistaRango(
+                                    context, ref, lista, vista, ancla);
+                              },
+                            ),
+                          ),
+                        ],
+                      )
+                    : _seccion == 1
+                        ? const CuentasPanel()
+                        : const GruposPanel(),
+              ),
+            ],
+          ),
+          HostelNavIslandOverlay(
+            abierto: _islaAbierta,
+            top: topIsla,
+            seccion: _seccion,
+            vista: vista,
+            onToggle: () => setState(() => _islaAbierta = !_islaAbierta),
+            onClose: () => setState(() => _islaAbierta = false),
+            onSeccionChanged: (i) => setState(() {
+              _seccion = i;
+              _islaAbierta = false;
+            }),
+            onVistaChanged: (v) {
+              ref.read(hostelVistaProvider.notifier).state = v;
+              setState(() => _islaAbierta = false);
+            },
           ),
         ],
       ),
@@ -378,7 +389,8 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
       onMoverReserva: (reserva, destino) =>
           _moverReserva(context, ref, reserva, destino),
       deudaPorReserva: estado.deudaPorReserva,
-      habitacionesConConsumo: consumoPos.maybeWhen(data: (s) => s, orElse: () => const <int>{}),
+      habitacionesConConsumo:
+          consumoPos.maybeWhen(data: (s) => s, orElse: () => const <int>{}),
     );
   }
 
