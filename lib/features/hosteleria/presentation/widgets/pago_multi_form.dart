@@ -189,6 +189,8 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
       if (!MetodoPagoRequisito.esDato(requisito)) continue;
       final valor = _controlDato(metodo, requisito).text.trim();
       if (valor.isEmpty) {
+        // Los campos opcionales (banco emisor) pueden quedar vacíos.
+        if (MetodoPagoRequisito.esOpcional(requisito)) continue;
         setState(() =>
             _error = 'Complete "${MetodoPagoRequisito.etiqueta(requisito)}".');
         return;

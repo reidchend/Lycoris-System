@@ -137,23 +137,41 @@ class PagoMetodoFormulario extends StatelessWidget {
             ),
             onSubmitted: (_) => onAgregar(),
           ),
-          for (final requisito in metodo.requisitos)
-            if (MetodoPagoRequisito.esDato(requisito))
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: TextField(
-                  controller: controlDato(requisito),
-                  keyboardType: _teclado(requisito),
-                  maxLength: requisito == MetodoPagoRequisito.ultimosDigitos
-                      ? 4
-                      : null,
-                  decoration: InputDecoration(
-                    labelText: MetodoPagoRequisito.etiqueta(requisito),
-                    border: const OutlineInputBorder(),
-                    counterText: '',
-                  ),
-                ),
-              ),
+          // Los campos de datos se acomodan en dos columnas cuando hay
+          // ancho disponible, para reducir el scroll vertical del modal.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final ancho = constraints.maxWidth;
+              final anchoCampo = ancho >= 480 ? (ancho - 10) / 2 : ancho;
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final requisito in metodo.requisitos)
+                    if (MetodoPagoRequisito.esDato(requisito))
+                      SizedBox(
+                        width: anchoCampo,
+                        child: TextField(
+                          controller: controlDato(requisito),
+                          keyboardType: _teclado(requisito),
+                          maxLength: requisito == MetodoPagoRequisito.ultimosDigitos
+                              ? 4
+                              : null,
+                          decoration: InputDecoration(
+                            labelText: MetodoPagoRequisito.etiqueta(requisito),
+                            border: const OutlineInputBorder(),
+                            counterText: '',
+                            helperText:
+                                MetodoPagoRequisito.esOpcional(requisito)
+                                    ? 'Opcional'
+                                    : null,
+                          ),
+                        ),
+                      ),
+                ],
+              );
+            },
+          ),
           if (error.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(

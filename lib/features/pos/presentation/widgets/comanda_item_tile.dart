@@ -6,8 +6,8 @@ import '../../data/pos_comanda_models.dart';
 /// total. Si [mostrarCliente] es true, muestra la sub-cuenta ("Cliente N")
 /// como badge tocable ([onCliente]) para reasignarla.
 ///
-/// Si [onMover] se proporciona, se muestra un botón de "Mover a otro cliente"
-/// para trasladar este ítem (total o parcialmente) a otra sub-cuenta.
+/// El ítem es un [Draggable]: se puede arrastrar hacia un cliente en la barra
+/// de clientes para trasladar el consumo (total o parcialmente).
 class ComandaItemTile extends StatelessWidget {
   const ComandaItemTile({
     super.key,
@@ -17,7 +17,6 @@ class ComandaItemTile extends StatelessWidget {
     required this.onMas,
     required this.onEliminar,
     this.onCliente,
-    this.onMover,
     this.mostrarCliente = false,
   });
 
@@ -27,11 +26,34 @@ class ComandaItemTile extends StatelessWidget {
   final VoidCallback onMas;
   final VoidCallback onEliminar;
   final VoidCallback? onCliente;
-  final VoidCallback? onMover;
   final bool mostrarCliente;
+
+  /// Datos que se envían al arrastrar el ítem hacia un cliente destino.
+  Map<String, dynamic> get _dragData => {
+        'index': index,
+        'id': item.id,
+        'cantidad': item.cantidad,
+        'clienteOrigen': item.cuenta,
+      };
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Draggable<Map<String, dynamic>>(
+      data: _dragData,
+      feedback: Material(
+        color: scheme.surfaceContainerHigh,
+        child: _buildItemContent(context),
+      ),
+      childWhenDragging: Opacity(
+        opacity: 0.4,
+        child: _buildItemContent(context),
+      ),
+      child: _buildItemContent(context),
+    );
+  }
+
+  Widget _buildItemContent(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -116,15 +138,6 @@ class ComandaItemTile extends StatelessWidget {
             icon: const Icon(Icons.delete_outline,
                 size: 18, color: Color(0xFFEF5350)),
           ),
-          if (onMover != null) ...[
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              tooltip: 'Mover a otro cliente',
-              onPressed: onMover,
-              icon: const Icon(Icons.swap_horiz,
-                  size: 18, color: Color(0xFF00695C)),
-            ),
-          ],
         ],
       ),
     );

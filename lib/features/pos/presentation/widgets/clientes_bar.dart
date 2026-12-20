@@ -5,8 +5,8 @@ import '../../data/pos_responsive.dart';
 /// Barra de sub-cuentas ("clientes") dentro de una comanda.
 ///
 /// Fila horizontal con scroll: chip "Todos" + un chip por cliente con su
-/// menú de opciones (⋮). Sin subtotales en los chips para que se lean bien en
-/// tablets; el total se muestra en el panel de la comanda.
+/// menú de opciones (⋮). Cada chip es un DragTarget: se pueden arrastrar
+/// ítems de la comanda hacia un cliente para trasladar el consumo.
 class ClientesBar extends StatelessWidget {
   const ClientesBar({
     super.key,
@@ -19,6 +19,7 @@ class ClientesBar extends StatelessWidget {
     required this.onNuevo,
     required this.onRenombrar,
     required this.onEliminar,
+    this.onItemDropped,
   });
 
   final List<int> clientes;
@@ -33,6 +34,12 @@ class ClientesBar extends StatelessWidget {
   final VoidCallback onNuevo;
   final ValueChanged<int> onRenombrar;
   final ValueChanged<int> onEliminar;
+
+  /// Se llama cuando se suelta un ítem de la comanda sobre un cliente.
+  /// Recibe los datos del ítem arrastrado ([Map] con `index`, `id`, `cantidad`,
+  /// `clienteOrigen`) y el [clienteDestino].
+  final void Function(Map<String, dynamic> itemData, int clienteDestino)?
+      onItemDropped;
 
   String etiqueta(int c) => nombres[c] ?? 'Cliente $c';
 
@@ -89,23 +96,33 @@ class ClientesBar extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 for (final c in clientes) ...[
-                  _ChipCliente(
-                    etiqueta: etiqueta(c),
-                    seleccionado: c == filtro,
-                    esActivo: c == activo,
-                    scheme: scheme,
-                    // El cliente 1 es la cuenta base de la comanda: no se
-                    // renombra ni se elimina.
-                    puedeGestionar: c != 1,
-                    onTap: () {
-                      if (c == filtro) {
-                        if (c == 1) onVerTodos();
-                      } else {
-                        onSelect(c);
+                  DragTarget<Map<String, dynamic>>(
+                    onWillAccept: (data) => data != null,
+                    onAccept: (data) {
+                      if (onItemDropped != null) {
+                        onItemDropped!(data, c);
                       }
                     },
-                    onRenombrar: () => onRenombrar(c),
-                    onEliminar: () => onEliminar(c),
+                    builder: (context, candidateData, rejectedData) {
+                      final esCandidate = candidateData != null;
+                      return _ChipCliente(
+                        etiqueta: etiqueta(c),
+                        seleccionado: filtro == c,
+                        esActivo: c == activo,
+                        scheme: scheme,
+                        puedeGestionar: c != 1,
+                        onTap: () {
+                          if (c == filtro) {
+                            if (c == 1) onVerTodos();
+                          } else {
+                            onSelect(c);
+                          }
+                        },
+                        onRenombrar: () => onRenombrar(c),
+                        onEliminar: () => onEliminar(c),
+                        esDestino: esCandidate,
+                      );
+                    },
                   ),
                   const SizedBox(width: 8),
                 ],
@@ -182,6 +199,7 @@ class _ChipCliente extends StatelessWidget {
     required this.onTap,
     required this.onRenombrar,
     required this.onEliminar,
+    this.esDestino = false,
   });
 
   final String etiqueta;
@@ -193,10 +211,23 @@ class _ChipCliente extends StatelessWidget {
   final VoidCallback onRenombrar;
   final VoidCallback onEliminar;
 
+  /// Si es true, el chip está como destino de un arrastre activo.
+  final bool esDestino;
+
   @override
   Widget build(BuildContext context) {
     final frente =
         seleccionado ? scheme.onPrimaryContainer : scheme.onSurfaceVariant;
+    final colorFondo = esDestino
+        ? scheme.primary.withValues(alpha: 0.15)
+        : seleccionado
+            ? scheme.primaryContainer
+            : scheme.surfaceContainerHighest;
+    final colorBorde = esDestino
+        ? scheme.primary
+        : seleccionado
+            ? scheme.primary
+            : scheme.outlineVariant;
     return _ChipBase(
       seleccionado: seleccionado,
       scheme: scheme,
@@ -221,9 +252,6 @@ class _ChipCliente extends StatelessWidget {
           if (puedeGestionar)
             PopupMenuButton<String>(
               tooltip: 'Opciones de $etiqueta',
-              // `child` en vez de `icon`: así el botón mide lo que el ícono
-              // (18 dp) y no los 48 dp por defecto de IconButton, que hacían
-              // el chip más alto que el del cliente 1.
               child: Padding(
                 padding: const EdgeInsets.only(left: 6),
                 child: Icon(Icons.more_vert, size: 18, color: frente),

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/utils/formato_moneda.dart';
@@ -182,106 +184,176 @@ class _PagarCuentasDialogState extends State<PagarCuentasDialog> {
     }
   }
 
+  /// Panel izquierdo: selección de deudas, total y saldo a favor.
+  Widget _panelDeudas(ColorScheme scheme, double total) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Seleccione las deudas que va a pagar:',
+          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 6),
+        ...widget.cuentas.map(
+          (c) => CheckboxListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            value: _seleccionadas.contains(c.id),
+            onChanged: (v) => setState(() {
+              if (v ?? false) {
+                _seleccionadas.add(c.id);
+              } else {
+                _seleccionadas.remove(c.id);
+              }
+            }),
+            title: Text(c.descripcion, style: const TextStyle(fontSize: 12.5)),
+            secondary: Text(
+              formatoMoneda(c.saldoPendiente),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Total seleccionado',
+                  style: TextStyle(fontSize: 12)),
+              Text(formatoMoneda(total),
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.bold)),
+            ],
+          ),
+        ),
+        if (widget.favorDisponible > 0.005) ...[
+          const SizedBox(height: 8),
+          CheckboxListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            value: _usarFavor,
+            onChanged: (v) => setState(() => _usarFavor = v ?? false),
+            title: Text(
+              'Usar saldo a favor (${formatoMoneda(widget.favorDisponible)})',
+              style: const TextStyle(fontSize: 12.5),
+            ),
+            subtitle: const Text(
+              'Se aplica después de los cobros, sin descontarlo automáticamente.',
+              style: TextStyle(fontSize: 10.5),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// Panel derecho (o inferior en pantallas estrechas): cobro y avisos.
+  Widget _panelCobro(
+    ColorScheme scheme,
+    double total, {
+    required bool puedePagar,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        PagoMultiForm(
+          metodos: _metodos,
+          total: total,
+          credito: _favorAplicado,
+          tasa: _tasa,
+          tasaActualizadaEn: _tasaActualizadaEn,
+          onLineasChanged: (lineas) => setState(() => _lineas = lineas),
+          onEditarTasa: _editarTasa,
+        ),
+        if (!puedePagar && _error.isEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Agregue un cobro o use saldo a favor para habilitar '
+            '«Confirmar pago».',
+            key: const Key('pagar_cuenta_aviso_sin_cobro'),
+            style: TextStyle(
+                fontSize: 11.5, color: scheme.onSurfaceVariant),
+          ),
+        ],
+        if (_error.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          SelectableText(
+            _error,
+            style: TextStyle(color: scheme.error, fontSize: 12.5),
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final total = _totalSeleccionado;
 
+    // Aprovecha el ancho de la pantalla: dos columnas en escritorio y una
+    // sola cuando la ventana es estrecha.
+    final ancho = math.min(
+      980.0,
+      math.max(560.0, MediaQuery.sizeOf(context).width - 96),
+    );
+    final dosColumnas = ancho >= 720;
+    final puedePagar = _seleccionadas.isNotEmpty &&
+        (_totalLineas > 0.005 || _favorAplicado > 0.005);
+
     return AlertDialog(
       title: const Text('Pagar deudas'),
       content: SizedBox(
-        width: 560,
+        width: ancho,
         child: _cargando
             ? const SizedBox(
                 height: 120, child: Center(child: CircularProgressIndicator()))
             : SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Seleccione las deudas que va a pagar:',
-                      style: TextStyle(
-                          fontSize: 12, color: scheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 6),
-                    ...widget.cuentas.map(
-                      (c) => CheckboxListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        value: _seleccionadas.contains(c.id),
-                        onChanged: (v) => setState(() {
-                          if (v ?? false) {
-                            _seleccionadas.add(c.id);
-                          } else {
-                            _seleccionadas.remove(c.id);
-                          }
-                        }),
-                        title: Text(c.descripcion,
-                            style: const TextStyle(fontSize: 12.5)),
-                        secondary: Text(
-                          formatoMoneda(c.saldoPendiente),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: dosColumnas
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Total seleccionado',
-                              style: TextStyle(fontSize: 12)),
-                          Text(formatoMoneda(total),
-                              style: const TextStyle(
-                                  fontSize: 15, fontWeight: FontWeight.bold)),
+                          Expanded(
+                            flex: 5,
+                            child: KeyedSubtree(
+                              key: const Key('pagar_cuenta_col_deudas'),
+                              child: _panelDeudas(scheme, total),
+                            ),
+                          ),
+                          const SizedBox(width: 18),
+                          Expanded(
+                            flex: 7,
+                            child: KeyedSubtree(
+                              key: const Key('pagar_cuenta_col_cobro'),
+                              child: _panelCobro(
+                                scheme,
+                                total,
+                                puedePagar: puedePagar,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _panelDeudas(scheme, total),
+                          const SizedBox(height: 12),
+                          _panelCobro(
+                            scheme,
+                            total,
+                            puedePagar: puedePagar,
+                          ),
                         ],
                       ),
-                    ),
-                    if (widget.favorDisponible > 0.005) ...[
-                      const SizedBox(height: 8),
-                      CheckboxListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        value: _usarFavor,
-                        onChanged: (v) =>
-                            setState(() => _usarFavor = v ?? false),
-                        title: Text(
-                          'Usar saldo a favor (${formatoMoneda(widget.favorDisponible)})',
-                          style: const TextStyle(fontSize: 12.5),
-                        ),
-                        subtitle: const Text(
-                          'Se aplica después de los cobros, sin descontarlo automáticamente.',
-                          style: TextStyle(fontSize: 10.5),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    PagoMultiForm(
-                      metodos: _metodos,
-                      total: total,
-                      credito: _favorAplicado,
-                      tasa: _tasa,
-                      tasaActualizadaEn: _tasaActualizadaEn,
-                      onLineasChanged: (lineas) =>
-                          setState(() => _lineas = lineas),
-                      onEditarTasa: _editarTasa,
-                    ),
-                    if (_error.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      SelectableText(
-                        _error,
-                        style: TextStyle(color: scheme.error, fontSize: 12.5),
-                      ),
-                    ],
-                  ],
-                ),
               ),
       ),
       actions: [
@@ -289,9 +361,15 @@ class _PagarCuentasDialogState extends State<PagarCuentasDialog> {
           onPressed: _guardando ? null : () => Navigator.pop(context, false),
           child: const Text('Cancelar'),
         ),
-        FilledButton(
-          onPressed: _guardando || _cargando ? null : _confirmar,
-          child: Text(_guardando ? 'Guardando…' : 'Confirmar pago'),
+        Tooltip(
+          message: puedePagar
+              ? ''
+              : 'Agregue un cobro o use saldo a favor para confirmar el pago',
+          child: FilledButton(
+            onPressed:
+                _guardando || _cargando || !puedePagar ? null : _confirmar,
+            child: Text(_guardando ? 'Guardando…' : 'Confirmar pago'),
+          ),
         ),
       ],
     );
