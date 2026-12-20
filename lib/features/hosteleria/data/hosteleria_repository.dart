@@ -995,6 +995,186 @@ class HosteleriaRepository {
     });
   }
 
+  /// Anula un check-in ya realizado: devuelve la reserva a `reservada` (o
+  /// `cancelada` si [cancelarReserva] es true) y revierte el cargo de la
+  /// habitación junto con los pagos que lo cubrieron.
+  ///
+  /// Solo aplica a estancias en estado `ocupada`. Si algún pago vinculado al
+  /// cargo del check-in generó un saldo a favor que ya fue utilizado por otro
+  /// cobro, la anulación se rechaza para no alterar operaciones ajenas.
+  Future<void> anularCheckIn(
+    int reservaId, {
+    bool cancelarReserva = false,
+  }) async {
+    await _db.transaction((tx) async {
+      final reservas = await tx.executeSql(
+        'SELECT id, estado FROM hosteleria_reservas WHERE id = \$1 LIMIT 1',
+        params: [reservaId],
+      );
+      if (reservas.isEmpty) {
+        throw Exception('No existe la reserva $reservaId');
+      }
+      if (reservas.first['estado'] != 'ocupada') {
+        throw Exception(
+            'Solo se puede anular el check-in de una estancia en curso.');
+      }
+
+      // Cargos creados por el check-in (habitación y entrada anticipada).
+      final cargos = await tx.executeSql(
+        "SELECT id FROM hosteleria_cuentas "
+        "WHERE reserva_id = \$1 AND tipo = 'deuda' "
+        "AND (descripcion LIKE 'Habitación %' "
+        "OR descripcion LIKE 'Entrada anticipada %')",
+        params: [reservaId],
+      );
+      final cargoIds = [for (final c in cargos) c['id'] as int];
+
+      // Revierte los pagos que aplicaron a alguno de esos cargos.
+      if (cargoIds.isNotEmpty) {
+        final marcas =
+            List.generate(cargoIds.length, (i) => '\$${i + 1}').join(', ');
+        final pagos = await tx.executeSql(
+          'SELECT DISTINCT pago_id FROM hosteleria_pago_aplicaciones '
+          'WHERE cuenta_id IN ($marcas) ORDER BY pago_id',
+          params: cargoIds,
+        );
+        for (final p in pagos) {
+          await _revertirPagoEnTx(tx, p['pago_id'] as int);
+        }
+      }
+
+      final aplicacionesRestantes = await tx.executeSql(
+        'SELECT a.id FROM hosteleria_pago_aplicaciones a '
+        'JOIN hosteleria_cuentas c ON c.id = a.cuenta_id '
+        "WHERE c.reserva_id = \$1 AND c.tipo = 'deuda' "
+        "AND (c.descripcion LIKE 'Habitación %' "
+        "OR c.descripcion LIKE 'Entrada anticipada %') LIMIT 1",
+        params: [reservaId],
+      );
+      if (aplicacionesRestantes.isNotEmpty) {
+        throw Exception(
+            'No se pudo revertir el pago asociado al cargo del check-in.');
+      }
+
+      for (final id in cargoIds) {
+        await tx.deleteById('hosteleria_cuentas', id);
+      }
+
+      final ahora = DateTime.now();
+      await tx.updateById('hosteleria_reservas', reservaId, {
+        'estado': cancelarReserva ? 'cancelada' : 'reservada',
+        'hora_entrada': null,
+        'hora_salida': null,
+        'hora_limite': null,
+        'entrada_anticipada': 0,
+        'cargo_anticipada': 0.0,
+        'excepcion_anticipada': 0,
+        'updated_at': ahora.toIso8601String(),
+      });
+    });
+  }
+
+  /// Revierte un pago dentro de una transacción: elimina sus aplicaciones,
+  /// restaura los saldos de las cuentas afectadas y borra el sobrante a favor
+  /// generado por él (si sigue sin usar).
+  Future<void> _revertirPagoEnTx(HostelDbBackend tx, int pagoId) async {
+    final pagos = await tx.executeSql(
+      'SELECT id FROM hosteleria_pagos WHERE id = \$1 LIMIT 1',
+      params: [pagoId],
+    );
+    if (pagos.isEmpty) return;
+
+    final favores = await tx.executeSql(
+      "SELECT id FROM hosteleria_cuentas "
+      "WHERE pago_id = \$1 AND tipo = 'favor'",
+      params: [pagoId],
+    );
+    for (final favor in favores) {
+      final usos = await tx.executeSql(
+        'SELECT id FROM hosteleria_pago_aplicaciones '
+        'WHERE cuenta_id = \$1 LIMIT 1',
+        params: [favor['id']],
+      );
+      if (usos.isNotEmpty) {
+        throw Exception(
+            'No se puede anular el check-in: un saldo a favor generado por '
+            'su pago ya fue utilizado en otro cobro.');
+      }
+    }
+
+    final aplicaciones = await tx.executeSql(
+      'SELECT cuenta_id FROM hosteleria_pago_aplicaciones WHERE pago_id = \$1',
+      params: [pagoId],
+    );
+    final cuentasAfectadas = <int>{
+      for (final a in aplicaciones) a['cuenta_id'] as int,
+    };
+
+    await tx.executeCommand(
+      'DELETE FROM hosteleria_pago_aplicaciones WHERE pago_id = \$1',
+      params: [pagoId],
+    );
+
+    final ahora = DateTime.now().toIso8601String();
+    for (final cuentaId in cuentasAfectadas) {
+      await _recalcularCuentaEnTx(tx, cuentaId, ahora);
+    }
+
+    await tx.executeCommand(
+      "DELETE FROM hosteleria_cuentas WHERE pago_id = \$1 AND tipo = 'favor'",
+      params: [pagoId],
+    );
+    await tx.deleteById('hosteleria_pagos', pagoId);
+  }
+
+  /// Recalcula el pendiente de una cuenta a partir de sus aplicaciones
+  /// restantes, conservando siempre su `monto_original`.
+  Future<void> _recalcularCuentaEnTx(
+    HostelDbBackend tx,
+    int cuentaId,
+    String ahora,
+  ) async {
+    final cuentas = await tx.executeSql(
+      'SELECT monto, monto_original, pagado_en FROM hosteleria_cuentas '
+      'WHERE id = \$1 LIMIT 1',
+      params: [cuentaId],
+    );
+    if (cuentas.isEmpty) return;
+    final c = cuentas.first;
+    final monto = (c['monto'] as num?)?.toDouble() ?? 0.0;
+    final original = (c['monto_original'] as num?)?.toDouble() ?? monto;
+    final total = await tx.executeSql(
+      'SELECT COALESCE(SUM(monto), 0) AS aplicado '
+      'FROM hosteleria_pago_aplicaciones WHERE cuenta_id = \$1',
+      params: [cuentaId],
+    );
+    final aplicado = (total.first['aplicado'] as num?)?.toDouble() ?? 0.0;
+    var restante = original - aplicado;
+    if (restante < 0) restante = 0.0;
+    final pagada = restante <= 0.005;
+
+    final ultima = await tx.executeSql(
+      'SELECT a.pago_id, p.referencia '
+      'FROM hosteleria_pago_aplicaciones a '
+      'LEFT JOIN hosteleria_pagos p ON p.id = a.pago_id '
+      'WHERE a.cuenta_id = \$1 ORDER BY a.id DESC LIMIT 1',
+      params: [cuentaId],
+    );
+    final pagoId =
+        ultima.isEmpty ? null : ultima.first['pago_id'] as int?;
+    final referencia =
+        ultima.isEmpty ? null : ultima.first['referencia'] as String?;
+
+    await tx.updateById('hosteleria_cuentas', cuentaId, {
+      'monto': restante,
+      'monto_pendiente': restante,
+      'estado': pagada ? CuentaEstado.pagada : CuentaEstado.pendiente,
+      'pago_id': pagoId,
+      'referencia': referencia,
+      'pagado_en': pagada ? (c['pagado_en'] ?? ahora) : null,
+    });
+  }
+
   Future<void> eliminarReserva(int reservaId) async {
     await _db.deleteById('hosteleria_reservas', reservaId);
   }

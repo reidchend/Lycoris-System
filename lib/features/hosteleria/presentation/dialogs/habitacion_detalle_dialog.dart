@@ -62,10 +62,39 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
 
   Future<void> _ejecutar(Future<void> Function() accion) async {
     setState(() => _cargando = true);
-    await accion();
+    try {
+      await accion();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _cargando = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+          ),
+        ),
+      );
+      return;
+    }
     if (!mounted) return;
     setState(() => _cargando = false);
     Navigator.pop(context, true);
+  }
+
+  Future<void> _anularCheckIn() async {
+    final r = widget.reserva;
+    if (r == null) return;
+    final resultado = await showDialog<_AnulacionCheckInResultado>(
+      context: context,
+      builder: (_) => _AnularCheckInDialog(
+        habitacionNumero: widget.habitacion.numero,
+      ),
+    );
+    if (resultado == null || !mounted) return;
+    await _ejecutar(() => widget.repo.anularCheckIn(
+          r.id,
+          cancelarReserva: resultado.cancelarReserva,
+        ));
   }
 
   Future<void> _editarTitular() async {
@@ -355,6 +384,12 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
                   : () => _ejecutar(() =>
                       widget.repo.realizarCheckOut(r.id, habitacionId: hab.id)),
             ),
+            TextButton.icon(
+              icon: const Icon(Icons.undo, size: 18),
+              label: const Text('Anular check-in'),
+              style: TextButton.styleFrom(foregroundColor: scheme.error),
+              onPressed: _cargando ? null : _anularCheckIn,
+            ),
           ],
           if (r.estado == HostelReservaEstado.reservada)
             TextButton.icon(
@@ -366,6 +401,80 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
                   : () => _ejecutar(() => widget.repo.cancelarReserva(r.id)),
             ),
         ],
+      ],
+    );
+  }
+}
+
+class _AnulacionCheckInResultado {
+  const _AnulacionCheckInResultado({required this.cancelarReserva});
+
+  final bool cancelarReserva;
+}
+
+class _AnularCheckInDialog extends StatefulWidget {
+  const _AnularCheckInDialog({required this.habitacionNumero});
+
+  final String habitacionNumero;
+
+  @override
+  State<_AnularCheckInDialog> createState() => _AnularCheckInDialogState();
+}
+
+class _AnularCheckInDialogState extends State<_AnularCheckInDialog> {
+  bool _cancelarReserva = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AlertDialog(
+      title: Text('Anular check-in · Hab. ${widget.habitacionNumero}'),
+      content: SizedBox(
+        width: 430,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Se revertirá el cargo de la habitación y los pagos aplicados '
+              'a ese cargo. La estancia volverá a estado reservada.',
+            ),
+            const SizedBox(height: 12),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              value: _cancelarReserva,
+              title: const Text('Cancelar también la reserva'),
+              subtitle: Text(_cancelarReserva
+                  ? 'La habitación quedará libre'
+                  : 'La estancia quedará como reservada'),
+              onChanged: (v) => setState(() => _cancelarReserva = v),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'No se puede anular si el pago del check-in ya se usó para '
+              'otros cargos o si su saldo a favor ya fue consumido.',
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Volver'),
+        ),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: scheme.error,
+            foregroundColor: scheme.onError,
+          ),
+          icon: const Icon(Icons.undo),
+          label: const Text('Anular check-in'),
+          onPressed: () => Navigator.pop(
+            context,
+            _AnulacionCheckInResultado(cancelarReserva: _cancelarReserva),
+          ),
+        ),
       ],
     );
   }
