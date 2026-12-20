@@ -312,6 +312,33 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
     }
   }
 
+  /// Quita una cuenta pendiente integrada de la comanda actual.
+  /// La remueve de los ítems y de las cuentas incluidas, y la devuelve a
+  /// la lista de cuentas pendientes para que pueda volver a integrarse.
+  Future<void> _quitarCuentaPendienteDeLaComanda(
+    CuentaPendienteResumen cuenta,
+  ) async {
+    // Remover el ítem de la comanda (id negativo)
+    _items.removeWhere((i) => i.id == -cuenta.cuentaId);
+    _cuentasPendientesIncluidas.remove(cuenta.cuentaId);
+
+    // Devolverla a la lista de cuentas pendientes para mostrarla de nuevo
+    setState(() {
+      if (!_cuentasPendientes.any((c) => c.cuentaId == cuenta.cuentaId)) {
+        _cuentasPendientes.add(cuenta);
+      }
+    });
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Cuenta pendiente removida de la comanda.'),
+          duration: Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
   /// Cobra una cuenta pendiente de Hostelería desde la lista de la comanda.
   Future<void> _cobrarCuentaDesdeLista(CuentaPendienteResumen cuenta) async {
     final repo = ref.read(hosteleriaRepoProvider);
@@ -1995,6 +2022,7 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
                   (c) => _CuentaPendienteEnListaTile(
                     cuenta: c,
                     onCobrar: _cobrarCuentaDesdeLista,
+                    onQuitar: () => _quitarCuentaPendienteDeLaComanda(c),
                   ),
                 ),
               ],
@@ -2418,15 +2446,18 @@ class _DialogoComandaActiva extends StatelessWidget {
 }
 
 /// Fila de una cuenta pendiente mostrada dentro de la lista de la comanda.
-/// Permite al mesonero cobrar la deuda directamente desde el POS.
+/// Fila de una cuenta pendiente mostrada dentro de la lista de la comanda.
+/// Permite al mesonero cobrar la deuda o quitarla de la comanda actual.
 class _CuentaPendienteEnListaTile extends StatelessWidget {
   const _CuentaPendienteEnListaTile({
     required this.cuenta,
     required this.onCobrar,
+    this.onQuitar,
   });
 
   final CuentaPendienteResumen cuenta;
   final ValueChanged<CuentaPendienteResumen> onCobrar;
+  final VoidCallback? onQuitar;
 
   @override
   Widget build(BuildContext context) {
@@ -2465,16 +2496,35 @@ class _CuentaPendienteEnListaTile extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-            OutlinedButton.icon(
-              onPressed: () => onCobrar(cuenta),
-              icon: const Icon(Icons.payments_outlined, size: 14),
-              label: const Text('Cobrar'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF4CAF50),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => onCobrar(cuenta),
+                  icon: const Icon(Icons.payments_outlined, size: 14),
+                  label: const Text('Cobrar'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF4CAF50),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+                if (onQuitar != null) ...[
+                  const SizedBox(width: 4),
+                  OutlinedButton.icon(
+                    onPressed: onQuitar,
+                    icon: const Icon(Icons.remove_circle_outline, size: 14),
+                    label: const Text('Quitar'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: scheme.error,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ],
         ),

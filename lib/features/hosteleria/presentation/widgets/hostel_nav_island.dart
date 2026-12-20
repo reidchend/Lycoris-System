@@ -79,32 +79,37 @@ class HostelNavIsland extends StatelessWidget {
               duration: const Duration(milliseconds: 360),
               curve: Curves.easeInOutCubic,
               alignment: Alignment.topCenter,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 260),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (child, animation) =>
-                    FadeTransition(opacity: animation, child: child),
-                child: abierto
-                    ? SizedBox(
-                        key: const Key('hostel_nav_island_abierta'),
-                        width: anchoAbierto,
-                        child: _PanelAbierto(
-                          seccion: seccion,
-                          onSeccionChanged: onSeccionChanged,
-                          onToggle: onToggle,
-                          onMiTurno: onMiTurno,
+              // Se desvanece solo el contenido entrante. Si se mantuviera el
+              // saliente durante el fundido, al cerrar la isla seguiría midiendo
+              // el panel expandido hasta el final y encogería de golpe.
+              child: TweenAnimationBuilder<double>(
+                key: ValueKey(abierto),
+                tween: Tween<double>(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                builder: (context, opacidad, _) => Opacity(
+                  opacity: opacidad,
+                  child: abierto
+                      ? SizedBox(
+                          key: const Key('hostel_nav_island_abierta'),
+                          width: anchoAbierto,
+                          child: _PanelAbierto(
+                            seccion: seccion,
+                            onSeccionChanged: onSeccionChanged,
+                            onToggle: onToggle,
+                            onMiTurno: onMiTurno,
+                          ),
+                        )
+                      : SizedBox(
+                          key: const Key('hostel_nav_island_colapsada'),
+                          width: anchoCerrado,
+                          child: _PildoraCerrada(
+                            icono: _seccionActual.icon,
+                            etiqueta: _seccionActual.label,
+                            onTap: onToggle,
+                          ),
                         ),
-                      )
-                    : SizedBox(
-                        key: const Key('hostel_nav_island_colapsada'),
-                        width: anchoCerrado,
-                        child: _PildoraCerrada(
-                          icono: _seccionActual.icon,
-                          etiqueta: _seccionActual.label,
-                          onTap: onToggle,
-                        ),
-                      ),
+                ),
               ),
             ),
           ),

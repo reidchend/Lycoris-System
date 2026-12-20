@@ -222,6 +222,50 @@ void main() {
     expect(toquesFondo, 1);
   });
 
+  testWidgets('al cerrar, la isla empieza a encogerse sin esperar al fundido',
+      (tester) async {
+    tester.view.physicalSize = const Size(1000, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    var abierto = false;
+
+    await tester.pumpWidget(
+      construirApp(
+        estaAbierto: () => abierto,
+        getSeccion: () => 0,
+        setAbierto: (v) => abierto = v,
+        setSeccion: (_) {},
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('hostel_nav_island_toggle')));
+    await tester.pumpAndSettle();
+    final anchoAbierto = tester
+        .getSize(find.byKey(const Key('hostel_nav_island_contenedor')))
+        .width;
+
+    await tester.tap(find.byKey(const Key('hostel_nav_island_cerrar')));
+    for (final ms in [0, 60, 120, 180, 300, 400, 500]) {
+      await tester.pump(Duration(milliseconds: ms == 0 ? 1 : ms - (ms == 60 ? 0 : 0)));
+      // ignore: avoid_print
+      print('DEBUG $ms abierto=$abierto ancho=${tester.getSize(find.byKey(const Key('hostel_nav_island_contenedor'))).width}');
+    }
+    final anchoMitad = tester
+        .getSize(find.byKey(const Key('hostel_nav_island_contenedor')))
+        .width;
+    expect(anchoMitad, lessThan(anchoAbierto - 30));
+
+    await tester.pumpAndSettle();
+    final anchoCerrado = tester
+        .getSize(find.byKey(const Key('hostel_nav_island_contenedor')))
+        .width;
+    expect(anchoCerrado, lessThan(anchoMitad));
+  });
+
   testWidgets('la isla toma los colores del tema claro y del oscuro',
       (tester) async {
     tester.view.physicalSize = const Size(1000, 700);
