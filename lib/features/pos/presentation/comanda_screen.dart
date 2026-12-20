@@ -20,6 +20,7 @@ import 'dialogs/cobro_dialog.dart';
 import 'dialogs/cobro_por_cliente_dialog.dart';
 import 'dialogs/contornos_dialog.dart';
 import 'dialogs/cuenta_item_dialog.dart';
+import 'dialogs/cuentas_pendientes_dialog.dart';
 import 'dialogs/eliminar_cliente_dialog.dart';
 import 'dialogs/precio_servicio_dialog.dart';
 import 'dialogs/renombre_cliente_dialog.dart';
@@ -133,6 +134,9 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
   bool _cobrando = false;
   bool _imprimiendo = false;
 
+  /// Cuentas pendientes de Hostelería para esta habitación (si aplica).
+  List<CuentaPendienteResumen> _cuentasPendientes = [];
+
   _Seccion _seccion = _Seccion.categorias;
   final _historial = <_Snapshot>[];
   String _titulo = 'CATEGORÍAS';
@@ -188,6 +192,7 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
       _tasa = await repo.getTasaCambio();
       _tasaFecha = await repo.getTasaCambioFecha();
       await _cargarComandaExistente();
+      await _cargarCuentasPendientes();
       await _cargarCategorias();
       await _cargarCategoriasRapidas();
     } catch (e) {
@@ -195,6 +200,50 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
     } finally {
       if (mounted) setState(() => _iniciando = false);
     }
+  }
+
+  /// Carga las cuentas pendientes de Hostelería para esta habitación, si aplica.
+  Future<void> _cargarCuentasPendientes() async {
+    if (widget.habitacion == null) return;
+    try {
+      final ventasRepo = ref.read(posVentasRepoProvider)!;
+      final cuentas = await ventasRepo.getCuentasPendientesHabitacion(
+        widget.habitacion!.id,
+      );
+      if (!mounted) return;
+      setState(() {
+        _cuentasPendientes = cuentas;
+      });
+      if (cuentas.isNotEmpty && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Esta habitación tiene ${cuentas.length} cuenta${cuentas.length > 1 ? 's' : ''} pendiente${cuentas.length > 1 ? 's' : ''} de Hostelería.',
+            ),
+            action: SnackBarAction(
+              label: 'Ver cuentas',
+              onPressed: _abrirCuentasPendientes,
+            ),
+            backgroundColor: const Color(0xFFFFA000),
+            duration: const Duration(seconds: 6),
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('[comanda] _cargarCuentasPendientes error: $e');
+    }
+  }
+
+  /// Abre el diálogo de cuentas pendientes de la habitación.
+  void _abrirCuentasPendientes() {
+    if (widget.habitacion == null) return;
+    showDialog<void>(
+      context: context,
+      builder: (_) => CuentasPendientesDialog(
+        habitacionId: widget.habitacion!.id,
+        habitacionNumero: widget.habitacion!.numero,
+      ),
+    );
   }
 
   /// Consulta la tasa BCV en línea y actualiza el total en Bs (y la guardada).
@@ -2046,6 +2095,25 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
                 ),
               ),
             ),
+            // Ver cuentas pendientes existentes de esta habitación
+            if (_cuentasPendientes.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Tooltip(
+                message:
+                    'Ver cuentas pendientes de Hostelería y cobrarlas desde el POS',
+                child: SizedBox(
+                  height: PosResponsive.botonAltura(context),
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFFFA000),
+                    ),
+                    onPressed: ocupado ? null : _abrirCuentasPendientes,
+                    icon: const Icon(Icons.error_outline, size: 16),
+                    label: const Text('Cuentas pendientes'),
+                  ),
+                ),
+              ),
+            ],
           ],
           const SizedBox(width: 8),
           Tooltip(

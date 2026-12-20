@@ -98,6 +98,14 @@ final habitacionesOcupadasProvider = FutureProvider<Set<int>>((ref) {
   return ref.watch(posVentasRepoProvider)!.getHabitacionesOcupadas();
 });
 
+/// Habitaciones con cuentas pendientes (deudas no pagadas) de Hostelería.
+/// Se usa para marcar la tarjeta en el grid del POS y permitir al mesonero
+/// cobrarlas desde la pantalla de la habitación.
+final habitacionesConCuentasPendientesProvider =
+    FutureProvider<Set<int>>((ref) {
+  return ref.watch(posVentasRepoProvider)!.getHabitacionesConCuentasPendientes();
+});
+
 /// Fuerza un refresco inmediato de la ocupación (mesas/habitaciones) y de las
 /// comandas abiertas. Se usa al navegar entre vistas y en el botón
 /// "Actualizar", por si el polling todavía no reflejó un cambio hecho en otra
@@ -105,6 +113,7 @@ final habitacionesOcupadasProvider = FutureProvider<Set<int>>((ref) {
 void refrescarOcupacionPos(WidgetRef ref) {
   ref.invalidate(mesasOcupadasProvider);
   ref.invalidate(habitacionesOcupadasProvider);
+  ref.invalidate(habitacionesConCuentasPendientesProvider);
   ref.invalidate(comandasAbiertasProvider);
   ref.invalidate(comandasActivasProvider);
 }

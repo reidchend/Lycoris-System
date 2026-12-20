@@ -29,6 +29,7 @@ class HabitacionesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final habs = ref.watch(habitacionesProvider);
     final ocupadas = ref.watch(habitacionesOcupadasProvider);
+    final conCuentasPendientes = ref.watch(habitacionesConCuentasPendientesProvider);
 
     return Scaffold(
       body: Column(
@@ -48,6 +49,8 @@ class HabitacionesScreen extends ConsumerWidget {
               data: (lista) {
                 if (lista.isEmpty) return _vacio(context);
                 final ocup = ocupadas.value ?? const <int>{};
+                final cuentasPend =
+                    conCuentasPendientes.value ?? const <int>{};
                 return GridView.extent(
                   padding: const EdgeInsets.all(20),
                   maxCrossAxisExtent: 130,
@@ -61,6 +64,8 @@ class HabitacionesScreen extends ConsumerWidget {
                         child: HabitacionCard(
                           habitacion: lista[i],
                           ocupada: ocup.contains(lista[i].id),
+                          tieneCuentasPendientes:
+                              cuentasPend.contains(lista[i].id),
                           onTap: () => onOpenHabitacion(lista[i]),
                         ),
                       ),

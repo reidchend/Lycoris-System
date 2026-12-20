@@ -410,6 +410,36 @@ class PosVentasRepository {
     return {for (final c in rows) c['habitacion_id'] as int};
   }
 
+  /// IDs de habitaciones que tienen cuentas pendientes (deudas no pagadas) en
+  /// su reserva activa. Se usa para marcar la tarjeta en el grid del POS.
+  Future<Set<int>> getHabitacionesConCuentasPendientes() async {
+    final rows = await _db.client
+        .from('hosteleria_cuentas')
+        .select('reserva_id')
+        .eq('tipo', 'deuda')
+        .eq('estado', 'pendiente')
+        .not('reserva_id', 'is', null);
+    final reservaIds = <int>{
+      for (final r in rows) if (r['reserva_id'] is int) r['reserva_id'] as int,
+    };
+    if (reservaIds.isEmpty) return const {};
+
+    // Obtener los habitacion_id de esas reservas activas (ocupadas)
+    final habIds = <int>{};
+    for (final reservaId in reservaIds) {
+      final resRows = await _db.client
+          .from('hosteleria_reservas')
+          .select('habitacion_id')
+          .eq('id', reservaId)
+          .eq('estado', 'ocupada')
+          .limit(1);
+      if (resRows.isNotEmpty && resRows.first['habitacion_id'] is int) {
+        habIds.add(resRows.first['habitacion_id'] as int);
+      }
+    }
+    return habIds;
+  }
+
   Future<void> cambiarEstadoComanda(int comandaId, String estado) async {
     final ahora = DateTime.now().toIso8601String();
     await _db.updateById('pos_comandas', comandaId, {
@@ -521,6 +551,73 @@ class PosVentasRepository {
     // (El llamador hará ref.invalidate de providers)
 
     return cuentaId;
+  }
+
+  /// Obtiene las cuentas pendientes (deudas no pagadas) de la reserva activa
+  /// de una habitación, para que el mesonero del POS pueda verlas y cobrarlas.
+  ///
+  /// Busca la reserva en estado `ocupada` de la habitación y devuelve todas
+  /// las cuentas de tipo `deuda` con `estado = 'pendiente'` vinculadas a ella.
+  /// Las cuentas generadas desde el POS llevan `referencia = 'POS-<comandaId>'`.
+  Future<List<CuentaPendienteResumen>> getCuentasPendientesHabitacion(
+    int habitacionId,
+  ) async {
+    // 1. Obtener la reserva activa (ocupada) de la habitación
+    final resRows = await _db.client
+        .from('hosteleria_reservas')
+        .select('id, huesped_id')
+        .eq('habitacion_id', habitacionId)
+        .eq('estado', 'ocupada')
+        .order('fecha_inicio', ascending: false)
+        .limit(1);
+    if (resRows.isEmpty) return const [];
+
+    final reservaId = resRows.first['id'] as int;
+    final huespedId = resRows.first['huesped_id'] as int;
+
+    // 2. Obtener el número de habitación
+    final habRows = await _db.client
+        .from('habitaciones')
+        .select('numero')
+        .eq('id', habitacionId)
+        .limit(1);
+    final habitacionNumero =
+        habRows.isNotEmpty ? (habRows.first['numero'] as String? ?? '') : '';
+
+    // 3. Obtener el nombre del huésped
+    final huesRows = await _db.client
+        .from('hosteleria_huespedes')
+        .select('nombre')
+        .eq('id', huespedId)
+        .limit(1);
+    final huespedNombre =
+        huesRows.isNotEmpty ? (huesRows.first['nombre'] as String? ?? '') : '';
+
+    // 4. Obtener cuentas pendientes de esa reserva
+    final rows = await _db.client
+        .from('hosteleria_cuentas')
+        .select()
+        .eq('reserva_id', reservaId)
+        .eq('tipo', 'deuda')
+        .eq('estado', 'pendiente')
+        .order('creado_en', ascending: false);
+
+    return [
+      for (final r in rows)
+        CuentaPendienteResumen(
+          cuentaId: r['id'] as int,
+          habitacionNumero: habitacionNumero,
+          huespedNombre: huespedNombre,
+          descripcion: (r['descripcion'] as String? ?? '') ,
+          montoPendiente:
+              ((r['monto_pendiente'] as num? ?? r['monto'] as num?) ?? 0)
+                  .toDouble(),
+          referenciaPos: r['referencia'] as String?,
+          creadoEn: r['creado_en'] != null
+              ? DateTime.tryParse(r['creado_en'].toString())
+              : null,
+        ),
+    ];
   }
 
   Future<void> eliminarComanda(int comandaId) async {

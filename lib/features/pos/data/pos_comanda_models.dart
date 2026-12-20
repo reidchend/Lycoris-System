@@ -182,3 +182,39 @@ String formatearTasa(double tasa) {
       );
   return '${tasa < 0 ? '-' : ''}$s,${dec.toString().padLeft(4, '0')}';
 }
+
+/// Resumen de una cuenta pendiente de Hostelería vinculada a una habitación.
+///
+/// Se usa en el POS para que el mesonero vea qué cuentas tiene pendientes una
+/// habitación (por ejemplo, de una comanda anterior dejada como "cuenta por
+/// cobrar") y pueda cobrarlas o ver el detalle del consumo.
+class CuentaPendienteResumen {
+  const CuentaPendienteResumen({
+    required this.cuentaId,
+    required this.habitacionNumero,
+    required this.huespedNombre,
+    required this.descripcion,
+    required this.montoPendiente,
+    required this.referenciaPos, // 'POS-$comandaId' si vino de una comanda
+    required this.creadoEn,
+  });
+
+  final int cuentaId;
+  final String habitacionNumero;
+  final String huespedNombre;
+  final String descripcion;
+  final double montoPendiente;
+
+  /// Referencia de la comanda POS que generó esta cuenta, ej. 'POS-42'.
+  /// `null` si la cuenta se creó manualmente desde Hostelería.
+  final String? referenciaPos;
+
+  /// ID de la comanda POS extraído de [referenciaPos], si aplica.
+  int? get comandaId {
+    if (referenciaPos == null) return null;
+    final m = RegExp(r'^POS-(\d+)$').firstMatch(referenciaPos!);
+    return m != null ? int.tryParse(m.group(1)!) : null;
+  }
+
+  final DateTime? creadoEn;
+}
