@@ -1,12 +1,48 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:control_entradas_salidas/features/hosteleria/data/hostel_vista.dart';
 import 'package:control_entradas_salidas/features/hosteleria/presentation/widgets/hostel_nav_island.dart';
 
 void main() {
-  testWidgets(
-      'la isla se abre, muestra secciones y vistas, y se cierra al elegir',
+  Widget construirApp({
+    required bool Function() estaAbierto,
+    required int Function() getSeccion,
+    required ValueChanged<bool> setAbierto,
+    required ValueChanged<int> setSeccion,
+    Widget? fondo,
+  }) {
+    return MaterialApp(
+      home: Scaffold(
+        body: StatefulBuilder(
+          builder: (context, setState) => Stack(
+            children: [
+              if (fondo != null) fondo,
+              HostelNavIslandOverlay(
+                abierto: estaAbierto(),
+                top: 8,
+                seccion: getSeccion(),
+                onToggle: () => setState(() => setAbierto(!estaAbierto())),
+                onClose: () => setState(() => setAbierto(false)),
+                onSeccionChanged: (i) => setState(() {
+                  setSeccion(i);
+                  setAbierto(false);
+                }),
+                onHoverEnter: () {
+                  if (!estaAbierto()) setState(() => setAbierto(true));
+                },
+                onHoverExit: () {
+                  if (estaAbierto()) setState(() => setAbierto(false));
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  testWidgets('la isla se abre, muestra secciones y se cierra al elegir',
       (tester) async {
     tester.view.physicalSize = const Size(1000, 700);
     tester.view.devicePixelRatio = 1;
@@ -17,34 +53,13 @@ void main() {
 
     var abierto = false;
     var seccion = 0;
-    var vista = HostelVista.actual;
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: StatefulBuilder(
-            builder: (context, setState) => Stack(
-              children: [
-                HostelNavIslandOverlay(
-                  abierto: abierto,
-                  top: 8,
-                  seccion: seccion,
-                  vista: vista,
-                  onToggle: () => setState(() => abierto = !abierto),
-                  onClose: () => setState(() => abierto = false),
-                  onSeccionChanged: (i) => setState(() {
-                    seccion = i;
-                    abierto = false;
-                  }),
-                  onVistaChanged: (v) => setState(() {
-                    vista = v;
-                    abierto = false;
-                  }),
-                ),
-              ],
-            ),
-          ),
-        ),
+      construirApp(
+        estaAbierto: () => abierto,
+        getSeccion: () => seccion,
+        setAbierto: (v) => abierto = v,
+        setSeccion: (v) => seccion = v,
       ),
     );
 
@@ -54,47 +69,85 @@ void main() {
     expect(find.byKey(const Key('hostel_nav_island_abierta')), findsNothing);
     expect(find.text('Habitaciones'), findsOneWidget);
     expect(find.text('Cuentas'), findsNothing);
-    expect(find.text('Semana'), findsNothing);
 
-    // Al tocarla se expande con todas las secciones y vistas.
+    // Al tocarla se expande con los botones de secciones; las vistas de
+    // Actual/Semana/Mes quedan fuera de la isla.
     await tester.tap(find.byKey(const Key('hostel_nav_island_toggle')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('hostel_nav_island_abierta')), findsOneWidget);
     expect(find.text('Cuentas'), findsOneWidget);
     expect(find.text('Grupos'), findsOneWidget);
-    expect(find.text('Actual'), findsOneWidget);
-    expect(find.text('Semana'), findsOneWidget);
-    expect(find.text('Mes'), findsOneWidget);
-
-    // Elegir una vista actualiza el estado, colapsa y resume la vista.
-    await tester.tap(find.byKey(const Key('hostel_nav_island_vista_semana')));
-    await tester.pumpAndSettle();
-    expect(vista, HostelVista.semana);
-    expect(abierto, isFalse);
-    expect(
-        find.byKey(const Key('hostel_nav_island_colapsada')), findsOneWidget);
-    expect(find.text('Habitaciones · Semana'), findsOneWidget);
-
-    // Al cambiar a Cuentas ya no se ofrecen las vistas de habitaciones.
-    await tester.tap(find.byKey(const Key('hostel_nav_island_toggle')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('hostel_nav_island_seccion_1')));
-    await tester.pumpAndSettle();
-    expect(seccion, 1);
-    expect(abierto, isFalse);
-    expect(find.text('Cuentas'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('hostel_nav_island_toggle')));
-    await tester.pumpAndSettle();
     expect(find.text('Actual'), findsNothing);
     expect(find.text('Semana'), findsNothing);
     expect(find.text('Mes'), findsNothing);
 
+    // Elegir Cuentas actualiza la sección y colapsa la isla.
+    await tester.tap(find.byKey(const Key('hostel_nav_island_seccion_1')));
+    await tester.pumpAndSettle();
+    expect(seccion, 1);
+    expect(abierto, isFalse);
+    expect(
+        find.byKey(const Key('hostel_nav_island_colapsada')), findsOneWidget);
+    expect(find.text('Cuentas'), findsOneWidget);
+
+    // Elegir Grupos también funciona.
+    await tester.tap(find.byKey(const Key('hostel_nav_island_toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('hostel_nav_island_seccion_2')));
+    await tester.pumpAndSettle();
+    expect(seccion, 2);
+    expect(find.text('Grupos'), findsOneWidget);
+
     // El chevrón también colapsa la isla.
+    await tester.tap(find.byKey(const Key('hostel_nav_island_toggle')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('hostel_nav_island_cerrar')));
     await tester.pumpAndSettle();
     expect(abierto, isFalse);
     expect(find.byKey(const Key('hostel_nav_island_abierta')), findsNothing);
+  });
+
+  testWidgets('la isla se expande al pasar el ratón y se colapsa al salir',
+      (tester) async {
+    tester.view.physicalSize = const Size(1000, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    var abierto = false;
+
+    await tester.pumpWidget(
+      construirApp(
+        estaAbierto: () => abierto,
+        getSeccion: () => 0,
+        setAbierto: (v) => abierto = v,
+        setSeccion: (_) {},
+      ),
+    );
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(20, 600));
+    addTearDown(mouse.removePointer);
+    await tester.pump();
+
+    final centroPildora =
+        tester.getCenter(find.byKey(const Key('hostel_nav_island_colapsada')));
+    await mouse.moveTo(centroPildora);
+    await tester.pumpAndSettle();
+
+    expect(abierto, isTrue);
+    expect(find.byKey(const Key('hostel_nav_island_abierta')), findsOneWidget);
+    expect(find.text('Cuentas'), findsOneWidget);
+
+    // Al sacar el ratón de la isla vuelve a colapsarse.
+    await mouse.moveTo(const Offset(20, 600));
+    await tester.pumpAndSettle();
+    expect(abierto, isFalse);
+    expect(
+        find.byKey(const Key('hostel_nav_island_colapsada')), findsOneWidget);
+    expect(find.text('Cuentas'), findsNothing);
   });
 
   testWidgets('abierta, tocar fuera la cierra sin activar el fondo',
@@ -110,35 +163,21 @@ void main() {
     var toquesFondo = 0;
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: StatefulBuilder(
-            builder: (context, setState) => Stack(
-              children: [
-                Positioned(
-                  top: 400,
-                  left: 100,
-                  child: FilledButton(
-                    key: const Key('boton_fondo'),
-                    onPressed: () {
-                      if (abierto) return;
-                      toquesFondo++;
-                    },
-                    child: const Text('Fondo'),
-                  ),
-                ),
-                HostelNavIslandOverlay(
-                  abierto: abierto,
-                  top: 8,
-                  seccion: 0,
-                  vista: HostelVista.actual,
-                  onToggle: () => setState(() => abierto = !abierto),
-                  onClose: () => setState(() => abierto = false),
-                  onSeccionChanged: (_) {},
-                  onVistaChanged: (_) {},
-                ),
-              ],
-            ),
+      construirApp(
+        estaAbierto: () => abierto,
+        getSeccion: () => 0,
+        setAbierto: (v) => abierto = v,
+        setSeccion: (_) {},
+        fondo: Positioned(
+          top: 400,
+          left: 100,
+          child: FilledButton(
+            key: const Key('boton_fondo'),
+            onPressed: () {
+              if (abierto) return;
+              toquesFondo++;
+            },
+            child: const Text('Fondo'),
           ),
         ),
       ),

@@ -26,6 +26,7 @@ import 'widgets/habitaciones_timeline.dart';
 import 'widgets/hostel_nav_island.dart';
 import 'widgets/hostel_rango_nav.dart';
 import 'widgets/hostel_top_bar.dart';
+import 'widgets/hostel_vista_selector.dart';
 
 /// Pantalla principal de Lycoris Hosteleria: grid de habitaciones con estado y
 /// panel de reservas. Orquesta widgets y diálogos (separación por
@@ -281,21 +282,36 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
                                 horizontal: 16, vertical: 8),
                             child: Row(
                               children: [
-                                if (vista != HostelVista.actual)
-                                  Expanded(
-                                    child: SingleChildScrollView(
-                                      scrollDirection: Axis.horizontal,
-                                      child: HostelRangoNav(
-                                        vista: vista,
-                                        ancla: ancla,
-                                        onMover: (d) => ref
-                                            .read(hostelAnclaProvider.notifier)
-                                            .state = d,
-                                      ),
+                                // El selector puede desplazarse en horizontal
+                                // en teléfonos angostos; el botón Reservar
+                                // queda siempre visible a la derecha.
+                                Expanded(
+                                  child: SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      children: [
+                                        HostelVistaSelector(
+                                          vista: vista,
+                                          onChanged: (v) => ref
+                                              .read(
+                                                  hostelVistaProvider.notifier)
+                                              .state = v,
+                                        ),
+                                        if (vista != HostelVista.actual) ...[
+                                          const SizedBox(width: 12),
+                                          HostelRangoNav(
+                                            vista: vista,
+                                            ancla: ancla,
+                                            onMover: (d) => ref
+                                                .read(hostelAnclaProvider
+                                                    .notifier)
+                                                .state = d,
+                                          ),
+                                        ],
+                                      ],
                                     ),
-                                  )
-                                else
-                                  const Spacer(),
+                                  ),
+                                ),
                                 const SizedBox(width: 8),
                                 FilledButton.icon(
                                   key: const Key('btn_reservar_habitacion'),
@@ -358,16 +374,17 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
             abierto: _islaAbierta,
             top: topIsla,
             seccion: _seccion,
-            vista: vista,
             onToggle: () => setState(() => _islaAbierta = !_islaAbierta),
             onClose: () => setState(() => _islaAbierta = false),
             onSeccionChanged: (i) => setState(() {
               _seccion = i;
               _islaAbierta = false;
             }),
-            onVistaChanged: (v) {
-              ref.read(hostelVistaProvider.notifier).state = v;
-              setState(() => _islaAbierta = false);
+            onHoverEnter: () {
+              if (!_islaAbierta) setState(() => _islaAbierta = true);
+            },
+            onHoverExit: () {
+              if (_islaAbierta) setState(() => _islaAbierta = false);
             },
           ),
         ],

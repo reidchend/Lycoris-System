@@ -6,6 +6,10 @@ import '../../../core/models/habitacion_models.dart';
 import '../../../core/models/pos_models.dart';
 import '../../../core/utils/formato_moneda.dart';
 import '../../../core/utils/snack_copiable.dart';
+import '../../hosteleria/data/hosteleria_providers.dart';
+import '../../hosteleria/data/cuenta_models.dart';
+import '../../hosteleria/data/hostel_cuentas_repository.dart';
+import '../../hosteleria/presentation/dialogs/pagar_cuenta_dialog.dart';
 import '../data/pos_comanda_models.dart';
 import '../data/pos_providers.dart';
 import '../data/pos_responsive.dart';
@@ -137,6 +141,10 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
   /// Cuentas pendientes de Hostelería para esta habitación (si aplica).
   List<CuentaPendienteResumen> _cuentasPendientes = [];
 
+  /// IDs de cuentas pendientes que se han integrado a la comanda actual
+  /// (se agregaron como ítems para cobrarlas junto con los productos).
+  final List<int> _cuentasPendientesIncluidas = [];
+
   _Seccion _seccion = _Seccion.categorias;
   final _historial = <_Snapshot>[];
   String _titulo = 'CATEGORÍAS';
@@ -203,6 +211,9 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
   }
 
   /// Carga las cuentas pendientes de Hostelería para esta habitación, si aplica.
+  /// Si hay cuentas pendientes y hay una comanda activa, pregunta al usuario
+  /// si quiere integrarlas a la comanda actual para cobrarlas junto con los
+  /// productos.
   Future<void> _cargarCuentasPendientes() async {
     if (widget.habitacion == null) return;
     try {
@@ -215,22 +226,142 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
         _cuentasPendientes = cuentas;
       });
       if (cuentas.isNotEmpty && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Esta habitación tiene ${cuentas.length} cuenta${cuentas.length > 1 ? 's' : ''} pendiente${cuentas.length > 1 ? 's' : ''} de Hostelería.',
-            ),
-            action: SnackBarAction(
-              label: 'Ver cuentas',
-              onPressed: () => _abrirCuentasPendientes(),
-            ),
-            backgroundColor: const Color(0xFFFFA000),
-            duration: const Duration(seconds: 6),
-          ),
-        );
+        _preguntarIntegrarCuentasPendientes(cuentas);
       }
     } catch (e) {
       debugPrint('[comanda] _cargarCuentasPendientes error: $e');
+    }
+  }
+
+  /// Muestra diálogo preguntando si quiere integrar las cuentas pendientes
+  /// a la comanda actual. Si acepta, las agrega como ítems para cobrarlas
+  /// junto con los productos.
+  Future<void> _preguntarIntegrarCuentasPendientes(
+    List<CuentaPendienteResumen> cuentas,
+  ) async {
+    final totalPendiente =
+        cuentas.fold<double>(0, (s, c) => s + c.montoPendiente);
+    final aceptar = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Cuentas pendientes de Hostelería'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Esta habitación tiene ${cuentas.length} cuenta${cuentas.length > 1 ? 's' : ''} pendiente${cuentas.length > 1 ? 's' : ''} por un total de ${formatoMoneda(totalPendiente)}.',
+              style: const TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              '¿Desea agregarlas a la comanda actual para cobrarlas junto con los productos?',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('No, solo ver'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Sí, agregar a la comanda'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || aceptar != true) return;
+    await _integrarCuentasPendientes(cuentas);
+  }
+
+  /// Agrega las cuentas pendientes como ítems especiales a la comanda actual
+  /// para que se cobren junto con los productos.
+  Future<void> _integrarCuentasPendientes(
+    List<CuentaPendienteResumen> cuentas,
+  ) async {
+    for (final c in cuentas) {
+      // Evitar duplicados si ya está incluida
+      if (_cuentasPendientesIncluidas.contains(c.cuentaId)) continue;
+      _items.add(ComandaItem(
+        id: -c.cuentaId, // ID negativo para no colisionar con productos
+        tipo: 'cuenta_pendiente',
+        nombre: c.descripcion,
+        precio: c.montoPendiente,
+        cantidad: 1,
+        cuenta: 1,
+        cuentaNombre: c.huespedNombre.isNotEmpty ? c.huespedNombre : null,
+      ));
+      _cuentasPendientesIncluidas.add(c.cuentaId);
+    }
+    // Quitar las integradas de la lista de pendientes (para no mostrarlas dos veces)
+    setState(() {
+      _cuentasPendientes
+          .removeWhere((c) => _cuentasPendientesIncluidas.contains(c.cuentaId));
+    });
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${cuentas.length} cuenta${cuentas.length > 1 ? 's' : ''} agregada${cuentas.length > 1 ? 's' : ''} a la comanda.',
+          ),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
+  /// Cobra una cuenta pendiente de Hostelería desde la lista de la comanda.
+  Future<void> _cobrarCuentaDesdeLista(CuentaPendienteResumen cuenta) async {
+    final repo = ref.read(hosteleriaRepoProvider);
+    if (repo == null) {
+      mostrarSnackCopiable(
+        context,
+        'El módulo de cuentas de Hostelería no está disponible.',
+        error: true,
+      );
+      return;
+    }
+
+    final item = await _buscarCuentaItemEnLista(repo.cuentas, cuenta.cuentaId);
+    if (item == null) {
+      mostrarSnackCopiable(
+        context,
+        'No se pudo encontrar la cuenta #${cuenta.cuentaId}.',
+        error: true,
+      );
+      return;
+    }
+
+    final ok = await showPagarCuentasDialog(
+      context,
+      repo: repo,
+      cuentas: [item],
+      resumen: null,
+    );
+    if (!ok || !mounted) return;
+
+    // Recargar cuentas pendientes y refrescar
+    await _cargarCuentasPendientes();
+    ref.invalidate(posVentasRepoProvider);
+    ref.invalidate(habitacionesConCuentasPendientesProvider);
+    if (mounted) setState(() {});
+  }
+
+  Future<CuentaItem?> _buscarCuentaItemEnLista(
+    HostelCuentasRepository repo,
+    int cuentaId,
+  ) async {
+    try {
+      final items = await repo.listar();
+      try {
+        return items.firstWhere((c) => c.id == cuentaId);
+      } catch (_) {
+        return null;
+      }
+    } catch (_) {
+      return null;
     }
   }
 
@@ -535,11 +666,31 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
         ventaAnulaId: ventaAnulaId,
         tasaBs: _tasa > 0 ? _tasa : null,
       );
-      final movs = await repo.resolverMovimientosVenta(itemsJson);
+      // Filtrar cuentas pendientes de los movimientos de inventario
+      // (no son productos reales, no se descuenta stock)
+      final itemsParaMovimientos = itemsJson
+          .where((i) => (i['tipo'] as String?) != 'cuenta_pendiente')
+          .toList();
+      final movs = await repo.resolverMovimientosVenta(itemsParaMovimientos);
       if (movs.isNotEmpty) {
         await repo.aplicarMovimientosVenta(ventaId, movs,
             registradoPor: widget.sesion.usuario.nombre);
       }
+
+      // Marcar las cuentas pendientes incluidas como pagadas en Hostelería
+      final hostelRepo = ref.read(hosteleriaRepoProvider);
+      if (hostelRepo != null && _cuentasPendientesIncluidas.isNotEmpty) {
+        for (final cuentaId in _cuentasPendientesIncluidas) {
+          try {
+            await hostelRepo.cuentas.marcarPagada(cuentaId);
+          } catch (_) {
+            // Si falla, se deja para revisión manual
+          }
+        }
+        _cuentasPendientesIncluidas.clear();
+        ref.invalidate(habitacionesConCuentasPendientesProvider);
+      }
+
       if (esParcial) {
         _comandaId = comandaId;
       } else {
@@ -1780,29 +1931,75 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
             onEliminar: _eliminarCliente,
           ),
         Expanded(
-          child: _items.isEmpty
-              ? const Center(
+          child: Column(
+            children: [
+              // Lista de productos de la comanda
+              if (_items.isEmpty && _cuentasPendientes.isEmpty)
+                const Center(
                   child: Text(
                     'Seleccione productos',
                     style: TextStyle(fontStyle: FontStyle.italic),
                   ),
                 )
-              : _filtroCliente == null
-                  ? AnimatedList.separated(
-                      key: _listKey,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      initialItemCount: _items.length,
-                      separatorBuilder: (_, __, ___) =>
-                          const SizedBox(height: 4),
-                      removedSeparatorBuilder: (_, __, ___) =>
-                          const SizedBox(height: 4),
-                      itemBuilder: (context, i, anim) => SizeTransition(
-                        sizeFactor: anim,
-                        child: FadeTransition(
-                            opacity: anim, child: _itemTile(_items[i], i)),
+              else
+                Flexible(
+                  child: _items.isEmpty
+                      ? const SizedBox.shrink()
+                      : _filtroCliente == null
+                          ? AnimatedList.separated(
+                              key: _listKey,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8),
+                              initialItemCount: _items.length,
+                              separatorBuilder: (_, __, ___) =>
+                                  const SizedBox(height: 4),
+                              removedSeparatorBuilder: (_, __, ___) =>
+                                  const SizedBox(height: 4),
+                              itemBuilder: (context, i, anim) =>
+                                  SizeTransition(
+                                sizeFactor: anim,
+                                child: FadeTransition(
+                                    opacity: anim,
+                                    child: _itemTile(_items[i], i)),
+                              ),
+                            )
+                          : _listaFiltrada(),
+                ),
+              // Cuentas pendientes de Hostelería (deudas no pagadas)
+              if (_cuentasPendientes.isNotEmpty) ...[
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 12, vertical: 8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.error_outline,
+                          size: 16, color: Color(0xFFFFA000)),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Cuentas pendientes de Hostelería',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          ),
+                        ),
                       ),
-                    )
-                  : _listaFiltrada(),
+                    ],
+                  ),
+                ),
+                ..._cuentasPendientes.map(
+                  (c) => _CuentaPendienteEnListaTile(
+                    cuenta: c,
+                    onCobrar: _cobrarCuentaDesdeLista,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
         const Divider(height: 1),
         Padding(
@@ -2216,6 +2413,72 @@ class _DialogoComandaActiva extends StatelessWidget {
           child: const Text('Guardar comanda'),
         ),
       ],
+    );
+  }
+}
+
+/// Fila de una cuenta pendiente mostrada dentro de la lista de la comanda.
+/// Permite al mesonero cobrar la deuda directamente desde el POS.
+class _CuentaPendienteEnListaTile extends StatelessWidget {
+  const _CuentaPendienteEnListaTile({
+    required this.cuenta,
+    required this.onCobrar,
+  });
+
+  final CuentaPendienteResumen cuenta;
+  final ValueChanged<CuentaPendienteResumen> onCobrar;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final esDeComandaPos = cuenta.comandaId != null;
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        leading: const Icon(Icons.account_balance_wallet_outlined,
+            size: 20, color: Color(0xFFFFA000)),
+        title: Text(
+          cuenta.descripcion,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text(
+          cuenta.huespedNombre.isNotEmpty
+              ? cuenta.huespedNombre
+              : esDeComandaPos
+                  ? 'Comanda #${cuenta.comandaId}'
+              : 'Cuenta pendiente',
+          style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+        ),
+        trailing: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              formatoMoneda(cuenta.montoPendiente),
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: Colors.redAccent,
+              ),
+            ),
+            const SizedBox(height: 4),
+            OutlinedButton.icon(
+              onPressed: () => onCobrar(cuenta),
+              icon: const Icon(Icons.payments_outlined, size: 14),
+              label: const Text('Cobrar'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF4CAF50),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -472,6 +472,14 @@ class PosVentasRepository {
     if (sesionId == 0) return -1;
     if (comandaId < 0) throw ArgumentError('Comanda inválida');
 
+    // Filtrar items de tipo 'cuenta_pendiente' (ya son deudas en Hostelería,
+    // no se vuelven a dejar como cuenta pendiente para evitar duplicados)
+    final itemsSinCuentasPendientes = items
+        .where((i) => (i['tipo'] as String?) != 'cuenta_pendiente')
+        .toList();
+    final totalSinCuentasPendientes = itemsSinCuentasPendientes
+        .fold<double>(0, (s, i) => s + ((i['cantidad'] as num? ?? 1) * (i['precio'] as num? ?? 0)));
+
     // 1. Verificar reserva activa (ocupada) en la habitación y obtener huesped_id/reserva_id
     final resRows = await _db.client
         .from('hosteleria_reservas')
@@ -489,7 +497,7 @@ class PosVentasRepository {
     final huespedId = resRows.first['huesped_id'] as int;
 
     // 2. Aplicar movimientos de inventario (igual que al cobrar)
-    final movs = await resolverMovimientosVenta(items);
+    final movs = await resolverMovimientosVenta(itemsSinCuentasPendientes);
     final now = DateTime.now().toIso8601String();
     for (final mov in movs) {
       final productoId = mov['producto_id'] as int;
@@ -535,9 +543,9 @@ class PosVentasRepository {
       'tipo': 'deuda',
       'descripcion':
           'Consumo POS habitación ${habitacionId} (comanda #$comandaId)',
-      'monto': total,
-      'monto_original': total,
-      'monto_pendiente': total,
+      'monto': totalSinCuentasPendientes,
+      'monto_original': totalSinCuentasPendientes,
+      'monto_pendiente': totalSinCuentasPendientes,
       'pago_id': null,
       'referencia': 'POS-$comandaId',
       'estado': 'pendiente',
@@ -1024,6 +1032,7 @@ class PosVentasRepository {
       if (pid == null) continue;
 
       final tipo = (item['tipo'] as String? ?? '').toLowerCase();
+      if (tipo == 'cuenta_pendiente') continue;
 
       if (tipo == 'producto') {
         // Producto simple: consultar tabla productos

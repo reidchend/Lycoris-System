@@ -2,15 +2,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../data/hostel_timeline_providers.dart';
-
 const Color _azulMac = Color(0xFF0A84FF);
 
 /// Isla de navegación central con estilo macOS (Dynamic Island).
 ///
-/// Colapsada muestra la sección activa (y la vista si corresponde). Al tocarla
-/// se expande para mostrar los botones de secciones y vistas; se cierra con el
-/// chevrón, al elegir una opción o al tocar fuera (lo maneja el padre).
+/// Colapsada muestra la sección activa. Se expande al pasar el ratón por encima
+/// o al tocarla, y muestra los botones de secciones; se cierra con el chevrón,
+/// al elegir una sección, al salir con el ratón o al tocar fuera (lo maneja el
+/// padre).
 class HostelNavIsland extends StatelessWidget {
   const HostelNavIsland({
     super.key,
@@ -18,16 +17,16 @@ class HostelNavIsland extends StatelessWidget {
     required this.onToggle,
     required this.seccion,
     required this.onSeccionChanged,
-    required this.vista,
-    required this.onVistaChanged,
+    this.onHoverEnter,
+    this.onHoverExit,
   });
 
   final bool abierto;
   final VoidCallback onToggle;
   final int seccion;
   final ValueChanged<int> onSeccionChanged;
-  final HostelVista vista;
-  final ValueChanged<HostelVista> onVistaChanged;
+  final VoidCallback? onHoverEnter;
+  final VoidCallback? onHoverExit;
 
   ({IconData icon, String label}) get _seccionActual => switch (seccion) {
         0 => (icon: Icons.grid_view_rounded, label: 'Habitaciones'),
@@ -35,70 +34,63 @@ class HostelNavIsland extends StatelessWidget {
         _ => (icon: Icons.groups_2_rounded, label: 'Grupos'),
       };
 
-  String get _resumenCerrado {
-    final base = _seccionActual.label;
-    if (seccion == 0 && vista != HostelVista.actual) {
-      final vistaLabel = vista == HostelVista.semana ? 'Semana' : 'Mes';
-      return '$base · $vistaLabel';
-    }
-    return base;
-  }
-
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final disponible = constraints.maxWidth.isFinite
             ? math.max(0.0, constraints.maxWidth - 24)
-            : 500.0;
-        final anchoAbierto = math.min(500.0, disponible);
-        final anchoCerrado = math.min(252.0, disponible);
+            : 400.0;
+        final anchoAbierto = math.min(400.0, disponible);
+        final anchoCerrado = math.min(236.0, disponible);
 
-        return Container(
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xF20D0E12), Color(0xF21B1C22)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.14),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.38),
-                blurRadius: 26,
-                offset: const Offset(0, 10),
+        return MouseRegion(
+          onEnter: (_) => onHoverEnter?.call(),
+          onExit: (_) => onHoverExit?.call(),
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xF20D0E12), Color(0xF21B1C22)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-            ],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: AnimatedSize(
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
-            child: abierto
-                ? SizedBox(
-                    key: const Key('hostel_nav_island_abierta'),
-                    width: anchoAbierto,
-                    child: _PanelAbierto(
-                      seccion: seccion,
-                      vista: vista,
-                      onSeccionChanged: onSeccionChanged,
-                      onVistaChanged: onVistaChanged,
-                      onToggle: onToggle,
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.14),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.38),
+                  blurRadius: 26,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: abierto
+                  ? SizedBox(
+                      key: const Key('hostel_nav_island_abierta'),
+                      width: anchoAbierto,
+                      child: _PanelAbierto(
+                        seccion: seccion,
+                        onSeccionChanged: onSeccionChanged,
+                        onToggle: onToggle,
+                      ),
+                    )
+                  : SizedBox(
+                      key: const Key('hostel_nav_island_colapsada'),
+                      width: anchoCerrado,
+                      child: _PildoraCerrada(
+                        icono: _seccionActual.icon,
+                        etiqueta: _seccionActual.label,
+                        onTap: onToggle,
+                      ),
                     ),
-                  )
-                : SizedBox(
-                    key: const Key('hostel_nav_island_colapsada'),
-                    width: anchoCerrado,
-                    child: _PildoraCerrada(
-                      icono: _seccionActual.icon,
-                      etiqueta: _resumenCerrado,
-                      onTap: onToggle,
-                    ),
-                  ),
+            ),
           ),
         );
       },
@@ -108,28 +100,28 @@ class HostelNavIsland extends StatelessWidget {
 
 /// Capa flotante lista para añadir como hija de un [Stack]: coloca la isla
 /// centrada en la parte superior y, cuando está abierta, bloquea el fondo con
-/// una barrera que la cierra al tocar fuera.
+/// una barrera que la cierra al tocar fuera. El hover se delega al padre.
 class HostelNavIslandOverlay extends StatelessWidget {
   const HostelNavIslandOverlay({
     super.key,
     required this.abierto,
     required this.top,
     required this.seccion,
-    required this.vista,
     required this.onToggle,
     required this.onClose,
     required this.onSeccionChanged,
-    required this.onVistaChanged,
+    this.onHoverEnter,
+    this.onHoverExit,
   });
 
   final bool abierto;
   final double top;
   final int seccion;
-  final HostelVista vista;
   final VoidCallback onToggle;
   final VoidCallback onClose;
   final ValueChanged<int> onSeccionChanged;
-  final ValueChanged<HostelVista> onVistaChanged;
+  final VoidCallback? onHoverEnter;
+  final VoidCallback? onHoverExit;
 
   @override
   Widget build(BuildContext context) {
@@ -152,8 +144,8 @@ class HostelNavIslandOverlay extends StatelessWidget {
                 onToggle: onToggle,
                 seccion: seccion,
                 onSeccionChanged: onSeccionChanged,
-                vista: vista,
-                onVistaChanged: onVistaChanged,
+                onHoverEnter: onHoverEnter,
+                onHoverExit: onHoverExit,
               ),
             ),
           ),
@@ -216,16 +208,12 @@ class _PildoraCerrada extends StatelessWidget {
 class _PanelAbierto extends StatelessWidget {
   const _PanelAbierto({
     required this.seccion,
-    required this.vista,
     required this.onSeccionChanged,
-    required this.onVistaChanged,
     required this.onToggle,
   });
 
   final int seccion;
-  final HostelVista vista;
   final ValueChanged<int> onSeccionChanged;
-  final ValueChanged<HostelVista> onVistaChanged;
   final VoidCallback onToggle;
 
   @override
@@ -304,55 +292,6 @@ class _PanelAbierto extends StatelessWidget {
               ),
             ],
           ),
-          if (seccion == 0) ...[
-            const SizedBox(height: 9),
-            Divider(
-              height: 1,
-              thickness: 1,
-              color: Colors.white.withValues(alpha: 0.10),
-            ),
-            const SizedBox(height: 9),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 2),
-                  child: Text(
-                    'Vista',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.5),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.4,
-                    ),
-                  ),
-                ),
-                _BotonIsla(
-                  key: const Key('hostel_nav_island_vista_actual'),
-                  icono: Icons.grid_view_outlined,
-                  etiqueta: 'Actual',
-                  seleccionado: vista == HostelVista.actual,
-                  onTap: () => onVistaChanged(HostelVista.actual),
-                ),
-                _BotonIsla(
-                  key: const Key('hostel_nav_island_vista_semana'),
-                  icono: Icons.view_week_outlined,
-                  etiqueta: 'Semana',
-                  seleccionado: vista == HostelVista.semana,
-                  onTap: () => onVistaChanged(HostelVista.semana),
-                ),
-                _BotonIsla(
-                  key: const Key('hostel_nav_island_vista_mes'),
-                  icono: Icons.calendar_month_outlined,
-                  etiqueta: 'Mes',
-                  seleccionado: vista == HostelVista.mes,
-                  onTap: () => onVistaChanged(HostelVista.mes),
-                ),
-              ],
-            ),
-          ],
         ],
       ),
     );
