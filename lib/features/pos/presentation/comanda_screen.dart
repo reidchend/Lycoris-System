@@ -239,6 +239,11 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
   /// Si hay una comanda activa en pantalla (items sin guardar o comanda
   /// ya guardada), pide al usuario que la resuelva primero para evitar
   /// dejar dos comandas abiertas para la misma habitación.
+  /// Abre el diálogo de cuentas pendientes de la habitación.
+  ///
+  /// Si hay una comanda activa en pantalla (items sin guardar o comanda
+  /// ya guardada), obliga al usuario a guardarla o anularla primero para
+  /// evitar dejar dos comandas abiertas para la misma habitación.
   Future<void> _abrirCuentasPendientes() async {
     if (widget.habitacion == null) return;
 
@@ -250,7 +255,7 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
 
     final opcion = await showDialog<_OpcionComandaActiva>(
       context: context,
-      builder: (_) => _DialogoComandaActiva(),
+      builder: (_) => const _DialogoComandaActiva(),
     );
     if (!mounted || opcion == null) return;
 
@@ -261,7 +266,6 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
       await _eliminarComanda();
       if (!mounted) return;
     }
-    // Si elige "continuar de todas formas", solo abrimos el diálogo.
 
     _abrirDialogoCuentasPendientes();
   }
@@ -2184,7 +2188,7 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
 }
 
 /// Opción del usuario cuando hay una comanda activa y quiere ver cuentas pendientes.
-enum _OpcionComandaActiva { guardar, anular, continuar }
+enum _OpcionComandaActiva { guardar, anular }
 
 /// Diálogo mostrado cuando hay una comanda activa en pantalla y el usuario
 /// intenta acceder a las cuentas pendientes de la habitación.
@@ -2207,11 +2211,6 @@ class _DialogoComandaActiva extends StatelessWidget {
         TextButton(
           onPressed: () => Navigator.pop(context, _OpcionComandaActiva.guardar),
           child: const Text('Guardar comanda'),
-        ),
-        FilledButton(
-          onPressed: () =>
-              Navigator.pop(context, _OpcionComandaActiva.continuar),
-          child: const Text('Continuar de todas formas'),
         ),
       ],
     );
