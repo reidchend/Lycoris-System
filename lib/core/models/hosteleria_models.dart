@@ -255,6 +255,13 @@ class HostelReserva {
       estado == HostelReservaEstado.reservada ||
       estado == HostelReservaEstado.ocupada;
 
+  /// `true` si la estancia se creó directamente con check-in, sin reserva
+  /// previa. En ese caso el registro nace con `creado_en` igual a `hora_entrada`.
+  bool get esCheckinDirecto =>
+      creadoEn != null &&
+      horaEntrada != null &&
+      creadoEn!.isAtSameMomentAs(horaEntrada!);
+
   /// `true` si el día de [dia] cae dentro del rango de la estancia (por fecha,
   /// sin comparar horas). Permite que una reserva para mañana no se marque hoy.
   bool cubreDia(DateTime dia) {

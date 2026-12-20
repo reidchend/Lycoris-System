@@ -605,6 +605,9 @@ class HosteleriaRepository {
         'cargo_anticipada': cargoAnticipada,
         'excepcion_anticipada': anticipada && excepcionAnticipada ? 1 : 0,
         'notas': _limpiar(notas),
+        // En el check-in directo la estancia nace con la misma marca de
+        // tiempo que su hora de entrada (sin reserva previa).
+        'creado_en': (ocupar ? fechaIngreso : ahora).toIso8601String(),
       });
       await _insertPersonas(tx, reservaId, titular, acompanantes);
       await _insertVehiculos(tx, reservaId, vehiculos);
@@ -996,8 +999,9 @@ class HosteleriaRepository {
   }
 
   /// Anula un check-in ya realizado: devuelve la reserva a `reservada` (o
-  /// `cancelada` si [cancelarReserva] es true) y revierte el cargo de la
-  /// habitación junto con los pagos que lo cubrieron.
+  /// `cancelada` si [cancelarReserva] es true o si fue un check-in directo sin
+  /// reserva previa) y revierte el cargo de la habitación junto con los pagos
+  /// que lo cubrieron.
   ///
   /// Solo aplica a estancias en estado `ocupada`. Si algún pago vinculado al
   /// cargo del check-in generó un saldo a favor que ya fue utilizado por otro
@@ -1008,16 +1012,23 @@ class HosteleriaRepository {
   }) async {
     await _db.transaction((tx) async {
       final reservas = await tx.executeSql(
-        'SELECT id, estado FROM hosteleria_reservas WHERE id = \$1 LIMIT 1',
+        'SELECT id, estado, creado_en, hora_entrada '
+        'FROM hosteleria_reservas WHERE id = \$1 LIMIT 1',
         params: [reservaId],
       );
       if (reservas.isEmpty) {
         throw Exception('No existe la reserva $reservaId');
       }
-      if (reservas.first['estado'] != 'ocupada') {
+      final reserva = reservas.first;
+      if (reserva['estado'] != 'ocupada') {
         throw Exception(
             'Solo se puede anular el check-in de una estancia en curso.');
       }
+      final creadoEn = _aFecha(reserva['creado_en']);
+      final horaEntrada = _aFecha(reserva['hora_entrada']);
+      final checkinDirecto = creadoEn != null &&
+          horaEntrada != null &&
+          creadoEn.isAtSameMomentAs(horaEntrada);
 
       // Cargos creados por el check-in (habitación y entrada anticipada).
       final cargos = await tx.executeSql(
@@ -1062,7 +1073,8 @@ class HosteleriaRepository {
 
       final ahora = DateTime.now();
       await tx.updateById('hosteleria_reservas', reservaId, {
-        'estado': cancelarReserva ? 'cancelada' : 'reservada',
+        'estado':
+            (cancelarReserva || checkinDirecto) ? 'cancelada' : 'reservada',
         'hora_entrada': null,
         'hora_salida': null,
         'hora_limite': null,
@@ -1329,4 +1341,10 @@ class HosteleriaRepository {
       : '${d.year.toString().padLeft(4, '0')}-'
           '${d.month.toString().padLeft(2, '0')}-'
           '${d.day.toString().padLeft(2, '0')}';
+
+  static DateTime? _aFecha(dynamic v) {
+    if (v == null) return null;
+    if (v is DateTime) return v;
+    return DateTime.tryParse(v.toString());
+  }
 }

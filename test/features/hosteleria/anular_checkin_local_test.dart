@@ -46,7 +46,7 @@ void main() {
         numeroDocumento: doc,
       );
 
-  test('anula el check-in sin pago y devuelve la reserva a reservada',
+  test('anula un check-in directo sin pago y deja la habitación libre',
       () async {
     final ctx = await preparar('hostel_anular_sin_pago_');
     final huesped = await titular(ctx.repo, 'V-30000001');
@@ -60,7 +60,47 @@ void main() {
       ocupar: true,
     );
     expect(reserva.estado, HostelReservaEstado.ocupada);
+    expect(reserva.esCheckinDirecto, isTrue);
     expect((await ctx.repo.cuentas.resumen(huesped.id)).deuda, 25);
+
+    await ctx.repo.anularCheckIn(reserva.id);
+
+    expect(await ctx.repo.getReservaActivaDeHabitacion(ctx.habId), isNull);
+    final canceladas = await ctx.repo.getReservas(estado: 'cancelada');
+    expect(canceladas.single.id, reserva.id);
+    expect(canceladas.single.horaEntrada, isNull);
+    expect(canceladas.single.horaSalida, isNull);
+
+    final resumen = await ctx.repo.cuentas.resumen(huesped.id);
+    expect(resumen.deuda, 0);
+    expect(resumen.favor, 0);
+    expect(resumen.cuentas, isEmpty);
+    expect(await ctx.repo.cuentas.historialPagos(huesped.id), isEmpty);
+  });
+
+  test('anula el check-in de una reserva previa y la devuelve a reservada',
+      () async {
+    final ctx = await preparar('hostel_anular_reserva_previa_');
+    final huesped = await titular(ctx.repo, 'V-30000009');
+    final ahora = DateTime.now();
+    final reserva = await ctx.repo.crearEstancia(
+      habitacionId: ctx.habId,
+      fechaIngreso: ahora,
+      fechaSalida: ahora.add(const Duration(days: 1)),
+      titular: huesped,
+      capacidadMax: 2,
+    );
+    expect(reserva.estado, HostelReservaEstado.reservada);
+    expect(reserva.esCheckinDirecto, isFalse);
+
+    await Future.delayed(const Duration(milliseconds: 20));
+    await ctx.repo.realizarCheckIn(reserva.id);
+    final checkin = await ctx.repo.getReservaActivaDeHabitacion(ctx.habId);
+    expect(checkin, isNotNull);
+    expect(checkin!.estado, HostelReservaEstado.ocupada);
+    expect(checkin.horaEntrada, isNotNull);
+    expect(checkin.esCheckinDirecto, isFalse);
+    expect((await ctx.repo.cuentas.resumen(huesped.id)).deuda, greaterThan(0));
 
     await ctx.repo.anularCheckIn(reserva.id);
 
@@ -70,12 +110,7 @@ void main() {
     expect(activa.estado, HostelReservaEstado.reservada);
     expect(activa.horaEntrada, isNull);
     expect(activa.horaSalida, isNull);
-
-    final resumen = await ctx.repo.cuentas.resumen(huesped.id);
-    expect(resumen.deuda, 0);
-    expect(resumen.favor, 0);
-    expect(resumen.cuentas, isEmpty);
-    expect(await ctx.repo.cuentas.historialPagos(huesped.id), isEmpty);
+    expect((await ctx.repo.cuentas.resumen(huesped.id)).cuentas, isEmpty);
   });
 
   test('anula el check-in con pago exacto y revierte el pago y el cargo',
@@ -108,10 +143,7 @@ void main() {
     expect(resumen.favor, 0);
     expect(resumen.cuentas, isEmpty);
     expect(await ctx.repo.cuentas.historialPagos(huesped.id), isEmpty);
-    expect(
-      (await ctx.repo.getReservaActivaDeHabitacion(ctx.habId))!.estado,
-      HostelReservaEstado.reservada,
-    );
+    expect(await ctx.repo.getReservaActivaDeHabitacion(ctx.habId), isNull);
   });
 
   test('anula un check-in con pago parcial y deja la cuenta sin cargos',
@@ -190,10 +222,7 @@ void main() {
     expect(resumen.cuentas.single.saldoPendiente, 10);
     expect(resumen.deuda, 10);
     expect(await ctx.repo.cuentas.historialPagos(huesped.id), isEmpty);
-    expect(
-      (await ctx.repo.getReservaActivaDeHabitacion(ctx.habId))!.estado,
-      HostelReservaEstado.reservada,
-    );
+    expect(await ctx.repo.getReservaActivaDeHabitacion(ctx.habId), isNull);
   });
 
   test('cancelarReserva deja la habitación libre', () async {

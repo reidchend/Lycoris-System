@@ -88,6 +88,7 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
       context: context,
       builder: (_) => _AnularCheckInDialog(
         habitacionNumero: widget.habitacion.numero,
+        esCheckinDirecto: r.esCheckinDirecto,
       ),
     );
     if (resultado == null || !mounted) return;
@@ -413,9 +414,13 @@ class _AnulacionCheckInResultado {
 }
 
 class _AnularCheckInDialog extends StatefulWidget {
-  const _AnularCheckInDialog({required this.habitacionNumero});
+  const _AnularCheckInDialog({
+    required this.habitacionNumero,
+    required this.esCheckinDirecto,
+  });
 
   final String habitacionNumero;
+  final bool esCheckinDirecto;
 
   @override
   State<_AnularCheckInDialog> createState() => _AnularCheckInDialogState();
@@ -427,6 +432,7 @@ class _AnularCheckInDialogState extends State<_AnularCheckInDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final esDirecto = widget.esCheckinDirecto;
     return AlertDialog(
       title: Text('Anular check-in · Hab. ${widget.habitacionNumero}'),
       content: SizedBox(
@@ -435,20 +441,28 @@ class _AnularCheckInDialogState extends State<_AnularCheckInDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Se revertirá el cargo de la habitación y los pagos aplicados '
-              'a ese cargo. La estancia volverá a estado reservada.',
+            Text(
+              esDirecto
+                  ? 'Esta estancia se registró como check-in directo, sin '
+                      'reserva previa. Se revertirá el cargo de la habitación '
+                      'y los pagos aplicados a ese cargo; la habitación '
+                      'quedará libre.'
+                  : 'Se revertirá el cargo de la habitación y los pagos '
+                      'aplicados a ese cargo. La estancia volverá a estado '
+                      'reservada.',
             ),
-            const SizedBox(height: 12),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              value: _cancelarReserva,
-              title: const Text('Cancelar también la reserva'),
-              subtitle: Text(_cancelarReserva
-                  ? 'La habitación quedará libre'
-                  : 'La estancia quedará como reservada'),
-              onChanged: (v) => setState(() => _cancelarReserva = v),
-            ),
+            if (!esDirecto) ...[
+              const SizedBox(height: 12),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                value: _cancelarReserva,
+                title: const Text('Cancelar también la reserva'),
+                subtitle: Text(_cancelarReserva
+                    ? 'La habitación quedará libre'
+                    : 'La estancia quedará como reservada'),
+                onChanged: (v) => setState(() => _cancelarReserva = v),
+              ),
+            ],
             const SizedBox(height: 8),
             Text(
               'No se puede anular si el pago del check-in ya se usó para '
@@ -472,7 +486,9 @@ class _AnularCheckInDialogState extends State<_AnularCheckInDialog> {
           label: const Text('Anular check-in'),
           onPressed: () => Navigator.pop(
             context,
-            _AnulacionCheckInResultado(cancelarReserva: _cancelarReserva),
+            _AnulacionCheckInResultado(
+              cancelarReserva: esDirecto || _cancelarReserva,
+            ),
           ),
         ),
       ],
