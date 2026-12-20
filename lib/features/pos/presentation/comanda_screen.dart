@@ -884,6 +884,9 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
           duration: const Duration(seconds: 8),
         );
       }
+
+      // Regresa al inicio despu��s de imprimir
+      if (mounted) widget.onBack();
     } finally {
       if (mounted) setState(() => _imprimiendo = false);
     }

@@ -5,7 +5,9 @@ import '../data/pos_comanda_models.dart';
 import '../data/pos_providers.dart';
 import '../data/pos_responsive.dart';
 import '../data/pos_session.dart';
+import '../data/pos_ticket_service.dart';
 import 'comanda_acciones.dart';
+import 'dialogs/ticket_preview_dialog.dart';
 import 'widgets/boton_actualizar_pos.dart';
 import 'widgets/comandas_activas_panel.dart';
 import 'widgets/entry_card.dart';
@@ -27,6 +29,7 @@ class PosHomeScreen extends ConsumerWidget {
     required this.onConfig,
     required this.onLogout,
     required this.onAbrirComanda,
+    this.onImprimirComanda,
   });
 
   final PosSesionActiva sesion;
@@ -36,6 +39,7 @@ class PosHomeScreen extends ConsumerWidget {
   final VoidCallback onConfig;
   final VoidCallback onLogout;
   final void Function(int? mesaId, int? habitacionId) onAbrirComanda;
+  final void Function(int comandaId)? onImprimirComanda;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -139,6 +143,25 @@ class PosHomeScreen extends ConsumerWidget {
                               comandaId: c.comandaId,
                               etiqueta: c.etiqueta,
                             ),
+                            onImprimir: (c) {
+                              final ventasRepo =
+                                  ref.read(posVentasRepoProvider);
+                              final posRepo = ref.read(posRepoProvider);
+                              if (ventasRepo == null || posRepo == null) return;
+                              final ticketService =
+                                  PosTicketService(ventasRepo, posRepo);
+                              ticketService.imprimirComanda(
+                                comandaId: c.comandaId,
+                                tasa: tasa.valueOrNull ?? 0,
+                                cajeroNombre: sesion.usuario.nombre,
+                                imprimirWeb: (lineas) async {
+                                  return await showTicketPreview(
+                                    context,
+                                    lineas: lineas,
+                                  );
+                                },
+                              );
+                            },
                           ),
                         ),
                         const SizedBox(height: 32),

@@ -25,6 +25,7 @@ class ComandasActivasPanel extends StatelessWidget {
     required this.onAbrirComanda,
     this.onMover,
     this.onFusionar,
+    this.onImprimir,
   });
 
   final List<ComandaActiva> comandas;
@@ -33,6 +34,10 @@ class ComandasActivasPanel extends StatelessWidget {
   /// Acciones opcionales de casilla por comanda (menú `⋮`).
   final void Function(ComandaActiva comanda)? onMover;
   final void Function(ComandaActiva comanda)? onFusionar;
+
+  /// Imprimir el ticket de cocina de esta comanda directamente desde el
+  /// listado.
+  final void Function(ComandaActiva comanda)? onImprimir;
 
   @override
   Widget build(BuildContext context) {
@@ -115,6 +120,9 @@ class ComandasActivasPanel extends StatelessWidget {
               onMover: onMover == null ? null : () => onMover!(comandas[i]),
               onFusionar:
                   onFusionar == null ? null : () => onFusionar!(comandas[i]),
+              onImprimir: onImprimir == null
+                  ? null
+                  : () => onImprimir!(comandas[i]),
             ),
           ),
         ),
@@ -143,12 +151,14 @@ class _ComandaActivaTile extends StatelessWidget {
     required this.onTap,
     this.onMover,
     this.onFusionar,
+    this.onImprimir,
   });
 
   final ComandaActiva comanda;
   final VoidCallback onTap;
   final VoidCallback? onMover;
   final VoidCallback? onFusionar;
+  final VoidCallback? onImprimir;
 
   /// Estado de cocina de esta comanda.
   _EstadoCocina get _estado {
@@ -255,6 +265,13 @@ class _ComandaActivaTile extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (onImprimir != null)
+                        IconButton(
+                          tooltip: 'Imprimir ticket',
+                          icon: const Icon(Icons.print_outlined, size: 18),
+                          color: colorBase,
+                          onPressed: onImprimir,
+                        ),
                       Text(
                         'Abrir',
                         style: TextStyle(
@@ -268,15 +285,26 @@ class _ComandaActivaTile extends StatelessWidget {
                   ),
                 ],
               ),
-              if (onMover != null || onFusionar != null)
+              if (onMover != null || onFusionar != null || onImprimir != null)
                 PopupMenuButton<String>(
                   tooltip: 'Opciones',
                   icon: Icon(Icons.more_vert, color: scheme.onSurfaceVariant),
                   onSelected: (v) {
                     if (v == 'mover') onMover?.call();
                     if (v == 'fusionar') onFusionar?.call();
+                    if (v == 'imprimir') onImprimir?.call();
                   },
                   itemBuilder: (_) => [
+                    if (onImprimir != null)
+                      const PopupMenuItem(
+                        value: 'imprimir',
+                        child: ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.print_outlined),
+                          title: Text('Imprimir ticket'),
+                        ),
+                      ),
                     if (onMover != null)
                       const PopupMenuItem(
                         value: 'mover',

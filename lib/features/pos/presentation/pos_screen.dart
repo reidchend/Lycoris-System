@@ -8,11 +8,13 @@ import '../../../core/models/pos_models.dart';
 import '../../../features/whatsapp/data/whatsapp_providers.dart';
 import '../data/pos_providers.dart';
 import '../data/pos_session.dart';
+import '../data/pos_ticket_service.dart';
 import '../data/reporte_cierre_texto.dart';
 import 'comanda_screen.dart';
 import 'config_screen.dart';
 import 'dialogs/cierre_turno_dialog.dart';
 import 'dialogs/opciones_sesion_dialog.dart';
+import 'dialogs/ticket_preview_dialog.dart';
 import 'habitaciones_screen.dart';
 import 'login/login_screen.dart';
 import 'mesas_screen.dart';
@@ -333,6 +335,24 @@ class _PosRouterState extends ConsumerState<_PosRouter> {
     }
   }
 
+  /// Imprime el ticket de cocina de una comanda activa desde el home del POS.
+  /// Se usa desde el botón "Imprimir" del panel de comandas activas.
+  void _imprimirComandaDesdeHome(int comandaId) {
+    final tasa = ref.read(tasaCambioProvider).value ?? 0;
+    final ventasRepo = ref.read(posVentasRepoProvider);
+    final posRepo = ref.read(posRepoProvider);
+    if (ventasRepo == null || posRepo == null) return;
+    final ticketService = PosTicketService(ventasRepo, posRepo);
+    ticketService.imprimirComanda(
+      comandaId: comandaId,
+      tasa: tasa,
+      cajeroNombre: widget.sesion.usuario.nombre,
+      imprimirWeb: (lineas) async {
+        return await showTicketPreview(context, lineas: lineas);
+      },
+    );
+  }
+
   /// Etiqueta de cliente guardada en la comanda abierta de una mesa
   /// (`'Particular'` o `'101, 103'`). Se restaura al retomar/corregir una
   /// comanda para que el chip y el ticket sigan mostrando el mismo cliente.
@@ -483,6 +503,7 @@ class _PosRouterState extends ConsumerState<_PosRouter> {
           onConfig: () => _go(_PosStage.config),
           onLogout: _mostrarOpcionesCierre,
           onAbrirComanda: _abrirComandaActiva,
+          onImprimirComanda: _imprimirComandaDesdeHome,
         );
     }
   }
