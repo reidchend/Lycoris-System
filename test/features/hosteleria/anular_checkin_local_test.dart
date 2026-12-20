@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:control_entradas_salidas/core/models/hosteleria_models.dart';
 import 'package:control_entradas_salidas/features/hosteleria/data/cuenta_models.dart';
@@ -214,6 +213,36 @@ void main() {
 
     expect(await ctx.repo.getReservaActivaDeHabitacion(ctx.habId), isNull);
     expect((await ctx.repo.cuentas.resumen(huesped.id)).cuentas, isEmpty);
+  });
+
+  test('anula un pago con sobrante a favor sin usar y elimina el saldo',
+      () async {
+    final ctx = await preparar('hostel_anular_sobrante_');
+    final huesped = await titular(ctx.repo, 'V-30000008');
+    final ahora = DateTime.now();
+    final reserva = await ctx.repo.crearEstancia(
+      habitacionId: ctx.habId,
+      fechaIngreso: ahora,
+      fechaSalida: ahora.add(const Duration(days: 1)),
+      titular: huesped,
+      capacidadMax: 2,
+      ocupar: true,
+      pago: const PagoCheckin(
+        metodo: MetodoPago.efectivo,
+        montoRecibido: 30,
+      ),
+    );
+    var resumen = await ctx.repo.cuentas.resumen(huesped.id);
+    expect(resumen.favor, 5);
+    expect(resumen.cuentas, hasLength(2));
+
+    await ctx.repo.anularCheckIn(reserva.id);
+
+    resumen = await ctx.repo.cuentas.resumen(huesped.id);
+    expect(resumen.deuda, 0);
+    expect(resumen.favor, 0);
+    expect(resumen.cuentas, isEmpty);
+    expect(await ctx.repo.cuentas.historialPagos(huesped.id), isEmpty);
   });
 
   test('rechaza anular check-in si no está ocupada', () async {

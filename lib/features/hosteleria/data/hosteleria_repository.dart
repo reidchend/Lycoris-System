@@ -1079,15 +1079,33 @@ class HosteleriaRepository {
   /// generado por él (si sigue sin usar).
   Future<void> _revertirPagoEnTx(HostelDbBackend tx, int pagoId) async {
     final pagos = await tx.executeSql(
-      'SELECT id FROM hosteleria_pagos WHERE id = \$1 LIMIT 1',
+      'SELECT id, huesped_id, reserva_id, metodo, creado_en '
+      'FROM hosteleria_pagos WHERE id = \$1 LIMIT 1',
       params: [pagoId],
     );
     if (pagos.isEmpty) return;
+    final pago = pagos.first;
+    final huespedId = pago['huesped_id'] as int;
+    final reservaId = pago['reserva_id'] as int?;
+    final creadoEn = pago['creado_en'] as String?;
 
+    // El saldo a favor que genera un pago conserva en su descripción el método
+    // y la fecha del pago, aunque luego otro cobro lo consuma y reescriba su
+    // `pago_id`/`referencia`.
+    final descFavor = 'Saldo a favor · Pago '
+        '${MetodoPago.nombreDe(pago['metodo'] as String? ?? '')} · $creadoEn';
     final favores = await tx.executeSql(
       "SELECT id FROM hosteleria_cuentas "
-      "WHERE pago_id = \$1 AND tipo = 'favor'",
-      params: [pagoId],
+      "WHERE huesped_id = \$1 AND tipo = 'favor' "
+      'AND descripcion = \$2 '
+      '${creadoEn != null ? 'AND creado_en = \$3' : 'AND creado_en IS NULL'} '
+      '${reservaId != null ? 'AND reserva_id = \$${creadoEn != null ? 4 : 3}' : 'AND reserva_id IS NULL'}',
+      params: [
+        huespedId,
+        descFavor,
+        if (creadoEn != null) creadoEn,
+        if (reservaId != null) reservaId,
+      ],
     );
     for (final favor in favores) {
       final usos = await tx.executeSql(
@@ -1120,10 +1138,9 @@ class HosteleriaRepository {
       await _recalcularCuentaEnTx(tx, cuentaId, ahora);
     }
 
-    await tx.executeCommand(
-      "DELETE FROM hosteleria_cuentas WHERE pago_id = \$1 AND tipo = 'favor'",
-      params: [pagoId],
-    );
+    for (final favor in favores) {
+      await tx.deleteById('hosteleria_cuentas', favor['id'] as int);
+    }
     await tx.deleteById('hosteleria_pagos', pagoId);
   }
 
