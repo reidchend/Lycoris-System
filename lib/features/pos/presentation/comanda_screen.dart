@@ -222,7 +222,7 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
             ),
             action: SnackBarAction(
               label: 'Ver cuentas',
-              onPressed: _abrirCuentasPendientes,
+              onPressed: () => _abrirCuentasPendientes(),
             ),
             backgroundColor: const Color(0xFFFFA000),
             duration: const Duration(seconds: 6),
@@ -235,8 +235,38 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
   }
 
   /// Abre el diálogo de cuentas pendientes de la habitación.
-  void _abrirCuentasPendientes() {
+  ///
+  /// Si hay una comanda activa en pantalla (items sin guardar o comanda
+  /// ya guardada), pide al usuario que la resuelva primero para evitar
+  /// dejar dos comandas abiertas para la misma habitación.
+  Future<void> _abrirCuentasPendientes() async {
     if (widget.habitacion == null) return;
+
+    final tieneComandaActiva = _comandaId != null || _items.isNotEmpty;
+    if (!tieneComandaActiva) {
+      _abrirDialogoCuentasPendientes();
+      return;
+    }
+
+    final opcion = await showDialog<_OpcionComandaActiva>(
+      context: context,
+      builder: (_) => _DialogoComandaActiva(),
+    );
+    if (!mounted || opcion == null) return;
+
+    if (opcion == _OpcionComandaActiva.guardar) {
+      await _guardar();
+      if (!mounted) return;
+    } else if (opcion == _OpcionComandaActiva.anular) {
+      await _eliminarComanda();
+      if (!mounted) return;
+    }
+    // Si elige "continuar de todas formas", solo abrimos el diálogo.
+
+    _abrirDialogoCuentasPendientes();
+  }
+
+  void _abrirDialogoCuentasPendientes() {
     showDialog<void>(
       context: context,
       builder: (_) => CuentasPendientesDialog(
@@ -2107,7 +2137,7 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
                     style: OutlinedButton.styleFrom(
                       foregroundColor: const Color(0xFFFFA000),
                     ),
-                    onPressed: ocupado ? null : _abrirCuentasPendientes,
+                    onPressed: ocupado ? null : () => _abrirCuentasPendientes(),
                     icon: const Icon(Icons.error_outline, size: 16),
                     label: const Text('Cuentas pendientes'),
                   ),
@@ -2150,5 +2180,40 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
   Color _colorHex(String hex) {
     final v = int.tryParse(hex.replaceFirst('#', ''), radix: 16);
     return v == null ? const Color(0xFF9E9E9E) : Color(0xFF000000 | v);
+  }
+}
+
+/// Opción del usuario cuando hay una comanda activa y quiere ver cuentas pendientes.
+enum _OpcionComandaActiva { guardar, anular, continuar }
+
+/// Diálogo mostrado cuando hay una comanda activa en pantalla y el usuario
+/// intenta acceder a las cuentas pendientes de la habitación.
+class _DialogoComandaActiva extends StatelessWidget {
+  const _DialogoComandaActiva();
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Comanda activa'),
+      content: const Text(
+        'Tienes una comanda cargada en esta habitación. '
+        '¿Qué deseas hacer antes de ver las cuentas pendientes?',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, _OpcionComandaActiva.anular),
+          child: const Text('Anular comanda'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, _OpcionComandaActiva.guardar),
+          child: const Text('Guardar comanda'),
+        ),
+        FilledButton(
+          onPressed: () =>
+              Navigator.pop(context, _OpcionComandaActiva.continuar),
+          child: const Text('Continuar de todas formas'),
+        ),
+      ],
+    );
   }
 }
