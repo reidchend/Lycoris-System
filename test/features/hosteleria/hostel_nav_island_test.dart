@@ -249,11 +249,8 @@ void main() {
         .width;
 
     await tester.tap(find.byKey(const Key('hostel_nav_island_cerrar')));
-    for (final ms in [0, 60, 120, 180, 300, 400, 500]) {
-      await tester.pump(Duration(milliseconds: ms == 0 ? 1 : ms - (ms == 60 ? 0 : 0)));
-      // ignore: avoid_print
-      print('DEBUG $ms abierto=$abierto ancho=${tester.getSize(find.byKey(const Key('hostel_nav_island_contenedor'))).width}');
-    }
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pump(const Duration(milliseconds: 200));
     final anchoMitad = tester
         .getSize(find.byKey(const Key('hostel_nav_island_contenedor')))
         .width;
