@@ -267,11 +267,6 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
                           ),
                         )
                     : null,
-                onMiTurno: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const HostelTurnoResumenScreen(),
-                  ),
-                ),
               ),
               Expanded(
                 child: _seccion == 0
@@ -385,6 +380,14 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
             },
             onHoverExit: () {
               if (_islaAbierta) setState(() => _islaAbierta = false);
+            },
+            onMiTurno: () {
+              setState(() => _islaAbierta = false);
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const HostelTurnoResumenScreen(),
+                ),
+              );
             },
           ),
         ],

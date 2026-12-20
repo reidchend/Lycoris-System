@@ -2,6 +2,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:control_entradas_salidas/core/theme/app_colors.dart';
+import 'package:control_entradas_salidas/core/theme/app_theme.dart';
 import 'package:control_entradas_salidas/features/hosteleria/presentation/widgets/hostel_nav_island.dart';
 
 void main() {
@@ -10,6 +12,7 @@ void main() {
     required int Function() getSeccion,
     required ValueChanged<bool> setAbierto,
     required ValueChanged<int> setSeccion,
+    VoidCallback? onMiTurno,
     Widget? fondo,
   }) {
     return MaterialApp(
@@ -24,6 +27,12 @@ void main() {
                 seccion: getSeccion(),
                 onToggle: () => setState(() => setAbierto(!estaAbierto())),
                 onClose: () => setState(() => setAbierto(false)),
+                onMiTurno: onMiTurno == null
+                    ? null
+                    : () => setState(() {
+                          setAbierto(false);
+                          onMiTurno();
+                        }),
                 onSeccionChanged: (i) => setState(() {
                   setSeccion(i);
                   setAbierto(false);
@@ -53,6 +62,7 @@ void main() {
 
     var abierto = false;
     var seccion = 0;
+    var libros = 0;
 
     await tester.pumpWidget(
       construirApp(
@@ -60,6 +70,7 @@ void main() {
         getSeccion: () => seccion,
         setAbierto: (v) => abierto = v,
         setSeccion: (v) => seccion = v,
+        onMiTurno: () => libros++,
       ),
     );
 
@@ -81,7 +92,17 @@ void main() {
     expect(find.text('Semana'), findsNothing);
     expect(find.text('Mes'), findsNothing);
 
+    // El libro de ingresos también vive en la isla y la cierra al abrirse.
+    expect(find.byKey(const Key('hostel_nav_island_libro')), findsOneWidget);
+    expect(find.text('Libro de ingresos'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('hostel_nav_island_libro')));
+    await tester.pumpAndSettle();
+    expect(libros, 1);
+    expect(abierto, isFalse);
+
     // Elegir Cuentas actualiza la sección y colapsa la isla.
+    await tester.tap(find.byKey(const Key('hostel_nav_island_toggle')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('hostel_nav_island_seccion_1')));
     await tester.pumpAndSettle();
     expect(seccion, 1);
@@ -199,5 +220,49 @@ void main() {
     await tester.tap(find.byKey(const Key('boton_fondo')));
     await tester.pump();
     expect(toquesFondo, 1);
+  });
+
+  testWidgets('la isla toma los colores del tema claro y del oscuro',
+      (tester) async {
+    tester.view.physicalSize = const Size(1000, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    for (final modo in [ThemeMode.light, ThemeMode.dark]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(mode: modo).theme,
+          home: Scaffold(
+            body: Stack(
+              children: [
+                HostelNavIslandOverlay(
+                  abierto: false,
+                  top: 8,
+                  seccion: 0,
+                  onToggle: () {},
+                  onClose: () {},
+                  onSeccionChanged: (_) {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final contenedor = tester.widget<Container>(
+        find.byKey(const Key('hostel_nav_island_contenedor')),
+      );
+      final gradiente =
+          (contenedor.decoration! as BoxDecoration).gradient! as LinearGradient;
+      final esperado = Color(int.parse(
+              AppColors.of(modo == ThemeMode.dark)['header_bg']!
+                  .replaceFirst('#', '0xFF')))
+          .withValues(alpha: 0.96);
+      expect(gradiente.colors.first, esperado);
+    }
   });
 }

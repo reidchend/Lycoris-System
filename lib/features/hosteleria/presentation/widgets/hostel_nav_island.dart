@@ -2,14 +2,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-const Color _azulMac = Color(0xFF0A84FF);
+import '../../../../core/theme/app_theme.dart';
 
 /// Isla de navegación central con estilo macOS (Dynamic Island).
 ///
 /// Colapsada muestra la sección activa. Se expande al pasar el ratón por encima
-/// o al tocarla, y muestra los botones de secciones; se cierra con el chevrón,
-/// al elegir una sección, al salir con el ratón o al tocar fuera (lo maneja el
-/// padre).
+/// o al tocarla, y muestra los botones de secciones y el libro de ingresos; se
+/// cierra con el chevrón, al elegir una opción, al salir con el ratón o al tocar
+/// fuera (lo maneja el padre).
 class HostelNavIsland extends StatelessWidget {
   const HostelNavIsland({
     super.key,
@@ -17,6 +17,7 @@ class HostelNavIsland extends StatelessWidget {
     required this.onToggle,
     required this.seccion,
     required this.onSeccionChanged,
+    this.onMiTurno,
     this.onHoverEnter,
     this.onHoverExit,
   });
@@ -25,6 +26,9 @@ class HostelNavIsland extends StatelessWidget {
   final VoidCallback onToggle;
   final int seccion;
   final ValueChanged<int> onSeccionChanged;
+
+  /// Abre el libro de ingreso / resumen del turno (dentro de la isla).
+  final VoidCallback? onMiTurno;
   final VoidCallback? onHoverEnter;
   final VoidCallback? onHoverExit;
 
@@ -36,6 +40,8 @@ class HostelNavIsland extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final titulo = appColor(context, 'header_title');
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final disponible = constraints.maxWidth.isFinite
@@ -48,19 +54,21 @@ class HostelNavIsland extends StatelessWidget {
           onEnter: (_) => onHoverEnter?.call(),
           onExit: (_) => onHoverExit?.call(),
           child: Container(
+            key: const Key('hostel_nav_island_contenedor'),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xF20D0E12), Color(0xF21B1C22)],
+              gradient: LinearGradient(
+                colors: [
+                  appColor(context, 'header_bg').withValues(alpha: 0.96),
+                  appColor(context, 'header_bg_2').withValues(alpha: 0.96),
+                ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(26),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.14),
-              ),
+              border: Border.all(color: titulo.withValues(alpha: 0.22)),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.38),
+                  color: appColor(context, 'black').withValues(alpha: 0.32),
                   blurRadius: 26,
                   offset: const Offset(0, 10),
                 ),
@@ -68,28 +76,36 @@ class HostelNavIsland extends StatelessWidget {
             ),
             clipBehavior: Clip.antiAlias,
             child: AnimatedSize(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
+              duration: const Duration(milliseconds: 360),
+              curve: Curves.easeInOutCubic,
               alignment: Alignment.topCenter,
-              child: abierto
-                  ? SizedBox(
-                      key: const Key('hostel_nav_island_abierta'),
-                      width: anchoAbierto,
-                      child: _PanelAbierto(
-                        seccion: seccion,
-                        onSeccionChanged: onSeccionChanged,
-                        onToggle: onToggle,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 260),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) =>
+                    FadeTransition(opacity: animation, child: child),
+                child: abierto
+                    ? SizedBox(
+                        key: const Key('hostel_nav_island_abierta'),
+                        width: anchoAbierto,
+                        child: _PanelAbierto(
+                          seccion: seccion,
+                          onSeccionChanged: onSeccionChanged,
+                          onToggle: onToggle,
+                          onMiTurno: onMiTurno,
+                        ),
+                      )
+                    : SizedBox(
+                        key: const Key('hostel_nav_island_colapsada'),
+                        width: anchoCerrado,
+                        child: _PildoraCerrada(
+                          icono: _seccionActual.icon,
+                          etiqueta: _seccionActual.label,
+                          onTap: onToggle,
+                        ),
                       ),
-                    )
-                  : SizedBox(
-                      key: const Key('hostel_nav_island_colapsada'),
-                      width: anchoCerrado,
-                      child: _PildoraCerrada(
-                        icono: _seccionActual.icon,
-                        etiqueta: _seccionActual.label,
-                        onTap: onToggle,
-                      ),
-                    ),
+              ),
             ),
           ),
         );
@@ -110,6 +126,7 @@ class HostelNavIslandOverlay extends StatelessWidget {
     required this.onToggle,
     required this.onClose,
     required this.onSeccionChanged,
+    this.onMiTurno,
     this.onHoverEnter,
     this.onHoverExit,
   });
@@ -120,6 +137,7 @@ class HostelNavIslandOverlay extends StatelessWidget {
   final VoidCallback onToggle;
   final VoidCallback onClose;
   final ValueChanged<int> onSeccionChanged;
+  final VoidCallback? onMiTurno;
   final VoidCallback? onHoverEnter;
   final VoidCallback? onHoverExit;
 
@@ -144,6 +162,7 @@ class HostelNavIslandOverlay extends StatelessWidget {
                 onToggle: onToggle,
                 seccion: seccion,
                 onSeccionChanged: onSeccionChanged,
+                onMiTurno: onMiTurno,
                 onHoverEnter: onHoverEnter,
                 onHoverExit: onHoverExit,
               ),
@@ -168,6 +187,8 @@ class _PildoraCerrada extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final titulo = appColor(context, 'header_title');
+    final subtitulo = appColor(context, 'header_subtitle');
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -177,15 +198,15 @@ class _PildoraCerrada extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           child: Row(
             children: [
-              Icon(icono, size: 18, color: Colors.white),
+              Icon(icono, size: 18, color: titulo),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   etiqueta,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: titulo,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -195,7 +216,7 @@ class _PildoraCerrada extends StatelessWidget {
               Icon(
                 Icons.keyboard_arrow_down_rounded,
                 size: 18,
-                color: Colors.white.withValues(alpha: 0.7),
+                color: subtitulo.withValues(alpha: 0.75),
               ),
             ],
           ),
@@ -210,14 +231,18 @@ class _PanelAbierto extends StatelessWidget {
     required this.seccion,
     required this.onSeccionChanged,
     required this.onToggle,
+    required this.onMiTurno,
   });
 
   final int seccion;
   final ValueChanged<int> onSeccionChanged;
   final VoidCallback onToggle;
+  final VoidCallback? onMiTurno;
 
   @override
   Widget build(BuildContext context) {
+    final subtitulo = appColor(context, 'header_subtitle');
+    final titulo = appColor(context, 'header_title');
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       child: Column(
@@ -229,8 +254,8 @@ class _PanelAbierto extends StatelessWidget {
               Container(
                 width: 7,
                 height: 7,
-                decoration: const BoxDecoration(
-                  color: Color(0xFF32D74B),
+                decoration: BoxDecoration(
+                  color: appColor(context, 'success'),
                   shape: BoxShape.circle,
                 ),
               ),
@@ -239,7 +264,7 @@ class _PanelAbierto extends StatelessWidget {
                 child: Text(
                   'Navegación',
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.62),
+                    color: subtitulo.withValues(alpha: 0.75),
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     letterSpacing: 0.4,
@@ -257,7 +282,7 @@ class _PanelAbierto extends StatelessWidget {
                     child: Icon(
                       Icons.keyboard_arrow_up_rounded,
                       size: 18,
-                      color: Colors.white.withValues(alpha: 0.72),
+                      color: subtitulo.withValues(alpha: 0.8),
                     ),
                   ),
                 ),
@@ -292,6 +317,22 @@ class _PanelAbierto extends StatelessWidget {
               ),
             ],
           ),
+          if (onMiTurno != null) ...[
+            const SizedBox(height: 9),
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: titulo.withValues(alpha: 0.12),
+            ),
+            const SizedBox(height: 5),
+            _BotonIsla(
+              key: const Key('hostel_nav_island_libro'),
+              icono: Icons.menu_book_outlined,
+              etiqueta: 'Libro de ingresos',
+              seleccionado: false,
+              onTap: onMiTurno!,
+            ),
+          ],
         ],
       ),
     );
@@ -314,13 +355,15 @@ class _BotonIsla extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorTexto =
-        seleccionado ? Colors.white : Colors.white.withValues(alpha: 0.76);
+    final accent = appColor(context, 'accent');
+    final titulo = appColor(context, 'header_title');
+    final subtitulo = appColor(context, 'header_subtitle');
+    final colorTexto = seleccionado ? appColor(context, 'white') : subtitulo;
     return Material(
-      color: seleccionado ? _azulMac : Colors.white.withValues(alpha: 0.06),
+      color: seleccionado ? accent : titulo.withValues(alpha: 0.10),
       shape: StadiumBorder(
         side: BorderSide(
-          color: seleccionado ? _azulMac : Colors.white.withValues(alpha: 0.10),
+          color: seleccionado ? accent : titulo.withValues(alpha: 0.16),
         ),
       ),
       clipBehavior: Clip.antiAlias,
