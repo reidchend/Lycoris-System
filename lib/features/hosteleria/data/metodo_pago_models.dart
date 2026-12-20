@@ -42,6 +42,12 @@ abstract final class MetodoPagoRequisito {
 
   /// Campos que no son el monto y que el recepcionista debe completar.
   static bool esDato(String key) => key != montoRecibido;
+
+  /// Campos que el recepcionista puede dejar vacíos: solo se guardan si los
+  /// escribe. Hoy solo el banco emisor es opcional.
+  static const opcionales = <String>{banco};
+
+  static bool esOpcional(String key) => opcionales.contains(key);
 }
 
 class MetodoPago {

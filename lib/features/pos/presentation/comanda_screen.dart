@@ -1737,6 +1737,57 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
     });
     _listKey.currentState?.insertItem(idx + 1);
   }
+    /// Mueve una cantidad de un ítem a otro cliente.
+    /// Abre el diálogo de selección de cliente y cantidad para trasladar.
+    Future<void> _moverItemACliente(int idx) async {
+      if (idx < 0 || idx >= _items.length) return;
+      final item = _items[idx];
+      // Clientes disponibles excluyendo el cliente actual del ítem
+      final clientesDestino = _clientesList.where((c) => c != item.cuenta).toList();
+      if (clientesDestino.isEmpty) return;
+      final nombres = {
+        for (final c in clientesDestino)
+          if (_nombreCliente(c) != null) c: _nombreCliente(c)!,
+      };
+      final res = await showCuentaItemDialog(
+        context,
+        item: item,
+        clientes: clientesDestino,
+        nombres: nombres,
+      );
+      if (res == null || !mounted) return;
+      final clienteOriginal = item.cuenta;
+      final totalOriginal = item.cantidad;
+      if (res.cantidad >= totalOriginal) {
+        // Mover todo el ítem al nuevo cliente
+        setState(() {
+          item.cuenta = res.cliente;
+          _clientes.add(res.cliente);
+          _pruneClientes();
+        });
+        return;
+      }
+      if (clienteOriginal == res.cliente) return;
+      // Trasladar solo una parte: reducir el original y crear uno nuevo con el nuevo cliente
+      final resto = ComandaItem(
+        id: item.id,
+        tipo: item.tipo,
+        nombre: item.nombre,
+        precio: item.precio,
+        cantidad: totalOriginal - res.cantidad,
+        contornos: item.contornos,
+        cuenta: clienteOriginal,
+      );
+      setState(() {
+        item.cantidad = res.cantidad;
+        item.cuenta = res.cliente;
+        _clientes.add(res.cliente);
+        _items.insert(idx + 1, resto);
+        _pruneClientes();
+      });
+      _listKey.currentState?.insertItem(idx + 1);
+    }
+
 
   /// Guarda la comanda sin salir de la pantalla (para operar sobre una comanda
   /// todavÃ­a no persistida). Devuelve el id o `null` si falla.
@@ -2126,6 +2177,10 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
       // "Cliente N" serÃ­a ruido.
       mostrarCliente: _clientes.length > 1 && _filtroCliente == null,
       onCliente: () => _asignarCliente(i),
+      // BotÃ³n "Mover" solo si hay mÃ¡s de un cliente y no hay filtro activo
+      onMover: _clientes.length > 1 && _filtroCliente == null
+          ? () => _moverItemACliente(i)
+          : null,
     );
   }
 
