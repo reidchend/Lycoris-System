@@ -6,10 +6,14 @@ import '../../../core/models/pos_models.dart';
 import '../../reportes/data/cierres_repository.dart';
 import 'pos_comanda_models.dart';
 import 'pos_comanda_transfer_repository.dart';
+import 'pos_db_notifier.dart';
 import 'pos_repository.dart';
 import 'pos_session.dart';
 import 'pos_turno_models.dart';
+import 'pos_venta_repository_base.dart';
 import 'pos_ventas_repository.dart';
+import 'pos_sqlite_backend.dart';
+import 'pos_sqlite_repository.dart';
 
 /// Repositorio de catálogos/settings/sesiones del POS.
 final posRepoProvider = Provider<PosRepository?>((ref) {
@@ -23,6 +27,27 @@ final posVentasRepoProvider = Provider<PosVentasRepository?>((ref) {
   final db = ref.watch(postgresServiceProvider);
   if (db == null) return null;
   return PosVentasRepository(db);
+});
+
+/// Repositorio unificado de ventas del POS.
+///
+/// Selecciona entre [PosVentasRepository] (PostgreSQL, producción) y
+/// [PosSqliteRepository] (SQLite local, pruebas) según el backend activo
+/// en [posDbBackendProvider]. Expone la interfaz común
+/// [PosVentaRepositoryBase].
+final posVentaRepoUnifiedProvider =
+    Provider<PosVentaRepositoryBase?>((ref) {
+  final backend = ref.watch(posDbBackendProvider);
+  if (backend == null) return null;
+
+  if (backend is PosSqliteDbBackend) {
+    return PosVentaRepositoryUnified(PosSqliteRepository(backend));
+  }
+
+  // Para PostgreSQL, envolver PosVentasRepository en el unified wrapper.
+  final pg = ref.watch(postgresServiceProvider);
+  if (pg == null) return null;
+  return PosVentaRepositoryUnified(PosVentasRepository(pg));
 });
 
 /// Repositorio de operaciones de casilla (mover/fusionar/separar comandas).
