@@ -11,8 +11,8 @@ import 'dart:convert';
 
 import '../../../features/hosteleria/data/hostel_db_backend.dart';
 import '../../../features/hosteleria/data/hostel_postgres_backend.dart';
+import '../../../features/hosteleria/data/hostel_sqlite_backend.dart';
 import '../../../core/models/pos_models.dart';
-import 'pos_sqlite_backend.dart';
 import 'pos_venta_repository_base.dart';
 
 /// Repositorio SQLite del POS con las operaciones esenciales para pruebas.
@@ -315,5 +315,5 @@ class PosSqliteRepository implements PosVentaRepositoryBase {
   }
 
   /// Devuelve true si el módulo está usando SQLite local.
-  bool get modoPruebas => _db is PosSqliteDbBackend;
+  bool get modoPruebas => _db is SqliteDbBackend;
 }

@@ -12,8 +12,9 @@ import 'pos_session.dart';
 import 'pos_turno_models.dart';
 import 'pos_venta_repository_base.dart';
 import 'pos_ventas_repository.dart';
-import 'pos_sqlite_backend.dart';
 import 'pos_sqlite_repository.dart';
+import '../../../features/hosteleria/data/hostel_db_backend.dart';
+import '../../../features/hosteleria/data/hostel_sqlite_backend.dart';
 
 /// Repositorio de catálogos/settings/sesiones del POS.
 final posRepoProvider = Provider<PosRepository?>((ref) {
@@ -40,7 +41,7 @@ final posVentaRepoUnifiedProvider =
   final backend = ref.watch(posDbBackendProvider);
   if (backend == null) return null;
 
-  if (backend is PosSqliteDbBackend) {
+  if (backend is SqliteDbBackend) {
     return PosVentaRepositoryUnified(PosSqliteRepository(backend));
   }
 

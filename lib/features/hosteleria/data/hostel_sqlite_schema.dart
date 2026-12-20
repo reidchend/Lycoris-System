@@ -331,4 +331,266 @@ final List<String> hosteleriaSqliteSchema = [
       VALUES
       ('Recepcionista', '5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8', 1, 1);
   */
+
+  // -------------------------------------------------------------------
+  // Tablas del POS (compartidas con Hostelería)
+  // -------------------------------------------------------------------
+  '''
+  CREATE TABLE IF NOT EXISTS usuarios (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nombre TEXT NOT NULL,
+      pin_hash TEXT,
+      es_admin INTEGER DEFAULT 0,
+      es_desarrollador INTEGER DEFAULT 0,
+      puede_cobrar INTEGER DEFAULT 0,
+      puede_cerrar_turno INTEGER DEFAULT 0,
+      modulos TEXT,
+      activo INTEGER DEFAULT 1,
+      creado_en TEXT,
+      updated_at TEXT
+  );
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS usuario_modulos (
+      usuario_id INTEGER NOT NULL,
+      modulo TEXT NOT NULL,
+      PRIMARY KEY (usuario_id, modulo),
+      FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
+  );
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS pos_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT,
+      updated_at TEXT
+  );
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS pos_mesas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      numero TEXT NOT NULL,
+      nombre TEXT,
+      zona TEXT,
+      activo INTEGER DEFAULT 1,
+      creado_en TEXT,
+      updated_at TEXT
+  );
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS pos_sesiones (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      usuario_id INTEGER NOT NULL,
+      abierta_en TEXT,
+      cerrada_en TEXT,
+      caja_inicial REAL DEFAULT 0,
+      caja_final REAL,
+      origen_apertura TEXT,
+      cerrada_por_usuario_id INTEGER,
+      nota_cierre TEXT,
+      sync_uuid TEXT,
+      created_at TEXT,
+      updated_at TEXT,
+      FOREIGN KEY (usuario_id) REFERENCES usuarios(id),
+      FOREIGN KEY (cerrada_por_usuario_id) REFERENCES usuarios(id)
+  );
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS pos_turno_participantes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      sesion_id INTEGER NOT NULL,
+      usuario_id INTEGER NOT NULL,
+      unido_en TEXT,
+      ultima_actividad_en TEXT,
+      salio_en TEXT,
+      created_at TEXT,
+      updated_at TEXT,
+      FOREIGN KEY (sesion_id) REFERENCES pos_sesiones(id),
+      FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
+  );
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS pos_comandas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      sesion_id INTEGER,
+      usuario_id INTEGER,
+      mesa_id INTEGER,
+      habitacion_id INTEGER,
+      habitaciones TEXT,
+      estado TEXT DEFAULT 'abierta',
+      total REAL DEFAULT 0,
+      items_json TEXT,
+      sync_uuid TEXT,
+      impresa_en TEXT,
+      created_at TEXT,
+      updated_at TEXT,
+      FOREIGN KEY (sesion_id) REFERENCES pos_sesiones(id),
+      FOREIGN KEY (usuario_id) REFERENCES usuarios(id),
+      FOREIGN KEY (mesa_id) REFERENCES pos_mesas(id),
+      FOREIGN KEY (habitacion_id) REFERENCES habitaciones(id)
+  );
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS pos_ventas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      comanda_id INTEGER,
+      correlativo INTEGER,
+      total REAL DEFAULT 0,
+      items_json TEXT,
+      mesa_id INTEGER,
+      habitacion_id INTEGER,
+      usuario_id INTEGER,
+      sesion_id INTEGER,
+      estado TEXT DEFAULT 'vigente',
+      venta_anula_id INTEGER,
+      motivo_anulacion TEXT,
+      anulada_por TEXT,
+      anulada_en TEXT,
+      tasa_bs REAL,
+      sync_uuid TEXT,
+      comanda_sync_uuid TEXT,
+      venta_anula_sync_uuid TEXT,
+      created_at TEXT,
+      updated_at TEXT,
+      FOREIGN KEY (comanda_id) REFERENCES pos_comandas(id),
+      FOREIGN KEY (sesion_id) REFERENCES pos_sesiones(id),
+      FOREIGN KEY (mesa_id) REFERENCES pos_mesas(id),
+      FOREIGN KEY (habitacion_id) REFERENCES habitaciones(id),
+      FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
+  );
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS pos_cierres (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      sesion_id INTEGER NOT NULL,
+      usuario_id INTEGER NOT NULL,
+      cerrada_por_usuario_id INTEGER,
+      abierta_en TEXT,
+      cerrada_en TEXT,
+      caja_inicial REAL DEFAULT 0,
+      total_ventas REAL DEFAULT 0,
+      caja_final REAL DEFAULT 0,
+      reporte_simple_json TEXT,
+      reporte_detallado_json TEXT,
+      sync_uuid TEXT,
+      created_at TEXT,
+      updated_at TEXT,
+      FOREIGN KEY (sesion_id) REFERENCES pos_sesiones(id),
+      FOREIGN KEY (usuario_id) REFERENCES usuarios(id),
+      FOREIGN KEY (cerrada_por_usuario_id) REFERENCES usuarios(id)
+  );
+  ''',
+  // Tablas de inventario y catálogo del POS (si no existen ya)
+  '''
+  CREATE TABLE IF NOT EXISTS categorias (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nombre TEXT NOT NULL,
+      descripcion TEXT,
+      imagen TEXT,
+      color TEXT,
+      activo INTEGER DEFAULT 1,
+      visible_en_pos INTEGER DEFAULT 1,
+      creado_en TEXT,
+      updated_at TEXT
+  );
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS productos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nombre TEXT NOT NULL,
+      codigo TEXT,
+      descripcion TEXT,
+      categoria_id INTEGER,
+      es_pesable INTEGER DEFAULT 0,
+      requiere_foto_peso INTEGER DEFAULT 0,
+      peso_unitario REAL,
+      precio_venta REAL DEFAULT 0,
+      unidad_medida TEXT,
+      stock_actual REAL DEFAULT 0,
+      stock_minimo REAL DEFAULT 0,
+      activo INTEGER DEFAULT 1,
+      tipo TEXT,
+      almacen_predeterminado TEXT,
+      creado_en TEXT,
+      updated_at TEXT,
+      FOREIGN KEY (categoria_id) REFERENCES categorias(id)
+  );
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS platos_categorias (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nombre TEXT NOT NULL,
+      color TEXT DEFAULT '#FF6F00',
+      activo INTEGER DEFAULT 1,
+      categoria_padre_id INTEGER,
+      pos_categoria_padre_id INTEGER,
+      plato_categoria_padre_id INTEGER,
+      creado_en TEXT,
+      updated_at TEXT
+  );
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS platos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nombre TEXT NOT NULL,
+      categoriaId INTEGER NOT NULL,
+      precioVenta REAL DEFAULT 0,
+      activo INTEGER DEFAULT 1,
+      esContorno INTEGER DEFAULT 0,
+      llevaContornos INTEGER DEFAULT 0,
+      tipo TEXT DEFAULT 'plato',
+      creadoEn TEXT,
+      updatedAt TEXT,
+      FOREIGN KEY (categoriaId) REFERENCES platos_categorias(id)
+  );
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS plato_ingredientes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      platoId INTEGER NOT NULL,
+      productoId INTEGER NOT NULL,
+      cantidad REAL DEFAULT 0,
+      unidad TEXT DEFAULT 'unidad',
+      FOREIGN KEY (platoId) REFERENCES platos(id),
+      FOREIGN KEY (productoId) REFERENCES productos(id)
+  );
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS plato_contornos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      platoId INTEGER NOT NULL,
+      contornoId INTEGER NOT NULL,
+      maxSeleccionar INTEGER DEFAULT 2,
+      FOREIGN KEY (platoId) REFERENCES platos(id),
+      FOREIGN KEY (contornoId) REFERENCES platos(id)
+  );
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS existencias (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      producto_id INTEGER NOT NULL,
+      almacen TEXT NOT NULL DEFAULT 'principal',
+      cantidad REAL DEFAULT 0,
+      created_at TEXT,
+      updated_at TEXT,
+      UNIQUE(producto_id, almacen)
+  );
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS movimientos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      producto_id INTEGER,
+      venta_id INTEGER,
+      venta_sync_uuid TEXT,
+      tipo TEXT,
+      cantidad REAL DEFAULT 0,
+      cantidad_anterior REAL DEFAULT 0,
+      cantidad_nueva REAL DEFAULT 0,
+      peso_total REAL DEFAULT 0,
+      registrado_por TEXT,
+      observaciones TEXT,
+      almacen TEXT DEFAULT 'principal',
+      fecha_movimiento TEXT,
+      created_at TEXT
+  );
+  ''',
 ];

@@ -6,20 +6,20 @@
 ///
 /// Selección de backend:
 /// - **Release (producción):** PostgreSQL compartido con Hostelería.
-/// - **Debug (pruebas):** SQLite local (`.db` junto al ejecutable) para no
-///   tocar la base real. Si SQLite no se puede abrir, cae a Postgres.
+/// - **Debug (pruebas):** SQLite local compartido con Hostelería
+///   (`lycoris_hosteleria.db`) para no tocar la base real.
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart' as p;
 
+import '../../../core/data/postgres_providers.dart';
 import '../../../core/data/postgres_service.dart';
 import '../../../core/network/postgres_client.dart';
 import '../../../features/hosteleria/data/hostel_db_backend.dart';
 import '../../../features/hosteleria/data/hostel_postgres_backend.dart';
-import 'pos_sqlite_backend.dart';
+import '../../../features/hosteleria/data/hostel_sqlite_backend.dart';
+import '../../../features/hosteleria/data/hostel_sqlite_init.dart';
 
 /// Notifier que inicializa el backend de base de datos del POS una sola vez.
 class PosDbStateNotifier extends StateNotifier<HostelDbBackend?> {
@@ -48,9 +48,10 @@ class PosDbStateNotifier extends StateNotifier<HostelDbBackend?> {
       return;
     }
 
-    // Pruebas (debug) o producción sin Postgres configurado: SQLite local.
+    // Pruebas (debug): usar el mismo SQLite que Hostelería
+    // (lycoris_hosteleria.db) para compartir datos entre ambos módulos.
     try {
-      final backend = PosSqliteDbBackend(_getLocalDbPath());
+      final backend = SqliteDbBackend(await getHostelDbPath());
       await backend.open();
       state = backend;
       return;
@@ -67,17 +68,11 @@ class PosDbStateNotifier extends StateNotifier<HostelDbBackend?> {
     state = null;
   }
 
-  /// Ruta del archivo SQLite local del POS.
-  String _getLocalDbPath() {
-    final dir = Directory.current.path;
-    return p.join(dir, 'lycoris_pos.db');
-  }
-
   /// Retorna true si el backend actual es PostgreSQL (producción).
   bool get esPostgres => state is PostgresDbBackend;
 
   /// Retorna true si el backend actual es SQLite (modo pruebas).
-  bool get esSqliteLocal => state is PosSqliteDbBackend;
+  bool get esSqliteLocal => state is SqliteDbBackend;
 }
 
 /// Proveedor del backend de base de datos del POS.
