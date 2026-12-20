@@ -320,6 +320,41 @@ class HosteleriaRepository {
     return HostelReserva.fromMap(rows.first);
   }
 
+  /// Reservas activas (reservada/ocupada) de una habitación con entrada a
+  /// partir del día siguiente a [referencia] (por defecto hoy).
+  ///
+  /// Sirve para avisar antes de un check-in cuando la habitación ya tiene una
+  /// reserva para mañana o fechas posteriores. [excluirReservaId] omite la
+  /// estancia que se está gestionando.
+  Future<List<HostelReserva>> getReservasFuturasDeHabitacion(
+    int habitacionId, {
+    DateTime? referencia,
+    int? excluirReservaId,
+  }) async {
+    final hoy = referencia ?? DateTime.now();
+    final manana = DateTime(hoy.year, hoy.month, hoy.day + 1);
+    final params = <dynamic>[habitacionId, _fechaSql(manana)];
+    var excluir = '';
+    if (excluirReservaId != null) {
+      excluir = 'AND r.id <> \$3 ';
+      params.add(excluirReservaId);
+    }
+    final rows = await _db.executeSql(
+      'SELECT r.*, h.nombre AS huesped_nombre, hab.numero AS habitacion_numero, '
+      '$_personasAlojadasSubquery '
+      'FROM hosteleria_reservas r '
+      'JOIN hosteleria_huespedes h ON h.id = r.huesped_id '
+      'JOIN habitaciones hab ON hab.id = r.habitacion_id '
+      'WHERE r.habitacion_id = \$1 '
+      'AND r.estado IN (\'reservada\', \'ocupada\') '
+      'AND r.fecha_inicio >= \$2 '
+      '$excluir'
+      'ORDER BY r.fecha_inicio, r.id',
+      params: params,
+    );
+    return rows.map(HostelReserva.fromMap).toList();
+  }
+
   // -------------------------------------------------------------------
   // Grupos de habitaciones (empresas / eventos)
   // -------------------------------------------------------------------

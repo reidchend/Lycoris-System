@@ -85,6 +85,11 @@ void main() {
     );
 
     await tester.tap(find.text('Abrir check-in'));
+    await tester.pump();
+    // La consulta previa de reservas futuras usa la base real.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
     // Se usan pumps manuales: el cursor de los campos de texto mantiene un
     // temporizador de parpadeo que impide que pumpAndSettle termine.
     await tester.pump();

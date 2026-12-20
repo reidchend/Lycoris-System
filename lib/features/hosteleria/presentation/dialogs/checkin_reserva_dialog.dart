@@ -15,6 +15,7 @@ import '../widgets/checkin_pago_paso.dart';
 import '../widgets/checkin_seccion_ui.dart';
 import '../widgets/huesped_form.dart';
 import 'acompanante_dialog.dart';
+import 'aviso_reserva_futura_dialog.dart';
 import 'grupo_form_dialog.dart';
 import 'tasa_cambio_dialog.dart';
 import 'vehiculo_dialog.dart';
@@ -47,6 +48,43 @@ Future<bool> showCheckinReservaDialog(
   HostelReserva? reservaExistente,
   HostelHuesped? titularExistente,
 }) async {
+  if (modo != CheckinModo.reserva) {
+    Habitacion? habitacion = habitacionFija;
+    if (habitacion == null && reservaExistente != null) {
+      for (final h in habitaciones) {
+        if (h.id == reservaExistente.habitacionId) {
+          habitacion = h;
+          break;
+        }
+      }
+    }
+    final habitacionId =
+        habitacion?.id ?? reservaExistente?.habitacionId;
+    if (habitacionId != null) {
+      List<HostelReserva> futuras = const [];
+      try {
+        futuras = await repo.getReservasFuturasDeHabitacion(
+          habitacionId,
+          excluirReservaId: reservaExistente?.id,
+        );
+      } catch (_) {
+        // Si no se pueden consultar, no se bloquea el check-in.
+        futuras = const [];
+      }
+      if (!context.mounted) return false;
+      if (futuras.isNotEmpty) {
+        final numero = habitacion?.numero ??
+            reservaExistente?.habitacionNumero ??
+            '#$habitacionId';
+        await showAvisoReservaFuturaDialog(
+          context,
+          habitacionNumero: numero,
+          reservas: futuras,
+        );
+        if (!context.mounted) return false;
+      }
+    }
+  }
   final ok = await showDialog<bool>(
     context: context,
     builder: (_) => _CheckinReservaDialog(
