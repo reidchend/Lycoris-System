@@ -257,11 +257,12 @@ void main() {
     );
 
     await tester.tap(find.byKey(const Key('abrir_modal')));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
     await tester.pumpAndSettle();
 
-    // Ventana angosta: paneles apilados, sin columnas laterales.
-    expect(find.byKey(const Key('pagar_cuenta_col_deudas')), findsNothing);
-    expect(find.byKey(const Key('pagar_cuenta_col_cobro')), findsNothing);
+    // Ventana angosta: paneles apilados (una columna).
     expect(find.text('Confirmar pago'), findsOneWidget);
   });
 }

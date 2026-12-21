@@ -7,6 +7,7 @@ import '../../data/cuenta_models.dart';
 import '../../data/grupo_models.dart';
 import '../../data/hosteleria_repository.dart';
 import '../../data/metodo_pago_models.dart';
+import '../widgets/pago_columnas.dart';
 import '../widgets/pago_multi_form.dart';
 import 'tasa_cambio_dialog.dart';
 
@@ -305,14 +306,22 @@ class _PagarGrupoDialogState extends State<_PagarGrupoDialog> {
     final scheme = Theme.of(context).colorScheme;
     final total = _totalSeleccionado;
 
-    // Aprovecha el ancho de la pantalla: dos columnas en escritorio y una
-    // sola cuando la ventana es estrecha.
+    // Mismo modelo de distribución que el resto de modales de pago: dos
+    // columnas en escritorio y una sola en pantallas estrechas.
     final ancho = math.min(
       980.0,
       math.max(600.0, MediaQuery.sizeOf(context).width - 96),
     );
-    final dosColumnas = ancho >= 720;
     final puedeCobrar = _seleccionadas.isNotEmpty && _totalLineas > 0.005;
+
+    final panelIzquierda = KeyedSubtree(
+      key: const Key('pagar_grupo_col_deudas'),
+      child: _panelDeudas(scheme, total),
+    );
+    final panelDerecho = KeyedSubtree(
+      key: const Key('pagar_grupo_col_cobro'),
+      child: _panelCobro(scheme, total, puedeCobrar: puedeCobrar),
+    );
 
     return AlertDialog(
       title: Text(
@@ -347,44 +356,10 @@ class _PagarGrupoDialogState extends State<_PagarGrupoDialog> {
                     ),
                   )
                 : SingleChildScrollView(
-                    child: dosColumnas
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                flex: 5,
-                                child: KeyedSubtree(
-                                  key: const Key('pagar_grupo_col_deudas'),
-                                  child: _panelDeudas(scheme, total),
-                                ),
-                              ),
-                              const SizedBox(width: 18),
-                              Expanded(
-                                flex: 7,
-                                child: KeyedSubtree(
-                                  key: const Key('pagar_grupo_col_cobro'),
-                                  child: _panelCobro(
-                                    scheme,
-                                    total,
-                                    puedeCobrar: puedeCobrar,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          )
-                        : Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _panelDeudas(scheme, total),
-                              const SizedBox(height: 12),
-                              _panelCobro(
-                                scheme,
-                                total,
-                                puedeCobrar: puedeCobrar,
-                              ),
-                            ],
-                          ),
+                    child: PanelPagoDosColumnas(
+                      izquierda: panelIzquierda,
+                      derecha: panelDerecho,
+                    ),
                   ),
       ),
       actions: [
