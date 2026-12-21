@@ -7,7 +7,9 @@ import '../../data/cuenta_models.dart';
 import '../../data/hosteleria_repository.dart';
 import '../../data/metodo_pago_models.dart';
 import '../widgets/pago_columnas.dart';
+import '../widgets/pago_lineas_lista.dart';
 import '../widgets/pago_multi_form.dart';
+import '../widgets/pago_resumen_totales.dart';
 import 'tasa_cambio_dialog.dart';
 
 /// Abre el modal de pago con una o varias deudas seleccionables.
@@ -118,6 +120,15 @@ class _PagarCuentasDialogState extends State<PagarCuentasDialog> {
     if (falta <= 0.005) return 0;
     return widget.favorDisponible < falta ? widget.favorDisponible : falta;
   }
+
+  void _quitarLinea(int index) {
+    setState(() {
+      _lineas = [..._lineas]..removeAt(index);
+    });
+  }
+
+  double get _restante => _totalSeleccionado - _favorAplicado - _totalLineas;
+  double get _sobra => _restante < 0 ? -_restante : 0;
 
   Future<void> _editarTasa() async {
     final nueva = await showTasaCambioDialog(
@@ -249,6 +260,22 @@ class _PagarCuentasDialogState extends State<PagarCuentasDialog> {
             ),
           ),
         ],
+        if (_lineas.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          PagoLineasLista(
+            lineas: _lineas,
+            tasa: _tasa,
+            onQuitar: _quitarLinea,
+          ),
+        ],
+        const SizedBox(height: 12),
+        PagoResumenTotales(
+          total: total,
+          credito: _favorAplicado,
+          totalCobros: _totalLineas,
+          restante: _restante,
+          sobra: _sobra,
+        ),
       ],
     );
   }
@@ -271,6 +298,7 @@ class _PagarCuentasDialogState extends State<PagarCuentasDialog> {
           tasaActualizadaEn: _tasaActualizadaEn,
           onLineasChanged: (lineas) => setState(() => _lineas = lineas),
           onEditarTasa: _editarTasa,
+          mostrarLineasYResumen: false,
         ),
         if (!puedePagar && _error.isEmpty) ...[
           const SizedBox(height: 8),

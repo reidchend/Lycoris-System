@@ -37,6 +37,7 @@ class PagoMultiForm extends StatefulWidget {
     this.titulo = '¿Cómo paga el cliente?',
     this.subtitulo =
         'Toque un método para cargar el formulario. Puede combinar varios.',
+    this.mostrarLineasYResumen = true,
   });
 
   final List<MetodoPago> metodos;
@@ -59,6 +60,10 @@ class PagoMultiForm extends StatefulWidget {
 
   final String titulo;
   final String subtitulo;
+
+  /// Si es false, no muestra la lista de cobros ni el resumen de totales.
+  /// Útil cuando el padre los renderiza en otro panel (ej. columna izquierda).
+  final bool mostrarLineasYResumen;
 
   @override
   State<PagoMultiForm> createState() => _PagoMultiFormState();
@@ -267,8 +272,8 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
             final showingForm = _codigoAbierto != null;
             // Entra desde la derecha si es el child que se muestra; sale hacia
             // la izquierda si es el que se oculta.
-            final isEntering = (isGrid && !showingForm) ||
-                (!isGrid && showingForm);
+            final isEntering =
+                (isGrid && !showingForm) || (!isGrid && showingForm);
             final slide = isEntering
                 ? Tween<Offset>(
                     begin: const Offset(1, 0),
@@ -332,7 +337,7 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
                   ),
                 ),
         ),
-        if (_lineas.isNotEmpty) ...[
+        if (_lineas.isNotEmpty && widget.mostrarLineasYResumen) ...[
           const SizedBox(height: 12),
           PagoLineasLista(
             lineas: _lineas,
@@ -340,14 +345,16 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
             onQuitar: _quitarLinea,
           ),
         ],
-        const SizedBox(height: 12),
-        PagoResumenTotales(
-          total: widget.total,
-          credito: widget.credito,
-          totalCobros: _totalLineas,
-          restante: _restante,
-          sobra: _sobra,
-        ),
+        if (widget.mostrarLineasYResumen) ...[
+          const SizedBox(height: 12),
+          PagoResumenTotales(
+            total: widget.total,
+            credito: widget.credito,
+            totalCobros: _totalLineas,
+            restante: _restante,
+            sobra: _sobra,
+          ),
+        ],
       ],
     );
   }
