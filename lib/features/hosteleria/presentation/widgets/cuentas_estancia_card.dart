@@ -352,8 +352,10 @@ class _CuentasEstanciaCardState extends ConsumerState<CuentasEstanciaCard> {
       }
     }
     return resumen.cuentas.where((c) {
+      if (!c.pendiente || c.saldoPendiente <= 0.005) return false;
       if (!enPago.contains(c.id)) return true;
-      return c.esDeuda && c.saldoPendiente > 0.005;
+      // Saldo a favor pendiente también se muestra en el grid como las deudas.
+      return c.esDeuda || c.esFavor;
     }).toList();
   }
 
