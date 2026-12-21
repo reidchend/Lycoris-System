@@ -14,10 +14,16 @@ class CuentaItemCard extends StatelessWidget {
     super.key,
     required this.item,
     required this.onMarcarPagada,
+    this.onEliminarManual,
+    this.onDarDeBajaSistema,
   });
 
   final CuentaItem item;
   final VoidCallback onMarcarPagada;
+  /// Se llama para eliminar físicamente una cuenta agregada manualmente.
+  final VoidCallback? onEliminarManual;
+  /// Se llama para dar de baja una cuenta generada por el sistema/POS.
+  final VoidCallback? onDarDeBajaSistema;
 
   @override
   Widget build(BuildContext context) {
@@ -139,6 +145,21 @@ class CuentaItemCard extends StatelessWidget {
                 icon: const Icon(Icons.payments_outlined, size: 16),
                 label: const Text('Pagar'),
               ),
+            if (item.pendiente)
+              ...[
+                if (item.esManual)
+                  TextButton.icon(
+                    onPressed: onEliminarManual,
+                    icon: Icon(Icons.delete_outline, size: 16, color: scheme.error),
+                    label: const Text('Eliminar'),
+                  ),
+                if (item.esSistema)
+                  TextButton.icon(
+                    onPressed: onDarDeBajaSistema,
+                    icon: Icon(Icons.block_outlined, size: 16, color: scheme.error),
+                    label: const Text('Dar de baja'),
+                  ),
+              ],
           ],
         ),
       ),

@@ -49,6 +49,7 @@ const List<String> _tablasNuevas = [
       monto_pendiente REAL,
       pago_id INTEGER,
       referencia TEXT,
+      origen TEXT NOT NULL DEFAULT 'manual',
       estado TEXT NOT NULL DEFAULT 'pendiente',
       creado_en TEXT,
       pagado_en TEXT,
@@ -333,4 +334,14 @@ Future<void> migrarEsquemaSqlite(Database db) async {
         monto_favor = COALESCE(monto_favor, 0)
     WHERE referencia IS NULL OR monto_efectivo IS NULL OR monto_favor IS NULL
   ''');
+
+  // Agregar columna origen a cuentas existentes (idempotente: falla silenciosamente
+  // si la columna ya existe en versiones nuevas de SQLite).
+  try {
+    await db.execute(
+      'ALTER TABLE hosteleria_cuentas ADD COLUMN origen TEXT NOT NULL DEFAULT \'manual\'',
+    );
+  } catch (_) {
+    // La columna ya existe; ignorar.
+  }
 }

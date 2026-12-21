@@ -24,6 +24,13 @@ abstract final class CuentaEstado {
   static const pagada = 'pagada';
 }
 
+/// Origen de una cuenta: se agregó manualmente desde el módulo o provino del
+/// sistema/POS (check-in, pagos, renovaciones, etc.).
+enum OrigenCuenta {
+  manual, // cargo o saldo a favor agregado por el recepcionista
+  sistema, // cargo generado automáticamente por el sistema o el POS
+}
+
 /// Movimiento/cuenta individual de un huésped.
 class CuentaItem {
   const CuentaItem({
@@ -42,6 +49,7 @@ class CuentaItem {
     this.pagadoEn,
     this.huespedNombre,
     this.huespedDocumento,
+    this.origen = OrigenCuenta.manual,
   });
 
   final int id;
@@ -64,8 +72,18 @@ class CuentaItem {
   final String? huespedNombre;
   final String? huespedDocumento;
 
+  /// Origen de la cuenta: manual (agregada por el usuario) o sistema
+  /// (check-in, pagos, renovaciones, etc.).
+  final OrigenCuenta origen;
+
   bool get esDeuda => tipo == CuentaTipo.deuda;
   bool get esFavor => tipo == CuentaTipo.favor;
+
+  /// La cuenta se agregó manualmente (se puede eliminar/revertir).
+  bool get esManual => origen == OrigenCuenta.manual;
+
+  /// La cuenta proviene del sistema/POS (solo se puede dar de baja).
+  bool get esSistema => origen == OrigenCuenta.sistema;
   bool get pendiente => estado == CuentaEstado.pendiente;
 
   /// Nombres del libro contable. `deuda` equivale a debe, `favor` a haber.
@@ -110,6 +128,9 @@ class CuentaItem {
         huespedNombre: m['huesped_nombre'] as String?,
         huespedDocumento: (m['huesped_documento'] as String?) ??
             m['huesped_cedula'] as String?,
+        origen: (m['origen'] as String?) == 'sistema'
+            ? OrigenCuenta.sistema
+            : OrigenCuenta.manual,
       );
 
   static double montoDesde(dynamic v) {

@@ -89,6 +89,7 @@ class HostelCuentasCheckin {
         'monto_original': costo,
         'monto_pendiente': costo,
         'estado': CuentaEstado.pendiente,
+        'origen': 'sistema',
         'creado_en': DateTime.now().toIso8601String(),
       });
     }
@@ -119,6 +120,7 @@ class HostelCuentasCheckin {
           'monto_original': cargoAnticipada,
           'monto_pendiente': cargoAnticipada,
           'estado': CuentaEstado.pendiente,
+          'origen': 'sistema',
           'creado_en': DateTime.now().toIso8601String(),
         });
       }
@@ -205,6 +207,7 @@ class HostelCuentasCheckin {
       'monto_original': monto,
       'monto_pendiente': estado == CuentaEstado.pendiente ? monto : 0.0,
       'estado': estado,
+      'origen': 'sistema',
       'creado_en': DateTime.now().toIso8601String(),
       if (estado == CuentaEstado.pagada)
         'pagado_en': DateTime.now().toIso8601String(),

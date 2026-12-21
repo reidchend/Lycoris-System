@@ -210,6 +210,7 @@ final List<String> hosteleriaSqliteSchema = [
       -- Operación que generó o aplicó este asiento.
       pago_id INTEGER,
       referencia TEXT,
+      origen TEXT NOT NULL DEFAULT 'manual',
       estado TEXT NOT NULL DEFAULT 'pendiente',
       creado_en TEXT,
       pagado_en TEXT,

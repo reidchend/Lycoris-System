@@ -13,6 +13,7 @@ import '../dialogs/pagar_cuenta_dialog.dart';
 import '../dialogs/pagar_grupo_dialog.dart';
 import 'cuenta_item_card.dart';
 import 'pago_item_card.dart';
+import '../dialogs/dialogo_confirmacion.dart';
 
 /// Alcance del pago cuando la reserva pertenece a un grupo.
 enum _AlcancePago { soloEsta, todoElGrupo }
@@ -274,6 +275,68 @@ class _CuentasEstanciaCardState extends ConsumerState<CuentasEstanciaCard> {
     }
   }
 
+  /// Elimina físicamente una cuenta agregada manualmente (con confirmación).
+  Future<void> _eliminarManual(int cuentaId) async {
+    final ok = await showDialogoConfirmacion(
+      context,
+      titulo: 'Eliminar cargo manual',
+      mensaje:
+          '¿Está seguro de que desea eliminar este cargo manual? Esta acción '
+          'no se puede deshacer.',
+      textoConfirmar: 'Eliminar',
+      colorConfirmar: Theme.of(context).colorScheme.error,
+    );
+    if (!ok || !mounted) return;
+    try {
+      await widget.repo.cuentas.eliminarCuentaManual(cuentaId);
+      ref.invalidate(hostelEstadoProvider);
+      ref.invalidate(hostelResumenesCuentasProvider);
+      await _cargar();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Cargo eliminado.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo eliminar: $e')),
+        );
+      }
+    }
+  }
+
+  /// Da de baja una cuenta generada por el sistema/POS (con confirmación).
+  Future<void> _darDeBajaSistema(int cuentaId) async {
+    final ok = await showDialogoConfirmacion(
+      context,
+      titulo: 'Dar de baja cargo del sistema',
+      mensaje:
+          '¿Está seguro de que desea dar de baja este cargo del sistema? '
+          'Se marcará como pagada y no afectará el saldo.',
+      textoConfirmar: 'Dar de baja',
+      colorConfirmar: Theme.of(context).colorScheme.error,
+    );
+    if (!ok || !mounted) return;
+    try {
+      await widget.repo.cuentas.darDeBajaCuentaSistema(cuentaId);
+      ref.invalidate(hostelEstadoProvider);
+      ref.invalidate(hostelResumenesCuentasProvider);
+      await _cargar();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Cargo dado de baja.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo dar de baja: $e')),
+        );
+      }
+    }
+  }
+
   /// Evita repetir en la lista los asientos ya explicados por una operación
   /// de pago. Las deudas parciales siguen visibles con su saldo restante.
   List<CuentaItem> get _asientosSueltos {
@@ -440,6 +503,9 @@ class _CuentasEstanciaCardState extends ConsumerState<CuentasEstanciaCard> {
             hijos.add(CuentaItemCard(
               item: c,
               onMarcarPagada: _pagar,
+              onEliminarManual: c.esManual ? () => _eliminarManual(c.id) : null,
+              onDarDeBajaSistema:
+                  c.esSistema ? () => _darDeBajaSistema(c.id) : null,
             ));
           }
         }

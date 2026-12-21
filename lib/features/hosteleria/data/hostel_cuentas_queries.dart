@@ -209,6 +209,7 @@ class HostelCuentasQueries {
       'monto_original': monto,
       'monto_pendiente': monto,
       'estado': CuentaEstado.pendiente,
+      'origen': 'manual',
       'creado_en': DateTime.now().toIso8601String(),
     });
   }
@@ -220,6 +221,55 @@ class HostelCuentasQueries {
       'estado': CuentaEstado.pagada,
       'pagado_en': DateTime.now().toIso8601String(),
     });
+  }
+
+  /// Elimina físicamente una cuenta agregada manualmente.
+  /// Solo puede usarse si está pendiente y no tiene aplicaciones de pago.
+  Future<void> eliminarCuentaManual(int cuentaId) async {
+    final filas = await _db.executeSql(
+      "SELECT id, estado, monto_pendiente FROM hosteleria_cuentas "
+      "WHERE id = \$1 AND origen = 'manual' LIMIT 1",
+      params: [cuentaId],
+    );
+    if (filas.isEmpty) return;
+    final f = filas.first;
+    final estado = f['estado'] as String? ?? '';
+    final pendiente = (f['monto_pendiente'] as num?)?.toDouble() ?? 0;
+    final apps = await _db.executeSql(
+      'SELECT id FROM hosteleria_pago_aplicaciones WHERE cuenta_id = \$1 LIMIT 1',
+      params: [cuentaId],
+    );
+    if (estado == CuentaEstado.pendiente && pendiente > 0.005 && apps.isEmpty) {
+      await _db.deleteById('hosteleria_cuentas', cuentaId);
+    }
+  }
+
+  /// Da de baja una cuenta generada por el sistema/POS.
+  /// Solo puede usarse si está pendiente y no tiene aplicaciones de pago.
+  /// No borra físicamente: marca como pagada (soft-delete) para preservar
+  /// la trazabilidad contable.
+  Future<void> darDeBajaCuentaSistema(int cuentaId) async {
+    final filas = await _db.executeSql(
+      "SELECT id, estado, monto_pendiente FROM hosteleria_cuentas "
+      "WHERE id = \$1 AND origen = 'sistema' LIMIT 1",
+      params: [cuentaId],
+    );
+    if (filas.isEmpty) return;
+    final f = filas.first;
+    final estado = f['estado'] as String? ?? '';
+    final pendiente = (f['monto_pendiente'] as num?)?.toDouble() ?? 0;
+    final apps = await _db.executeSql(
+      'SELECT id FROM hosteleria_pago_aplicaciones WHERE cuenta_id = \$1 LIMIT 1',
+      params: [cuentaId],
+    );
+    if (estado == CuentaEstado.pendiente && pendiente > 0.005 && apps.isEmpty) {
+      await _db.updateById('hosteleria_cuentas', cuentaId, {
+        'monto': 0.0,
+        'monto_pendiente': 0.0,
+        'estado': CuentaEstado.pagada,
+        'pagado_en': DateTime.now().toIso8601String(),
+      });
+    }
   }
 
   /// Deudas pendientes de todas las habitaciones de un grupo, con el nombre

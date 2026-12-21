@@ -95,6 +95,14 @@ class HostelCuentasRepository {
   Future<void> marcarPagada(int cuentaId) =>
       _consultas.marcarPagada(cuentaId);
 
+  /// Elimina físicamente una cuenta agregada manualmente.
+  Future<void> eliminarCuentaManual(int cuentaId) =>
+      _consultas.eliminarCuentaManual(cuentaId);
+
+  /// Da de baja una cuenta generada por el sistema/POS.
+  Future<void> darDeBajaCuentaSistema(int cuentaId) =>
+      _consultas.darDeBajaCuentaSistema(cuentaId);
+
   /// Deudas pendientes de todas las habitaciones de un grupo.
   Future<List<CuentaItem>> deudasPendientesGrupo(int grupoId) =>
       _consultas.deudasPendientesGrupo(grupoId);
