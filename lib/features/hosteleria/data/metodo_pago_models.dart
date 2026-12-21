@@ -27,6 +27,7 @@ abstract final class MetodoPagoRequisito {
   static const banco = 'banco';
   static const ultimosDigitos = 'ultimos_digitos';
   static const correo = 'correo';
+  static const cedula = 'cedula';
 
   static const etiquetas = <String, String>{
     montoRecibido: 'Monto recibido del cliente',
@@ -36,6 +37,7 @@ abstract final class MetodoPagoRequisito {
     banco: 'Banco emisor',
     ultimosDigitos: 'Últimos 4 dígitos de la tarjeta',
     correo: 'Correo de la cuenta',
+    cedula: 'Cédula del emisor',
   };
 
   static String etiqueta(String key) => etiquetas[key] ?? key;
@@ -108,7 +110,7 @@ class MetodoPago {
         MetodoPagoRequisito.referencia,
         MetodoPagoRequisito.telefono,
         MetodoPagoRequisito.banco,
-        MetodoPagoRequisito.titular, // cédula/nombre del titular para verificar el pago
+        MetodoPagoRequisito.cedula, // cédula del titular para verificar el pago
       ],
     ),
     MetodoPago(

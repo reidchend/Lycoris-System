@@ -220,7 +220,8 @@ class PagoMetodoFormulario extends StatelessWidget {
 
   TextInputType _teclado(String requisito) => switch (requisito) {
         MetodoPagoRequisito.telefono ||
-        MetodoPagoRequisito.ultimosDigitos =>
+        MetodoPagoRequisito.ultimosDigitos ||
+        MetodoPagoRequisito.cedula =>
           TextInputType.number,
         MetodoPagoRequisito.correo => TextInputType.emailAddress,
         _ => TextInputType.text,
