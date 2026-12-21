@@ -5,6 +5,8 @@ import '../../../../core/models/pos_models.dart';
 import '../../data/hosteleria_providers.dart';
 import '../../data/hosteleria_repository.dart';
 
+import '../widgets/dialog_cerrar_x.dart';
+
 /// Edita los costos que se cargarán al hacer check-in en un tipo de habitación.
 /// - Costo noche: para modalidad noche (se multiplica por noches)
 /// - Costo OP: para modalidad horas/OP (se cobra por bloque de horas)
@@ -103,8 +105,10 @@ class _CostoTipoDialogState extends ConsumerState<CostoTipoDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return AlertDialog(
-      title: Text('Costos · ${widget.tipo.nombre}'),
+    return DialogoConCerrarX(
+      onCerrar: () => Navigator.pop(context, false),
+      child: AlertDialog(
+        title: Text('Costos · ${widget.tipo.nombre}'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -160,6 +164,7 @@ class _CostoTipoDialogState extends ConsumerState<CostoTipoDialog> {
           child: Text(_guardando ? 'Guardando…' : 'Guardar'),
         ),
       ],
+      ),
     );
   }
 }

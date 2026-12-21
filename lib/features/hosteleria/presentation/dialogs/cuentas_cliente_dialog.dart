@@ -8,6 +8,7 @@ import '../../data/hosteleria_providers.dart';
 import '../../data/hosteleria_repository.dart';
 import '../../data/metodo_pago_models.dart';
 import '../widgets/cuenta_item_card.dart';
+import '../widgets/dialog_cerrar_x.dart';
 import '../widgets/pago_item_card.dart';
 import 'cuenta_nueva_dialog.dart';
 import 'pagar_cuenta_dialog.dart';
@@ -247,10 +248,12 @@ class _CuentasClienteDialogState extends ConsumerState<CuentasClienteDialog> {
   Widget build(BuildContext context) {
     final resumen = _resumen;
     final scheme = Theme.of(context).colorScheme;
-    return AlertDialog(
-      title: Text(
-        resumen == null ? 'Cuenta del cliente' : 'Cuenta de ${resumen.nombre}',
-      ),
+    return DialogoConCerrarX(
+      onCerrar: () => Navigator.pop(context),
+      child: AlertDialog(
+        title: Text(
+          resumen == null ? 'Cuenta del cliente' : 'Cuenta de ${resumen.nombre}',
+        ),
       content: SizedBox(
         width: 480,
         height: 500,
@@ -346,6 +349,7 @@ class _CuentasClienteDialogState extends ConsumerState<CuentasClienteDialog> {
           label: const Text('Nueva deuda'),
         ),
       ],
+      ),
     );
   }
 }
@@ -485,8 +489,10 @@ class _EntregarSaldoDialogState extends State<_EntregarSaldoDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return AlertDialog(
-      title: const Text('Entregar saldo a favor'),
+    return DialogoConCerrarX(
+      onCerrar: () => Navigator.pop(context),
+      child: AlertDialog(
+        title: const Text('Entregar saldo a favor'),
       content: SizedBox(
         width: 360,
         child: Column(
@@ -526,6 +532,7 @@ class _EntregarSaldoDialogState extends State<_EntregarSaldoDialog> {
           child: const Text('Entregar'),
         ),
       ],
+      ),
     );
   }
 }

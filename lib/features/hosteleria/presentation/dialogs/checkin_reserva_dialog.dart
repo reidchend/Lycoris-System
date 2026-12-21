@@ -13,6 +13,7 @@ import '../widgets/checkin_entrada_anticipada_seccion.dart';
 import '../widgets/checkin_estadia_seccion.dart';
 import '../widgets/checkin_pago_paso.dart';
 import '../widgets/checkin_seccion_ui.dart';
+import '../widgets/dialog_cerrar_x.dart';
 import '../widgets/huesped_form.dart';
 import 'acompanante_dialog.dart';
 import 'aviso_reserva_futura_dialog.dart';
@@ -757,8 +758,10 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
         (usarBuscador && !_clienteListo) ||
         _cargandoPago;
 
-    return AlertDialog(
-      title: Text(titulo),
+    return DialogoConCerrarX(
+      onCerrar: () => Navigator.pop(context, false),
+      child: AlertDialog(
+        title: Text(titulo),
       content: SizedBox(
         width: 1040,
         child: !_cargado
@@ -1000,6 +1003,7 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
           ),
         ],
       ],
+      ),
     );
   }
 }

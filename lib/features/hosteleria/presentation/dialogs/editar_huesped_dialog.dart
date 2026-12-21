@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/models/hosteleria_models.dart';
 import '../../../../core/utils/modal_sizing.dart';
 import '../../data/hosteleria_repository.dart';
+import '../widgets/dialog_cerrar_x.dart';
 import '../forms/huesped_draft.dart';
 import '../widgets/huesped_form.dart';
 
@@ -94,8 +95,10 @@ class _EditarHuespedDialogState extends State<_EditarHuespedDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return AlertDialog(
-      title: Text(widget.titulo),
+    return DialogoConCerrarX(
+      onCerrar: () => Navigator.pop(context, false),
+      child: AlertDialog(
+        title: Text(widget.titulo),
       content: SizedBox(
         width: modalContentWidth(context, max: 620),
         child: SingleChildScrollView(
@@ -131,6 +134,7 @@ class _EditarHuespedDialogState extends State<_EditarHuespedDialog> {
               : const Text('Guardar cambios'),
         ),
       ],
+      ),
     );
   }
 }

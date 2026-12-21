@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/models/hosteleria_models.dart';
+import '../widgets/dialog_cerrar_x.dart';
 
 String _fmtFecha(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}/'
@@ -38,42 +39,46 @@ Future<void> showAvisoReservaFuturaDialog(
     barrierDismissible: false,
     builder: (context) {
       final scheme = Theme.of(context).colorScheme;
-      return AlertDialog(
-        icon: const Icon(Icons.warning_amber_rounded, color: Colors.orange),
-        title: Text(titulo),
-        content: SizedBox(
-          width: 440,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(mensaje),
-                if (reservas.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  for (final r in reservas)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text(
-                        '• ${_fmtFecha(r.fechaIngreso)} · '
-                        '${r.huespedNombre ?? 'Huésped'}',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: scheme.onSurfaceVariant,
+      return DialogoConCerrarX(
+        onCerrar: () => Navigator.pop(context),
+        child: AlertDialog(
+          icon: const Icon(Icons.warning_amber_rounded, color: Colors.orange),
+          title: Text(titulo),
+          content: SizedBox(
+            width: 440,
+            height: 300,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(mensaje),
+                  if (reservas.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    for (final r in reservas)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          '• ${_fmtFecha(r.fechaIngreso)} · '
+                          '${r.huespedNombre ?? 'Huésped'}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
-                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK'),
+            ),
+          ],
         ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
-          ),
-        ],
       );
     },
   );

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/models/pos_cierre_models.dart';
+import '../widgets/dialog_cerrar_x.dart';
 import '../../../pos/data/reporte_cierre_texto.dart';
 import '../../data/hostel_reporte_cierre_texto.dart';
 import '../../data/hosteleria_providers.dart';
@@ -37,8 +38,10 @@ class _HostelTurnoDetalleDialog extends ConsumerWidget {
     final repo = ref.watch(hostelTurnosRepoProvider);
     final scheme = Theme.of(context).colorScheme;
 
-    return AlertDialog(
-      title: Text(titulo),
+    return DialogoConCerrarX(
+      onCerrar: () => Navigator.pop(context),
+      child: AlertDialog(
+        title: Text(titulo),
       content: SizedBox(
         width: 560,
         child: FutureBuilder<CierreCaja?>(
@@ -146,6 +149,7 @@ class _HostelTurnoDetalleDialog extends ConsumerWidget {
           child: const Text('Cerrar'),
         ),
       ],
+      ),
     );
   }
 }

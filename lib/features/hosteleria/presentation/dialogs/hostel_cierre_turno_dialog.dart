@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/models/pos_cierre_models.dart';
+import '../widgets/dialog_cerrar_x.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../pos/data/reporte_cierre_texto.dart';
 
@@ -45,12 +46,14 @@ class _HostelCierreTurnoDialog extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final c = cierre;
 
-    return AlertDialog(
-      title: Row(
-        children: [
-          Icon(Icons.lock_clock, color: scheme.primary),
-          const SizedBox(width: 8),
-          const Expanded(child: Text('Cierre de turno · Hostelería')),
+    return DialogoConCerrarX(
+      onCerrar: () => Navigator.pop(context, false),
+      child: AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.lock_clock, color: scheme.primary),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('Cierre de turno · Hostelería')),
         ],
       ),
       content: SingleChildScrollView(
@@ -161,6 +164,7 @@ class _HostelCierreTurnoDialog extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

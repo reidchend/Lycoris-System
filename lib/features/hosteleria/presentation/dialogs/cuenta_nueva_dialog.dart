@@ -6,6 +6,8 @@ import '../../data/cuenta_models.dart';
 import '../../data/hosteleria_providers.dart';
 import '../../data/hosteleria_repository.dart';
 
+import '../widgets/dialog_cerrar_x.dart';
+
 enum AccionCargo {
   pendiente,
   pagarAhora,
@@ -206,8 +208,10 @@ class _CuentaNuevaDialogState extends ConsumerState<CuentaNuevaDialog> {
     final tieneFavor = favorDisponible > 0.005;
     final puedeUsarFavor = _tipo == CuentaTipo.deuda && tieneFavor && monto > 0;
 
-    return AlertDialog(
-      title: const Text('Nuevo cargo'),
+    return DialogoConCerrarX(
+      onCerrar: () => Navigator.pop(context),
+      child: AlertDialog(
+        title: const Text('Nuevo cargo'),
       content: SizedBox(
         width: 440,
         child: SingleChildScrollView(
@@ -391,6 +395,7 @@ class _CuentaNuevaDialogState extends ConsumerState<CuentaNuevaDialog> {
           child: Text(_guardando ? 'Guardando…' : 'Guardar'),
         ),
       ],
+      ),
     );
   }
 }

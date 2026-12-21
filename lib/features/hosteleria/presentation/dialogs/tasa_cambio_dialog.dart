@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/utils/formato_moneda.dart';
 import '../../../pos/data/tasa_bcv_service.dart';
+import '../widgets/dialog_cerrar_x.dart';
 
 Future<double?> showTasaCambioDialog(
   BuildContext context, {
@@ -90,8 +91,10 @@ class _TasaCambioDialogState extends State<_TasaCambioDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return AlertDialog(
-      title: const Text('Tasa de cambio'),
+    return DialogoConCerrarX(
+      onCerrar: () => Navigator.pop(context),
+      child: AlertDialog(
+        title: const Text('Tasa de cambio'),
       content: SizedBox(
         width: 380,
         child: Column(
@@ -173,6 +176,7 @@ class _TasaCambioDialogState extends State<_TasaCambioDialog> {
         ),
         FilledButton(onPressed: _guardar, child: const Text('Guardar tasa')),
       ],
+      ),
     );
   }
 }

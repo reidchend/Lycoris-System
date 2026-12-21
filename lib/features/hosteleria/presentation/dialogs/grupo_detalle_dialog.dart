@@ -4,6 +4,7 @@ import '../../../../core/models/hosteleria_models.dart';
 import '../../../../core/utils/formato_moneda.dart';
 import '../../data/grupo_models.dart';
 import '../../data/hosteleria_repository.dart';
+import '../widgets/dialog_cerrar_x.dart';
 import 'grupo_form_dialog.dart';
 import 'pagar_grupo_dialog.dart';
 
@@ -156,24 +157,26 @@ class _GrupoDetalleDialogState extends State<_GrupoDetalleDialog> {
     final scheme = Theme.of(context).colorScheme;
     final resumen = _resumen;
 
-    return AlertDialog(
-      title: Row(
-        children: [
-          const Icon(Icons.groups_2_outlined, size: 22),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              resumen?.grupo.nombre ?? 'Grupo',
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          if (resumen?.tieneDeuda ?? false)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: scheme.errorContainer,
-                borderRadius: BorderRadius.circular(10),
+    return DialogoConCerrarX(
+      onCerrar: () => Navigator.pop(context, _huboCambios),
+      child: AlertDialog(
+        title: Row(
+          children: [
+            const Icon(Icons.groups_2_outlined, size: 22),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                resumen?.grupo.nombre ?? 'Grupo',
+                overflow: TextOverflow.ellipsis,
               ),
+            ),
+            if (resumen?.tieneDeuda ?? false)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: scheme.errorContainer,
+                  borderRadius: BorderRadius.circular(10),
+                ),
               child: Text(
                 formatoMoneda(resumen!.deudaTotal),
                 style: TextStyle(
@@ -218,6 +221,7 @@ class _GrupoDetalleDialogState extends State<_GrupoDetalleDialog> {
           label: const Text('Cobrar grupo'),
         ),
       ],
+      ),
     );
   }
 

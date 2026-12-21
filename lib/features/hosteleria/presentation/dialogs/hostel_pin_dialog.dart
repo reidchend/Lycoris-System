@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/models/usuario.dart';
+import '../widgets/dialog_cerrar_x.dart';
 import '../../data/hostel_session.dart';
 
 /// Diálogo de PIN del login de Hostelería.
@@ -67,8 +68,10 @@ class _HostelPinDialogState extends ConsumerState<_HostelPinDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text('PIN de ${widget.usuario.nombre}'),
+    return DialogoConCerrarX(
+      onCerrar: () => Navigator.pop(context),
+      child: AlertDialog(
+        title: Text('PIN de ${widget.usuario.nombre}'),
       content: Focus(
         autofocus: true,
         child: TextField(
@@ -98,6 +101,7 @@ class _HostelPinDialogState extends ConsumerState<_HostelPinDialog> {
           child: const Text('Entrar'),
         ),
       ],
+      ),
     );
   }
 }

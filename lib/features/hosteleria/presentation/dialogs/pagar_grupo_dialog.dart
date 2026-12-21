@@ -7,6 +7,7 @@ import '../../data/cuenta_models.dart';
 import '../../data/grupo_models.dart';
 import '../../data/hosteleria_repository.dart';
 import '../../data/metodo_pago_models.dart';
+import '../widgets/dialog_cerrar_x.dart';
 import '../widgets/pago_columnas.dart';
 import '../widgets/pago_lineas_lista.dart';
 import '../widgets/pago_multi_form.dart';
@@ -343,61 +344,64 @@ class _PagarGrupoDialogState extends State<_PagarGrupoDialog> {
       child: _panelCobro(scheme, total, puedeCobrar: puedeCobrar),
     );
 
-    return AlertDialog(
-      title: Text(
-        widget.soloReservaId == null
-            ? 'Cobrar grupo · ${widget.resumen.grupo.nombre}'
-            : 'Cobrar habitación · ${widget.resumen.grupo.nombre}',
-      ),
-      content: SizedBox(
-        width: ancho,
-        child: _cargando
-            ? const SizedBox(
-                height: 120,
-                child: Center(child: CircularProgressIndicator()),
-              )
-            : _deudas.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.check_circle_outline,
-                            size: 48, color: scheme.primary),
-                        const SizedBox(height: 10),
-                        const Text('No hay deudas pendientes'),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Las habitaciones de este grupo están al día.',
-                          style: TextStyle(
-                              fontSize: 12, color: scheme.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
-                  )
-                : SingleChildScrollView(
-                    child: PanelPagoDosColumnas(
-                      izquierda: panelIzquierda,
-                      derecha: panelDerecho,
-                    ),
-                  ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _guardando ? null : () => Navigator.pop(context, false),
-          child: const Text('Cancelar'),
+    return DialogoConCerrarX(
+      onCerrar: () => Navigator.pop(context, false),
+      child: AlertDialog(
+        title: Text(
+          widget.soloReservaId == null
+              ? 'Cobrar grupo · ${widget.resumen.grupo.nombre}'
+              : 'Cobrar habitación · ${widget.resumen.grupo.nombre}',
         ),
-        Tooltip(
-          message: puedeCobrar
-              ? ''
-              : 'Agregue un cobro para confirmar el cobro del grupo',
-          child: FilledButton(
-            onPressed:
-                _guardando || _cargando || !puedeCobrar ? null : _confirmar,
-            child: Text(_guardando ? 'Guardando…' : 'Confirmar cobro'),
+        content: SizedBox(
+          width: ancho,
+          child: _cargando
+              ? const SizedBox(
+                  height: 120,
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              : _deudas.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.check_circle_outline,
+                              size: 48, color: scheme.primary),
+                          const SizedBox(height: 10),
+                          const Text('No hay deudas pendientes'),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Las habitaciones de este grupo están al día.',
+                            style: TextStyle(
+                                fontSize: 12, color: scheme.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    )
+                  : SingleChildScrollView(
+                      child: PanelPagoDosColumnas(
+                        izquierda: panelIzquierda,
+                        derecha: panelDerecho,
+                      ),
+                    ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: _guardando ? null : () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
           ),
-        ),
-      ],
+          Tooltip(
+            message: puedeCobrar
+                ? ''
+                : 'Agregue un cobro para confirmar el cobro del grupo',
+            child: FilledButton(
+              onPressed:
+                  _guardando || _cargando || !puedeCobrar ? null : _confirmar,
+              child: Text(_guardando ? 'Guardando…' : 'Confirmar cobro'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
