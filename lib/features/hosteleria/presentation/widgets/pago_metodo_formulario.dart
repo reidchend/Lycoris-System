@@ -41,6 +41,8 @@ class PagoMetodoFormulario extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final color = MetodoPagoVisual.color(metodo.codigo);
     final conversion = _conversionTexto;
+    final hayCamposDatos =
+        metodo.requisitos.any((r) => MetodoPagoRequisito.esDato(r));
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -127,6 +129,8 @@ class PagoMetodoFormulario extends StatelessWidget {
             controller: montoCtrl,
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            textInputAction:
+                hayCamposDatos ? TextInputAction.next : TextInputAction.done,
             decoration: InputDecoration(
               labelText: 'Monto recibido',
               hintText: '0.00',
@@ -135,7 +139,13 @@ class PagoMetodoFormulario extends StatelessWidget {
               helperText: conversion,
               helperMaxLines: 2,
             ),
-            onSubmitted: (_) => onAgregar(),
+            onSubmitted: (_) {
+              if (hayCamposDatos) {
+                FocusScope.of(context).nextFocus();
+              } else {
+                onAgregar();
+              }
+            },
           ),
           // Los campos de datos se acomodan en dos columnas cuando hay
           // ancho disponible, para reducir el scroll vertical del modal.
@@ -143,33 +153,44 @@ class PagoMetodoFormulario extends StatelessWidget {
             builder: (context, constraints) {
               final ancho = constraints.maxWidth;
               final anchoCampo = ancho >= 480 ? (ancho - 10) / 2 : ancho;
+              final camposDatos = metodo.requisitos
+                  .where((r) => MetodoPagoRequisito.esDato(r))
+                  .toList();
               return Wrap(
                 spacing: 10,
                 runSpacing: 10,
-                children: [
-                  for (final requisito in metodo.requisitos)
-                    if (MetodoPagoRequisito.esDato(requisito))
-                      SizedBox(
-                        width: anchoCampo,
-                        child: TextField(
-                          controller: controlDato(requisito),
-                          keyboardType: _teclado(requisito),
-                          maxLength:
-                              requisito == MetodoPagoRequisito.ultimosDigitos
-                                  ? 4
-                                  : null,
-                          decoration: InputDecoration(
-                            labelText: MetodoPagoRequisito.etiqueta(requisito),
-                            border: const OutlineInputBorder(),
-                            counterText: '',
-                            helperText:
-                                MetodoPagoRequisito.esOpcional(requisito)
-                                    ? 'Opcional'
-                                    : null,
-                          ),
-                        ),
+                children: List.generate(camposDatos.length, (i) {
+                  final requisito = camposDatos[i];
+                  final esUltimo = i == camposDatos.length - 1;
+                  return SizedBox(
+                    width: anchoCampo,
+                    child: TextField(
+                      controller: controlDato(requisito),
+                      keyboardType: _teclado(requisito),
+                      maxLength: requisito == MetodoPagoRequisito.ultimosDigitos
+                          ? 4
+                          : null,
+                      textInputAction: esUltimo
+                          ? TextInputAction.done
+                          : TextInputAction.next,
+                      onSubmitted: (_) {
+                        if (esUltimo) {
+                          onAgregar();
+                        } else {
+                          FocusScope.of(context).nextFocus();
+                        }
+                      },
+                      decoration: InputDecoration(
+                        labelText: MetodoPagoRequisito.etiqueta(requisito),
+                        border: const OutlineInputBorder(),
+                        counterText: '',
+                        helperText: MetodoPagoRequisito.esOpcional(requisito)
+                            ? 'Opcional'
+                            : null,
                       ),
-                ],
+                    ),
+                  );
+                }),
               );
             },
           ),
