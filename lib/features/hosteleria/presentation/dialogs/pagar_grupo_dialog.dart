@@ -354,14 +354,11 @@ class _PagarGrupoDialogState extends State<_PagarGrupoDialog> {
         ),
         content: SizedBox(
           width: ancho,
+          height: alturaContenidoPago(context),
           child: _cargando
-              ? const SizedBox(
-                  height: 120,
-                  child: Center(child: CircularProgressIndicator()),
-                )
+              ? const Center(child: CircularProgressIndicator())
               : _deudas.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 24),
+                  ? Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [

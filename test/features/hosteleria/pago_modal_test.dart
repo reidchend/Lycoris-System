@@ -184,6 +184,9 @@ void main() {
     expect(find.byKey(const Key('pagar_cuenta_col_deudas')), findsOneWidget);
     expect(find.byKey(const Key('pagar_cuenta_col_cobro')), findsOneWidget);
 
+    // El modal conserva su alto al abrir un método, llenarlo y volver al grid.
+    final altoInicial = tester.getSize(find.byType(AlertDialog)).height;
+
     // Sin cobros agregados el botón está deshabilitado y avisa por qué.
     final botonSinCobro = tester.widget<FilledButton>(
       find.ancestor(
@@ -196,10 +199,12 @@ void main() {
     // Se agrega un cobro de efectivo por el total (25).
     await tester.tap(find.text('Efectivo \$'));
     await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(AlertDialog)).height, altoInicial);
     await tester.enterText(find.byType(TextField).first, '25');
     await tester.pump();
     await tester.tap(find.text('Agregar cobro'));
     await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(AlertDialog)).height, altoInicial);
 
     final botonConCobro = tester.widget<FilledButton>(
       find.ancestor(

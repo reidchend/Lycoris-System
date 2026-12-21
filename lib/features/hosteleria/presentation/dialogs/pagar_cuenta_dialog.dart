@@ -339,9 +339,9 @@ class _PagarCuentasDialogState extends State<PagarCuentasDialog> {
             980.0,
             math.max(560.0, MediaQuery.sizeOf(context).width - 96),
           ),
+          height: alturaContenidoPago(context),
           child: _cargando
-              ? const SizedBox(
-                  height: 120, child: Center(child: CircularProgressIndicator()))
+              ? const Center(child: CircularProgressIndicator())
               : SingleChildScrollView(
                   child: PanelPagoDosColumnas(
                     izquierda: panelIzquierda,

@@ -1,4 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
+/// Altura del contenido de los modales de pago.
+///
+/// Se fija PROPORCIONALMENTE a la pantalla para que el diálogo no cambie de
+/// tamaño al abrir el formulario de un método, agregar cobros o volver al grid.
+double alturaContenidoPago(BuildContext context) {
+  final altoPantalla = MediaQuery.sizeOf(context).height;
+  return math.min(660.0, math.max(360.0, altoPantalla * 0.72));
+}
 
 /// Panel de pago con dos paneles laterales en pantallas anchas y una sola
 /// columna apilada en pantallas estrechas.
