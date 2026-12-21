@@ -285,11 +285,38 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
         // igual de suave. Solo fundido (sin desplazamiento) para evitar saltos
         // visuales; la duración y curva están pensadas para que se vea natural.
         AnimatedSwitcher(
-          duration: const Duration(milliseconds: 250),
-          switchInCurve: Curves.easeInOutCubic,
-          switchOutCurve: Curves.easeInOutCubic,
-          transitionBuilder: (child, animation) =>
-              FadeTransition(opacity: animation, child: child),
+          duration: const Duration(milliseconds: 300),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) {
+            final isGrid = child.key == const Key('pago_grid_metodos');
+            final showingForm = _codigoAbierto != null;
+            final isEntering =
+                (isGrid && !showingForm) || (!isGrid && showingForm);
+            return FadeTransition(
+              opacity: Tween<double>(
+                begin: isEntering ? 0.0 : 1.0,
+                end: isEntering ? 1.0 : 0.0,
+              ).animate(
+                CurvedAnimation(
+                  parent: animation,
+                  curve: Curves.easeInOutCubic,
+                ),
+              ),
+              child: ScaleTransition(
+                scale: Tween<double>(
+                  begin: isEntering ? 0.94 : 1.0,
+                  end: isEntering ? 1.0 : 0.94,
+                ).animate(
+                  CurvedAnimation(
+                    parent: animation,
+                    curve: Curves.easeInOutCubic,
+                  ),
+                ),
+                child: child,
+              ),
+            );
+          },
           child: metodoAbierto == null
               ? SizedBox(
                   key: const Key('pago_grid_metodos'),
