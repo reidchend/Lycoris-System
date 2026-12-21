@@ -132,7 +132,6 @@ class PagoResumenTotales extends StatelessWidget {
             border: Border.all(color: color.withValues(alpha: 0.30)),
           ),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icono, size: 16, color: color),
               const SizedBox(width: 6),
@@ -160,19 +159,21 @@ class PagoResumenTotales extends StatelessWidget {
   }) {
     final scheme = Theme.of(context).colorScheme;
     return Row(
-      mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            color: scheme.onSurfaceVariant,
-            fontWeight: FontWeight.w600,
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              color: scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         const SizedBox(width: 10),
         Text(
           valor,
+          textAlign: TextAlign.right,
           style: TextStyle(
             fontSize: bold ? 15 : 13,
             fontWeight: bold ? FontWeight.w800 : FontWeight.w700,

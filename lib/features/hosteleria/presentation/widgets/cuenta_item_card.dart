@@ -54,112 +54,143 @@ class CuentaItemCard extends StatelessWidget {
             ? 'de ${formatoMoneda(item.total)}'
             : null;
 
+    final acciones = <Widget>[
+      if (esDeuda && !saldada)
+        TextButton.icon(
+          onPressed: onMarcarPagada,
+          icon: const Icon(Icons.payments_outlined, size: 16),
+          label: const Text('Pagar'),
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ),
+      if (item.pendiente && item.esManual)
+        TextButton.icon(
+          onPressed: onEliminarManual,
+          icon: Icon(Icons.delete_outline, size: 16, color: scheme.error),
+          label: const Text('Eliminar'),
+          style: TextButton.styleFrom(
+            foregroundColor: scheme.error,
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ),
+      if (item.pendiente && item.esSistema)
+        TextButton.icon(
+          onPressed: onDarDeBajaSistema,
+          icon: Icon(Icons.block_outlined, size: 16, color: scheme.error),
+          label: const Text('Dar de baja'),
+          style: TextButton.styleFrom(
+            foregroundColor: scheme.error,
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ),
+    ];
+
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 3),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            CircleAvatar(
-              radius: 15,
-              backgroundColor: color.withValues(alpha: 0.16),
-              child: Icon(
-                esDeuda
-                    ? Icons.receipt_long_outlined
-                    : Icons.account_balance_wallet_outlined,
-                size: 16,
-                color: color,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.descripcion,
-                    style: const TextStyle(
-                        fontSize: 12.5, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 3),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 2,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      _Chip(
-                        texto: etiquetaTipo,
-                        color: color,
-                      ),
-                      Text(
-                        estado,
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: saldada
-                                ? appColor(context, 'success')
-                                : scheme.onSurfaceVariant,
-                            fontWeight:
-                                saldada ? FontWeight.w600 : FontWeight.normal),
-                      ),
-                      if (fecha.isNotEmpty)
-                        Text(
-                          '· $fecha',
-                          style: TextStyle(
-                              fontSize: 10.5, color: scheme.onSurfaceVariant),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  formatoMoneda(montoPrincipal),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
+                CircleAvatar(
+                  radius: 15,
+                  backgroundColor: color.withValues(alpha: 0.16),
+                  child: Icon(
+                    esDeuda
+                        ? Icons.receipt_long_outlined
+                        : Icons.account_balance_wallet_outlined,
+                    size: 16,
                     color: color,
                   ),
                 ),
-                if (detalleMonto != null)
-                  Text(
-                    detalleMonto,
-                    style:
-                        TextStyle(fontSize: 10, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.descripcion,
+                        style: const TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 3),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 2,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          _Chip(
+                            texto: etiquetaTipo,
+                            color: color,
+                          ),
+                          Text(
+                            estado,
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: saldada
+                                    ? appColor(context, 'success')
+                                    : scheme.onSurfaceVariant,
+                                fontWeight: saldada
+                                    ? FontWeight.w600
+                                    : FontWeight.normal),
+                          ),
+                          if (fecha.isNotEmpty)
+                            Text(
+                              '· $fecha',
+                              style: TextStyle(
+                                  fontSize: 10.5,
+                                  color: scheme.onSurfaceVariant),
+                            ),
+                        ],
+                      ),
+                    ],
                   ),
-                if (saldada)
-                  Text(
-                    'total',
-                    style:
-                        TextStyle(fontSize: 10, color: scheme.onSurfaceVariant),
-                  ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      formatoMoneda(montoPrincipal),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: color,
+                      ),
+                    ),
+                    if (detalleMonto != null)
+                      Text(
+                        detalleMonto,
+                        style: TextStyle(
+                            fontSize: 10, color: scheme.onSurfaceVariant),
+                      ),
+                    if (saldada)
+                      Text(
+                        'total',
+                        style: TextStyle(
+                            fontSize: 10, color: scheme.onSurfaceVariant),
+                      ),
+                  ],
+                ),
               ],
             ),
-            if (esDeuda && !saldada)
-              TextButton.icon(
-                onPressed: onMarcarPagada,
-                icon: const Icon(Icons.payments_outlined, size: 16),
-                label: const Text('Pagar'),
+            if (acciones.isNotEmpty)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 4,
+                  runSpacing: 0,
+                  children: acciones,
+                ),
               ),
-            if (item.pendiente)
-              ...[
-                if (item.esManual)
-                  TextButton.icon(
-                    onPressed: onEliminarManual,
-                    icon: Icon(Icons.delete_outline, size: 16, color: scheme.error),
-                    label: const Text('Eliminar'),
-                  ),
-                if (item.esSistema)
-                  TextButton.icon(
-                    onPressed: onDarDeBajaSistema,
-                    icon: Icon(Icons.block_outlined, size: 16, color: scheme.error),
-                    label: const Text('Dar de baja'),
-                  ),
-              ],
           ],
         ),
       ),
