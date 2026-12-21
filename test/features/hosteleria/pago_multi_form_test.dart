@@ -77,6 +77,28 @@ void main() {
     );
 
     final campos = find.byType(TextField);
+
+    // Cadena explícita de foco: monto → referencia → teléfono → cédula →
+    // banco → Agregar cobro, sin depender del acomodo en dos columnas.
+    Future<void> esperarFoco(int indice) async {
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(campos.at(indice)).focusNode?.hasFocus,
+        isTrue,
+        reason: 'El foco debería estar en el campo $indice',
+      );
+    }
+
+    await esperarFoco(0);
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await esperarFoco(1);
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await esperarFoco(2);
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await esperarFoco(3);
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await esperarFoco(4);
+
     await tester.enterText(campos.at(0), '547.50');
     await tester.enterText(campos.at(1), '123456');
     await tester.enterText(campos.at(2), '04141234567');

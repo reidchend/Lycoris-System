@@ -19,6 +19,8 @@ class PagoMetodoFormulario extends StatelessWidget {
     required this.onCerrar,
     required this.onCambiarEntrada,
     required this.onAgregar,
+    required this.focusNodeMonto,
+    required this.focusNodeDato,
     this.focusNodeAgregar,
   });
 
@@ -36,6 +38,11 @@ class PagoMetodoFormulario extends StatelessWidget {
   final ValueChanged<bool> onCambiarEntrada;
   final VoidCallback onAgregar;
 
+  /// Nodos de foco explícitos. El orden de Enter no debe depender de cómo el
+  /// `Wrap` acomoda visualmente los campos en dos columnas: se pide uno por uno.
+  final FocusNode focusNodeMonto;
+  final FocusNode Function(String requisito) focusNodeDato;
+
   /// Foco del botón "Agregar cobro". Al terminar el último campo con Enter el
   /// foco se mueve aquí, para que un nuevo Enter confirme el cobro.
   final FocusNode? focusNodeAgregar;
@@ -44,8 +51,9 @@ class PagoMetodoFormulario extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final color = MetodoPagoVisual.color(metodo.codigo);
-    final hayCamposDatos =
-        metodo.requisitos.any((r) => MetodoPagoRequisito.esDato(r));
+    final camposDatos =
+        metodo.requisitos.where(MetodoPagoRequisito.esDato).toList();
+    final hayCamposDatos = camposDatos.isNotEmpty;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -130,6 +138,7 @@ class PagoMetodoFormulario extends StatelessWidget {
           ],
           TextField(
             controller: montoCtrl,
+            focusNode: focusNodeMonto,
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             textInputAction:
@@ -142,7 +151,7 @@ class PagoMetodoFormulario extends StatelessWidget {
             ),
             onSubmitted: (_) {
               if (hayCamposDatos) {
-                FocusScope.of(context).nextFocus();
+                _enfocarSiguiente(context, camposDatos, 0);
               } else {
                 _enfocarAgregar(context);
               }
@@ -154,33 +163,26 @@ class PagoMetodoFormulario extends StatelessWidget {
             builder: (context, constraints) {
               final ancho = constraints.maxWidth;
               final anchoCampo = ancho >= 480 ? (ancho - 10) / 2 : ancho;
-              final camposDatos = metodo.requisitos
-                  .where((r) => MetodoPagoRequisito.esDato(r))
-                  .toList();
               return Wrap(
                 spacing: 10,
                 runSpacing: 10,
                 children: List.generate(camposDatos.length, (i) {
                   final requisito = camposDatos[i];
-                  final esUltimo = i == camposDatos.length - 1;
                   return SizedBox(
                     width: anchoCampo,
                     child: TextField(
                       controller: controlDato(requisito),
+                      focusNode: focusNodeDato(requisito),
                       keyboardType: _teclado(requisito),
-                      maxLength: requisito == MetodoPagoRequisito.ultimosDigitos
-                          ? 4
-                          : null,
-                      textInputAction: esUltimo
+                      maxLength:
+                          requisito == MetodoPagoRequisito.ultimosDigitos
+                              ? 4
+                              : null,
+                      textInputAction: i == camposDatos.length - 1
                           ? TextInputAction.done
                           : TextInputAction.next,
-                      onSubmitted: (_) {
-                        if (esUltimo) {
-                          _enfocarAgregar(context);
-                        } else {
-                          FocusScope.of(context).nextFocus();
-                        }
-                      },
+                      onSubmitted: (_) =>
+                          _enfocarSiguiente(context, camposDatos, i + 1),
                       decoration: InputDecoration(
                         labelText: MetodoPagoRequisito.etiqueta(requisito),
                         border: const OutlineInputBorder(),
@@ -224,8 +226,21 @@ class PagoMetodoFormulario extends StatelessWidget {
     );
   }
 
-  /// Enter en el último campo lleva el foco al botón de confirmación; si no
-  /// se entregó un nodo de foco (usos aislados), ejecuta la acción directamente.
+  /// Enter avanza por los requisitos en el orden declarado por el método y,
+  /// al terminar, lleva el foco al botón de confirmación.
+  void _enfocarSiguiente(
+    BuildContext context,
+    List<String> campos,
+    int indice,
+  ) {
+    if (indice >= campos.length) {
+      _enfocarAgregar(context);
+      return;
+    }
+    FocusScope.of(context).requestFocus(focusNodeDato(campos[indice]));
+  }
+
+  /// Si no se entregó un nodo de foco (usos aislados), ejecuta la acción.
   void _enfocarAgregar(BuildContext context) {
     final foco = focusNodeAgregar;
     if (foco == null) {

@@ -71,6 +71,8 @@ class PagoMultiForm extends StatefulWidget {
 class _PagoMultiFormState extends State<PagoMultiForm> {
   final TextEditingController _montoCtrl = TextEditingController();
   final Map<String, TextEditingController> _datosCtrl = {};
+  final FocusNode _focoMonto = FocusNode();
+  final Map<String, FocusNode> _focosDato = {};
   final FocusNode _focoAgregar = FocusNode();
 
   List<LineaPago> _lineas = const [];
@@ -104,6 +106,7 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
     _montoCtrl.removeListener(_rebuild);
     _montoCtrl.dispose();
     _disposeDatos();
+    _focoMonto.dispose();
     _focoAgregar.dispose();
     super.dispose();
   }
@@ -124,6 +127,11 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
     return _datosCtrl.putIfAbsent(clave, TextEditingController.new);
   }
 
+  FocusNode _focoDato(MetodoPago metodo, String requisito) {
+    final clave = '${metodo.codigo}|$requisito';
+    return _focosDato.putIfAbsent(clave, FocusNode.new);
+  }
+
   void _abrirFormulario(MetodoPago metodo) {
     for (final requisito in metodo.requisitos) {
       if (!MetodoPagoRequisito.esDato(requisito)) continue;
@@ -142,10 +150,17 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
         _montoCtrl.text = sugerido.toStringAsFixed(2);
       }
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focoMonto.requestFocus();
+    });
   }
 
   void _cerrarFormulario() {
     _focoAgregar.unfocus();
+    _focoMonto.unfocus();
+    for (final foco in _focosDato.values) {
+      foco.unfocus();
+    }
     setState(() {
       _codigoAbierto = null;
       _entradaBs = false;
@@ -325,6 +340,9 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
                     onCerrar: _cerrarFormulario,
                     onCambiarEntrada: _cambiarEntrada,
                     onAgregar: _agregarLinea,
+                    focusNodeMonto: _focoMonto,
+                    focusNodeDato: (requisito) =>
+                        _focoDato(metodoAbierto, requisito),
                     focusNodeAgregar: _focoAgregar,
                   ),
                 ),
