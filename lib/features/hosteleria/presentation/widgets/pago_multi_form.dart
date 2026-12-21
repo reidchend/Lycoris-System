@@ -254,50 +254,84 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
           onEditarTasa: widget.onEditarTasa,
         ),
         const SizedBox(height: 10),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final ancho = constraints.maxWidth;
-            final columnas = ancho >= 720
-                ? 4
-                : ancho >= 480
-                    ? 3
-                    : 2;
-            const separacion = 10.0;
-            final itemWidth = (ancho - separacion * (columnas - 1)) / columnas;
-            return Wrap(
-              spacing: separacion,
-              runSpacing: separacion,
-              children: [
-                for (final metodo in widget.metodos)
-                  SizedBox(
-                    width: itemWidth,
-                    height: 88,
-                    child: MetodoTile(
-                      metodo: metodo,
-                      seleccionado: _codigoAbierto == metodo.codigo,
-                      tasa: widget.tasa,
-                      onTap: () => _abrirFormulario(metodo),
-                    ),
-                  ),
-              ],
-            );
+        // Grid de métodos y formulario del método abierto se alternan con una
+        // transición de slide: al seleccionar un método los botones se deslizan
+        // hacia la izquierda y aparecen los campos de ese método; al agregar o
+        // cerrar el cobro el grid regresa.
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) {
+            final isGrid = child.key == const Key('pago_grid_metodos');
+            final showingForm = _codigoAbierto != null;
+            // Entra desde la derecha si es el child que se muestra; sale hacia
+            // la izquierda si es el que se oculta.
+            final isEntering = (isGrid && !showingForm) ||
+                (!isGrid && showingForm);
+            final slide = isEntering
+                ? Tween<Offset>(
+                    begin: const Offset(1, 0),
+                    end: Offset.zero,
+                  ).animate(animation)
+                : Tween<Offset>(
+                    begin: Offset.zero,
+                    end: const Offset(-1, 0),
+                  ).animate(animation);
+            return SlideTransition(position: slide, child: child);
           },
+          child: _codigoAbierto == null
+              ? SizedBox(
+                  key: const Key('pago_grid_metodos'),
+                  width: double.infinity,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final ancho = constraints.maxWidth;
+                      final columnas = ancho >= 720
+                          ? 4
+                          : ancho >= 480
+                              ? 3
+                              : 2;
+                      const separacion = 10.0;
+                      final itemWidth =
+                          (ancho - separacion * (columnas - 1)) / columnas;
+                      return Wrap(
+                        spacing: separacion,
+                        runSpacing: separacion,
+                        children: [
+                          for (final metodo in widget.metodos)
+                            SizedBox(
+                              width: itemWidth,
+                              height: 88,
+                              child: MetodoTile(
+                                metodo: metodo,
+                                seleccionado: _codigoAbierto == metodo.codigo,
+                                tasa: widget.tasa,
+                                onTap: () => _abrirFormulario(metodo),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                )
+              : SizedBox(
+                  key: const Key('pago_formulario_metodo'),
+                  width: double.infinity,
+                  child: PagoMetodoFormulario(
+                    metodo: _metodoAbierto!,
+                    tasa: widget.tasa,
+                    entradaBs: _entradaBs,
+                    montoCtrl: _montoCtrl,
+                    error: _error,
+                    controlDato: (requisito) =>
+                        _controlDato(_metodoAbierto!, requisito),
+                    onCerrar: _cerrarFormulario,
+                    onCambiarEntrada: _cambiarEntrada,
+                    onAgregar: _agregarLinea,
+                  ),
+                ),
         ),
-        if (_metodoAbierto != null) ...[
-          const SizedBox(height: 10),
-          PagoMetodoFormulario(
-            metodo: _metodoAbierto!,
-            tasa: widget.tasa,
-            entradaBs: _entradaBs,
-            montoCtrl: _montoCtrl,
-            error: _error,
-            controlDato: (requisito) =>
-                _controlDato(_metodoAbierto!, requisito),
-            onCerrar: _cerrarFormulario,
-            onCambiarEntrada: _cambiarEntrada,
-            onAgregar: _agregarLinea,
-          ),
-        ],
         if (_lineas.isNotEmpty) ...[
           const SizedBox(height: 12),
           PagoLineasLista(
