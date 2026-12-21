@@ -71,6 +71,7 @@ class PagoMultiForm extends StatefulWidget {
 class _PagoMultiFormState extends State<PagoMultiForm> {
   final TextEditingController _montoCtrl = TextEditingController();
   final Map<String, TextEditingController> _datosCtrl = {};
+  final FocusNode _focoAgregar = FocusNode();
 
   List<LineaPago> _lineas = const [];
   String? _codigoAbierto;
@@ -103,6 +104,7 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
     _montoCtrl.removeListener(_rebuild);
     _montoCtrl.dispose();
     _disposeDatos();
+    _focoAgregar.dispose();
     super.dispose();
   }
 
@@ -143,6 +145,7 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
   }
 
   void _cerrarFormulario() {
+    _focoAgregar.unfocus();
     setState(() {
       _codigoAbierto = null;
       _entradaBs = false;
@@ -239,6 +242,7 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final metodoAbierto = _metodoAbierto;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -271,7 +275,7 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
           switchOutCurve: Curves.easeInOutCubic,
           transitionBuilder: (child, animation) =>
               FadeTransition(opacity: animation, child: child),
-          child: _codigoAbierto == null
+          child: metodoAbierto == null
               ? SizedBox(
                   key: const Key('pago_grid_metodos'),
                   width: double.infinity,
@@ -311,16 +315,17 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
                   key: const Key('pago_formulario_metodo'),
                   width: double.infinity,
                   child: PagoMetodoFormulario(
-                    metodo: _metodoAbierto!,
+                    metodo: metodoAbierto,
                     tasa: widget.tasa,
                     entradaBs: _entradaBs,
                     montoCtrl: _montoCtrl,
                     error: _error,
                     controlDato: (requisito) =>
-                        _controlDato(_metodoAbierto!, requisito),
+                        _controlDato(metodoAbierto, requisito),
                     onCerrar: _cerrarFormulario,
                     onCambiarEntrada: _cambiarEntrada,
                     onAgregar: _agregarLinea,
+                    focusNodeAgregar: _focoAgregar,
                   ),
                 ),
         ),

@@ -19,6 +19,7 @@ class PagoMetodoFormulario extends StatelessWidget {
     required this.onCerrar,
     required this.onCambiarEntrada,
     required this.onAgregar,
+    this.focusNodeAgregar,
   });
 
   final MetodoPago metodo;
@@ -34,6 +35,10 @@ class PagoMetodoFormulario extends StatelessWidget {
   final VoidCallback onCerrar;
   final ValueChanged<bool> onCambiarEntrada;
   final VoidCallback onAgregar;
+
+  /// Foco del botón "Agregar cobro". Al terminar el último campo con Enter el
+  /// foco se mueve aquí, para que un nuevo Enter confirme el cobro.
+  final FocusNode? focusNodeAgregar;
 
   @override
   Widget build(BuildContext context) {
@@ -139,7 +144,7 @@ class PagoMetodoFormulario extends StatelessWidget {
               if (hayCamposDatos) {
                 FocusScope.of(context).nextFocus();
               } else {
-                onAgregar();
+                _enfocarAgregar(context);
               }
             },
           ),
@@ -171,7 +176,7 @@ class PagoMetodoFormulario extends StatelessWidget {
                           : TextInputAction.next,
                       onSubmitted: (_) {
                         if (esUltimo) {
-                          onAgregar();
+                          _enfocarAgregar(context);
                         } else {
                           FocusScope.of(context).nextFocus();
                         }
@@ -207,6 +212,7 @@ class PagoMetodoFormulario extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               FilledButton.icon(
+                focusNode: focusNodeAgregar,
                 onPressed: metodo.esBs && tasa <= 0 ? null : onAgregar,
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Agregar cobro'),
@@ -216,6 +222,17 @@ class PagoMetodoFormulario extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Enter en el último campo lleva el foco al botón de confirmación; si no
+  /// se entregó un nodo de foco (usos aislados), ejecuta la acción directamente.
+  void _enfocarAgregar(BuildContext context) {
+    final foco = focusNodeAgregar;
+    if (foco == null) {
+      onAgregar();
+      return;
+    }
+    FocusScope.of(context).requestFocus(foco);
   }
 
   TextInputType _teclado(String requisito) => switch (requisito) {

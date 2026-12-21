@@ -118,13 +118,13 @@ void main() {
     // El banco emisor aparece marcado como opcional.
     expect(find.text('Opcional'), findsOneWidget);
 
-    // Se dejan referencia, teléfono y titular, pero el banco emisor vacío
-    // (es opcional).
+    // Se llenan referencia, teléfono y cédula, pero el banco emisor queda
+    // vacío (es opcional).
     final campos = find.byType(TextField);
     await tester.enterText(campos.at(0), '547.50');
     await tester.enterText(campos.at(1), '123456');
     await tester.enterText(campos.at(2), '04141234567');
-    await tester.enterText(campos.at(4), 'V-12345678');
+    await tester.enterText(campos.at(3), 'V-12345678');
     await tester.pump();
     await tester.tap(find.text('Agregar cobro'));
     await tester.pumpAndSettle();

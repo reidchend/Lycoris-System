@@ -149,9 +149,11 @@ Future<int> ensureMetodosPago(SqliteDbBackend db) async {
   for (final metodo in MetodoPago.catalogo) {
     final requisitosActuales = existentes[metodo.codigo];
     if (requisitosActuales != null) {
-      // El Punto de Venta ya no pide referencia ni últimos 4 dígitos. Las
-      // bases que se sembraron con los requisitos viejos se actualizan aquí.
-      if (metodo.codigo == MetodoPago.puntoVentaBs) {
+      // Algunos métodos cambiaron sus requisitos después del primer sembrado:
+      // Punto de Venta dejó de pedir referencia/últimos dígitos y Pago Móvil
+      // ahora pide la cédula del emisor. Las bases viejas se ponen al día.
+      if (metodo.codigo == MetodoPago.puntoVentaBs ||
+          metodo.codigo == MetodoPago.pagoMovilBs) {
         final nuevos = jsonEncode(metodo.requisitos);
         if (requisitosActuales != nuevos) {
           await db.executeCommand(

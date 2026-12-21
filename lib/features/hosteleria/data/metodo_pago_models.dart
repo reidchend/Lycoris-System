@@ -109,8 +109,10 @@ class MetodoPago {
         MetodoPagoRequisito.montoRecibido,
         MetodoPagoRequisito.referencia,
         MetodoPagoRequisito.telefono,
+        // La cédula del emisor va antes del banco para que Enter recorra
+        // referencia → teléfono → cédula → banco → Agregar cobro.
+        MetodoPagoRequisito.cedula,
         MetodoPagoRequisito.banco,
-        MetodoPagoRequisito.cedula, // cédula del titular para verificar el pago
       ],
     ),
     MetodoPago(
@@ -152,6 +154,17 @@ class MetodoPago {
     );
   }
 
+  /// Método canónico del catálogo para un código conocido.
+  ///
+  /// Se usa al leer desde la BD para que métodos sembrados con definiciones
+  /// viejas (por ejemplo, Pago Móvil sin la cédula) no pierdan campos nuevos.
+  static MetodoPago? catalogado(String codigo) {
+    for (final m in catalogo) {
+      if (m.codigo == codigo) return m;
+    }
+    return null;
+  }
+
   /// Nombre legible para el historial y los resúmenes.
   static String nombreDe(String codigo) => porCodigo(codigo).nombre;
 
@@ -180,10 +193,15 @@ class MetodoPago {
     }
     final activo = m['activo'];
     final codigo = (m['codigo'] as String?) ?? efectivo;
+    // Los códigos del catálogo usan siempre los requisitos vigentes de la app;
+    // así una BD anterior no oculta campos agregados después (la cédula del
+    // emisor en Pago Móvil, por ejemplo).
+    final requisitosFinales =
+        catalogado(codigo)?.requisitos ?? requisitos;
     return MetodoPago(
       codigo: codigo,
       nombre: (m['nombre'] as String?) ?? nombreDe(codigo),
-      requisitos: requisitos,
+      requisitos: requisitosFinales,
       activo: activo is bool ? activo : (activo as int?) != 0,
     );
   }
