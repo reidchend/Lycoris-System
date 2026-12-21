@@ -108,6 +108,7 @@ class MetodoPago {
         MetodoPagoRequisito.referencia,
         MetodoPagoRequisito.telefono,
         MetodoPagoRequisito.banco,
+        MetodoPagoRequisito.titular, // cédula/nombre del titular para verificar el pago
       ],
     ),
     MetodoPago(

@@ -64,6 +64,7 @@ void main() {
     await tester.enterText(campos.at(1), '123456');
     await tester.enterText(campos.at(2), '04141234567');
     await tester.enterText(campos.at(3), 'Banesco');
+    await tester.enterText(campos.at(4), 'V-12345678');
     await tester.pump();
     expect(find.textContaining('≈ 15,00'), findsOneWidget);
     await tester.tap(find.text('Agregar cobro'));
