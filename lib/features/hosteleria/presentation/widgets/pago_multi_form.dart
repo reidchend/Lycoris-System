@@ -261,30 +261,28 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
         ),
         const SizedBox(height: 10),
         // Grid de métodos y formulario del método abierto se alternan con una
-        // transición de slide: al seleccionar un método los botones se deslizan
-        // hacia la izquierda y aparecen los campos de ese método; al agregar o
-        // cerrar el cobro el grid regresa.
+        // transición suave: al seleccionar un método el grid se desliza un poco
+        // hacia la izquierda mientras se desvanece y aparece el formulario;
+        // al agregar o cerrar el cobro el grid regresa igual de suave.
         AnimatedSwitcher(
-          duration: const Duration(milliseconds: 300),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
+          duration: const Duration(milliseconds: 400),
+          switchInCurve: Curves.easeInOut,
+          switchOutCurve: Curves.easeInOut,
           transitionBuilder: (child, animation) {
             final isGrid = child.key == const Key('pago_grid_metodos');
             final showingForm = _codigoAbierto != null;
-            // Entra desde la derecha si es el child que se muestra; sale hacia
-            // la izquierda si es el que se oculta.
             final isEntering =
                 (isGrid && !showingForm) || (!isGrid && showingForm);
-            final slide = isEntering
-                ? Tween<Offset>(
-                    begin: const Offset(1, 0),
-                    end: Offset.zero,
-                  ).animate(animation)
-                : Tween<Offset>(
-                    begin: Offset.zero,
-                    end: const Offset(-1, 0),
-                  ).animate(animation);
-            return SlideTransition(position: slide, child: child);
+            return FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: isEntering ? const Offset(0.25, 0) : Offset.zero,
+                  end: isEntering ? Offset.zero : const Offset(-0.25, 0),
+                ).animate(animation),
+                child: child,
+              ),
+            );
           },
           child: _codigoAbierto == null
               ? SizedBox(
