@@ -7,9 +7,8 @@ import 'package:control_entradas_salidas/core/theme/app_theme.dart';
 import 'package:control_entradas_salidas/features/hosteleria/presentation/widgets/habitacion_detalle_header.dart';
 
 void main() {
-  testWidgets('el modal ocupado ofrece editar la ficha del titular',
-      (tester) async {
-    var editado = 0;
+  testWidgets('el modal ocupado ofrece ver la ficha del titular', (tester) async {
+    var visto = 0;
     final ahora = DateTime.now();
     const habitacion = Habitacion(
       id: 1,
@@ -35,14 +34,14 @@ void main() {
           body: HabitacionDetalleHeader(
             habitacion: habitacion,
             reserva: reserva,
-            onEditarTitular: () => editado++,
+            onVerTitular: () => visto++,
           ),
         ),
       ),
     );
 
     expect(find.text('Ana Pérez'), findsOneWidget);
-    await tester.tap(find.text('Editar'));
-    expect(editado, 1);
+    await tester.tap(find.text('Ver'));
+    expect(visto, 1);
   });
 }

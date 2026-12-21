@@ -16,13 +16,13 @@ class ReservaDetalleCard extends StatelessWidget {
     super.key,
     required this.habitacion,
     required this.reserva,
-    this.onEditarTitular,
+    this.onVerTitular,
     this.onAsignarGrupo,
   });
 
   final Habitacion habitacion;
   final HostelReserva reserva;
-  final VoidCallback? onEditarTitular;
+  final VoidCallback? onVerTitular;
   final VoidCallback? onAsignarGrupo;
 
   @override
@@ -33,7 +33,7 @@ class ReservaDetalleCard extends StatelessWidget {
         HabitacionDetalleHeader(
           habitacion: habitacion,
           reserva: reserva,
-          onEditarTitular: onEditarTitular,
+          onVerTitular: onVerTitular,
           onAsignarGrupo: onAsignarGrupo,
         ),
         const SizedBox(height: 12),

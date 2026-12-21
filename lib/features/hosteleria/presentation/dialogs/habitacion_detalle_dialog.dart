@@ -12,7 +12,7 @@ import '../widgets/observacion_estancia_card.dart';
 import '../widgets/personas_estancia_card.dart';
 import 'asignar_grupo_dialog.dart';
 import 'checkin_reserva_dialog.dart';
-import 'editar_huesped_dialog.dart';
+import 'ver_huesped_dialog.dart';
 import 'pagar_cuenta_dialog.dart';
 
 /// Detalle/acciones de una habitación: reservar, check-in (directo o desde
@@ -99,7 +99,7 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
         ));
   }
 
-  Future<void> _editarTitular() async {
+  Future<void> _verTitular() async {
     final r = widget.reserva;
     if (r == null) return;
     try {
@@ -111,17 +111,18 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
         );
         return;
       }
-      final guardado = await showEditarHuespedDialog(
+      final editado = await showVerHuespedDialog(
         context,
         repo: widget.repo,
         huesped: huesped,
       );
-      // Se cierra el modal para que la tarjeta del grid tome el nombre nuevo.
-      if (guardado && mounted) Navigator.pop(context, true);
+      // Si se editó y guardó desde la vista de lectura, cerrar el modal para
+      // que la tarjeta del grid tome el nombre nuevo.
+      if (editado == true && mounted) Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo editar la ficha: $e')),
+        SnackBar(content: Text('No se pudo abrir la ficha: $e')),
       );
     }
   }
@@ -230,7 +231,7 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
           ReservaDetalleCard(
             habitacion: hab,
             reserva: r,
-            onEditarTitular: _editarTitular,
+            onVerTitular: _verTitular,
             onAsignarGrupo: puedeAsignarGrupo ? _asignarGrupo : null,
           ),
           const SizedBox(height: 12),

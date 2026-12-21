@@ -12,15 +12,16 @@ class HabitacionDetalleHeader extends StatelessWidget {
     super.key,
     required this.habitacion,
     required this.reserva,
-    this.onEditarTitular,
+    this.onVerTitular,
     this.onAsignarGrupo,
   });
 
   final Habitacion habitacion;
   final HostelReserva reserva;
 
-  /// Abre la edición de la ficha del huésped principal.
-  final VoidCallback? onEditarTitular;
+  /// Abre la vista de lectura de la ficha del huésped principal (desde donde
+  /// se puede editar).
+  final VoidCallback? onVerTitular;
 
   /// Abre la asignación/cambio de grupo de la estancia.
   final VoidCallback? onAsignarGrupo;
@@ -173,15 +174,15 @@ class HabitacionDetalleHeader extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (onEditarTitular != null)
+                if (onVerTitular != null)
                   TextButton.icon(
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: const Text('Editar'),
-                    onPressed: onEditarTitular,
+                    icon: const Icon(Icons.visibility_outlined, size: 18),
+                    label: const Text('Ver'),
+                    onPressed: onVerTitular,
                   )
                 else
                   Icon(Icons.person_outline, color: scheme.onSurfaceVariant),
