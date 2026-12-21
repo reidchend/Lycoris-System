@@ -12,6 +12,7 @@ import '../widgets/observacion_estancia_card.dart';
 import '../widgets/personas_estancia_card.dart';
 import 'asignar_grupo_dialog.dart';
 import 'checkin_reserva_dialog.dart';
+import 'dialogo_confirmacion.dart';
 import 'ver_huesped_dialog.dart';
 import 'pagar_cuenta_dialog.dart';
 
@@ -379,21 +380,63 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
               OutlinedButton.icon(
                 icon: const Icon(Icons.event_repeat_outlined),
                 label: const Text('Renovar'),
-                onPressed: _cargando ? null : _renovarEstancia,
+                onPressed: _cargando
+                    ? null
+                    : () async {
+                        final ok = await showDialogoConfirmacion(
+                          context,
+                          titulo: 'Confirmar renovación',
+                          mensaje:
+                              '¿Está seguro de que desea renovar la estancia '
+                              'de la habitación ${widget.habitacion.numero}?',
+                          textoConfirmar: 'Sí, renovar',
+                        );
+                        if (!mounted || !ok) return;
+                        await _renovarEstancia();
+                      },
               ),
             FilledButton.icon(
               icon: const Icon(Icons.logout),
               label: const Text('Check-out'),
               onPressed: _cargando
                   ? null
-                  : () => _ejecutar(() =>
-                      widget.repo.realizarCheckOut(r.id, habitacionId: hab.id)),
+                  : () async {
+                      final ok = await showDialogoConfirmacion(
+                        context,
+                        titulo: 'Confirmar check-out',
+                        mensaje:
+                            '¿Está seguro de que desea hacer check-out de '
+                            'la habitación ${widget.habitacion.numero}?',
+                        textoConfirmar: 'Sí, hacer check-out',
+                        colorConfirmar: scheme.error,
+                      );
+                      if (!mounted || !ok) return;
+                      await _ejecutar(() => widget.repo.realizarCheckOut(
+                            r.id,
+                            habitacionId: hab.id,
+                          ));
+                    },
             ),
             TextButton.icon(
               icon: const Icon(Icons.undo, size: 18),
               label: const Text('Anular check-in'),
               style: TextButton.styleFrom(foregroundColor: scheme.error),
-              onPressed: _cargando ? null : _anularCheckIn,
+              onPressed: _cargando
+                  ? null
+                  : () async {
+                      final ok = await showDialogoConfirmacion(
+                        context,
+                        titulo: 'Confirmar anulación de check-in',
+                        mensaje:
+                            '¿Está seguro de que desea anular el check-in de '
+                            'la habitación ${widget.habitacion.numero}? Se '
+                            'revertirán los cargos y pagos aplicados.',
+                        textoConfirmar: 'Sí, anular',
+                        colorConfirmar: scheme.error,
+                      );
+                      if (!mounted || !ok) return;
+                      await _anularCheckIn();
+                    },
             ),
           ],
           if (r.estado == HostelReservaEstado.reservada)
