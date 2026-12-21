@@ -261,29 +261,16 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
         ),
         const SizedBox(height: 10),
         // Grid de métodos y formulario del método abierto se alternan con una
-        // transición suave: al seleccionar un método el grid se desliza un poco
-        // hacia la izquierda mientras se desvanece y aparece el formulario;
-        // al agregar o cerrar el cobro el grid regresa igual de suave.
+        // transición suave: al seleccionar un método el grid se desvanece y
+        // aparece el formulario; al agregar o cerrar el cobro el grid regresa
+        // igual de suave. Solo fundido (sin desplazamiento) para evitar saltos
+        // visuales; la duración y curva están pensadas para que se vea natural.
         AnimatedSwitcher(
-          duration: const Duration(milliseconds: 400),
-          switchInCurve: Curves.easeInOut,
-          switchOutCurve: Curves.easeInOut,
-          transitionBuilder: (child, animation) {
-            final isGrid = child.key == const Key('pago_grid_metodos');
-            final showingForm = _codigoAbierto != null;
-            final isEntering =
-                (isGrid && !showingForm) || (!isGrid && showingForm);
-            return FadeTransition(
-              opacity: animation,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: isEntering ? const Offset(0.25, 0) : Offset.zero,
-                  end: isEntering ? Offset.zero : const Offset(-0.25, 0),
-                ).animate(animation),
-                child: child,
-              ),
-            );
-          },
+          duration: const Duration(milliseconds: 250),
+          switchInCurve: Curves.easeInOutCubic,
+          switchOutCurve: Curves.easeInOutCubic,
+          transitionBuilder: (child, animation) =>
+              FadeTransition(opacity: animation, child: child),
           child: _codigoAbierto == null
               ? SizedBox(
                   key: const Key('pago_grid_metodos'),
@@ -309,7 +296,8 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
                               height: 88,
                               child: MetodoTile(
                                 metodo: metodo,
-                                seleccionado: _codigoAbierto == metodo.codigo,
+                                seleccionado:
+                                    _codigoAbierto == metodo.codigo,
                                 tasa: widget.tasa,
                                 onTap: () => _abrirFormulario(metodo),
                               ),
