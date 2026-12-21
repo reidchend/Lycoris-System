@@ -192,8 +192,6 @@ void main() {
       ),
     );
     expect(botonSinCobro.onPressed, isNull);
-    expect(
-        find.byKey(const Key('pagar_cuenta_aviso_sin_cobro')), findsOneWidget);
 
     // Se agrega un cobro de efectivo por el total (25).
     await tester.tap(find.text('Efectivo \$'));
@@ -210,7 +208,6 @@ void main() {
       ),
     );
     expect(botonConCobro.onPressed, isNotNull);
-    expect(find.byKey(const Key('pagar_cuenta_aviso_sin_cobro')), findsNothing);
 
     // Confirmar registra el pago por el total, aplicado a la deuda elegida.
     await tester.tap(find.text('Confirmar pago'));

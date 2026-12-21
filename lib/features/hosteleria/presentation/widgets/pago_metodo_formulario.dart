@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/utils/formato_moneda.dart';
 import '../../data/metodo_pago_models.dart';
 import 'metodo_pago_visual.dart';
 
@@ -40,7 +39,6 @@ class PagoMetodoFormulario extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final color = MetodoPagoVisual.color(metodo.codigo);
-    final conversion = _conversionTexto;
     final hayCamposDatos =
         metodo.requisitos.any((r) => MetodoPagoRequisito.esDato(r));
     return Container(
@@ -136,8 +134,6 @@ class PagoMetodoFormulario extends StatelessWidget {
               hintText: '0.00',
               prefixText: metodo.esBs && entradaBs ? 'Bs ' : r'$ ',
               border: const OutlineInputBorder(),
-              helperText: conversion,
-              helperMaxLines: 2,
             ),
             onSubmitted: (_) {
               if (hayCamposDatos) {
@@ -220,26 +216,6 @@ class PagoMetodoFormulario extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  String get _conversionTexto {
-    final monto =
-        double.tryParse(montoCtrl.text.trim().replaceAll(',', '.')) ?? 0;
-    if (monto <= 0) return 'El importe se verá en USD y Bs.';
-    if (metodo.esBs) {
-      if (tasa <= 0) return 'Falta configurar la tasa de cambio.';
-      if (entradaBs) {
-        return '≈ ${formatoMoneda(monto / tasa)} · '
-            'tasa ${formatoTasa(tasa)} Bs/\$';
-      }
-      return '≈ Bs ${formatoBolivares(monto * tasa)} · '
-          'tasa ${formatoTasa(tasa)} Bs/\$';
-    }
-    if (tasa > 0) {
-      return '≈ Bs ${formatoBolivares(monto * tasa)} · '
-          'tasa ${formatoTasa(tasa)} Bs/\$';
-    }
-    return 'Los métodos en Bs necesitan la tasa de cambio.';
   }
 
   TextInputType _teclado(String requisito) => switch (requisito) {

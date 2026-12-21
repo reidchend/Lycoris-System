@@ -35,8 +35,7 @@ class PagoMultiForm extends StatefulWidget {
     this.onEditarTasa,
     this.tasaActualizadaEn = '',
     this.titulo = '¿Cómo paga el cliente?',
-    this.subtitulo =
-        'Toque un método para cargar el formulario. Puede combinar varios.',
+    this.subtitulo,
     this.mostrarLineasYResumen = true,
   });
 
@@ -59,7 +58,7 @@ class PagoMultiForm extends StatefulWidget {
   final VoidCallback? onEditarTasa;
 
   final String titulo;
-  final String subtitulo;
+  final String? subtitulo;
 
   /// Si es false, no muestra la lista de cobros ni el resumen de totales.
   /// Útil cuando el padre los renderiza en otro panel (ej. columna izquierda).
@@ -247,11 +246,13 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
           widget.titulo,
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
         ),
-        const SizedBox(height: 2),
-        Text(
-          widget.subtitulo,
-          style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
-        ),
+        if (widget.subtitulo != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            widget.subtitulo!,
+            style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+          ),
+        ],
         const SizedBox(height: 10),
         PagoTasaBanner(
           tasa: widget.tasa,

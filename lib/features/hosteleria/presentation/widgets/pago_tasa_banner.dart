@@ -4,6 +4,9 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formato_moneda.dart';
 
 /// Aviso con la tasa vigente (o su ausencia) y acceso rápido para editarla.
+///
+/// Diseñado para que la tasa destaque y el usuario no pueda pasarla por alto
+/// cuando haya métodos en bolívares.
 class PagoTasaBanner extends StatelessWidget {
   const PagoTasaBanner({
     super.key,
@@ -23,8 +26,7 @@ class PagoTasaBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final sinTasa = tasa <= 0;
-    final color =
-        sinTasa ? appColor(context, 'warning') : scheme.onSurfaceVariant;
+    final color = sinTasa ? appColor(context, 'warning') : scheme.primary;
     final fecha = DateTime.tryParse(tasaActualizadaEn);
     final fechaTexto = fecha == null
         ? ''
@@ -33,31 +35,65 @@ class PagoTasaBanner extends StatelessWidget {
             '${fecha.hour.toString().padLeft(2, '0')}:'
             '${fecha.minute.toString().padLeft(2, '0')}';
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: 0.30)),
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(Icons.currency_exchange, size: 17, color: color),
-          const SizedBox(width: 8),
+          Icon(Icons.currency_exchange, size: 20, color: color),
+          const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              sinTasa
-                  ? 'Tasa sin configurar: los métodos en Bs están bloqueados.'
-                  : 'Tasa: Bs ${formatoTasa(tasa)} por \$$fechaTexto · '
-                      'los montos se muestran en USD y Bs.',
-              style: TextStyle(fontSize: 11.5, color: color),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  sinTasa
+                      ? 'Tasa de cambio sin configurar'
+                      : 'Tasa: Bs ${formatoTasa(tasa)} por \$',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+                if (!sinTasa) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    'los montos se muestran en USD y Bs$fechaTexto.',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                if (sinTasa) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    'Los métodos en Bs quedan bloqueados hasta configurarla.',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           if (onEditarTasa != null)
-            TextButton(
+            FilledButton(
               onPressed: onEditarTasa,
-              style: TextButton.styleFrom(
+              style: ButtonStyle(
                 visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: WidgetStateProperty.all(
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+                backgroundColor: WidgetStateProperty.all(
+                    color.withValues(alpha: 0.20)),
+                foregroundColor: WidgetStateProperty.all(color),
               ),
               child: Text(sinTasa ? 'Configurar' : 'Cambiar'),
             ),

@@ -66,7 +66,6 @@ void main() {
     await tester.enterText(campos.at(3), 'Banesco');
     await tester.enterText(campos.at(4), 'V-12345678');
     await tester.pump();
-    expect(find.textContaining('≈ 15,00'), findsOneWidget);
     await tester.tap(find.text('Agregar cobro'));
     await tester.pumpAndSettle();
 
@@ -75,6 +74,5 @@ void main() {
     expect(lineas.last.montoOriginal, 547.50);
     expect(lineas.last.montoUsd, closeTo(15, 0.01));
     expect(lineas.last.datos[MetodoPagoRequisito.referencia], '123456');
-    expect(find.textContaining('Cobro completo'), findsOneWidget);
   });
 }

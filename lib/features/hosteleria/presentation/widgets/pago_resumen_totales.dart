@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formato_moneda.dart';
 
-/// Totales del panel de cobro: a cubrir, saldo a favor aplicado, cobros
-/// agregados y restante/sobra, con el mensaje de estado del cobro.
+/// Totales del panel de cobro: a cubrir, cobros agregados y restante/sobra,
+/// con el estado del cobro. Diseñado para que importe, cobros y restante
+/// sean lo primero que el usuario vea.
 class PagoResumenTotales extends StatelessWidget {
   const PagoResumenTotales({
     super.key,
@@ -28,10 +29,13 @@ class PagoResumenTotales extends StatelessWidget {
   final double restante;
   final double sobra;
 
+  /// El cobro está completo cuando no falta nada por pagar.
+  bool get cubierto => restante <= 0.005;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final cubierto = restante <= 0.005;
+    final cubierto = this.cubierto;
     late final IconData icono;
     late final Color color;
     late final String texto;
@@ -39,55 +43,74 @@ class PagoResumenTotales extends StatelessWidget {
       (icono, color, texto) = (
         Icons.check_circle_outline,
         appColor(context, 'success'),
-        'No se necesita cobro: el saldo a favor cubre la deuda.',
+        'No se necesita cobro.',
       );
     } else if (cubierto && sobra > 0.005) {
       (icono, color, texto) = (
         Icons.account_balance_wallet_outlined,
-        appColor(context, 'info'),
-        'Sobra ${formatoMoneda(sobra)}. Quedará como saldo a favor.',
+        appColor(context, 'success'),
+        'Sobra ${formatoMoneda(sobra)} a favor del cliente.',
       );
     } else if (cubierto) {
       (icono, color, texto) = (
         Icons.check_circle_outline,
         appColor(context, 'success'),
-        'Cobro completo. La deuda seleccionada queda saldada.',
+        'Deuda seleccionada saldada.',
       );
     } else if (totalCobros <= 0.005) {
       (icono, color, texto) = (
         Icons.info_outline,
         scheme.onSurfaceVariant,
-        'Agregue uno o varios cobros para cubrir la deuda.',
+        'Sin cobros agregados todavía.',
       );
     } else {
       (icono, color, texto) = (
         Icons.warning_amber_outlined,
         appColor(context, 'warning'),
-        'Faltan ${formatoMoneda(restante)}. Quedarán como deuda.',
+        'Faltan ${formatoMoneda(restante)} por cubrir.',
       );
     }
 
     return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Bloque de totales: el más visible del panel.
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerHighest.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
+            border:
+                Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
           ),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _filaTotal(context, 'Total a cubrir', formatoMoneda(total)),
-              if (credito > 0.005)
+              _filaTotal(context, 'Total a cubrir', formatoMoneda(total),
+                  color: scheme.primary, bold: true),
+              if (credito > 0.005) ...[
+                const SizedBox(height: 6),
                 _filaTotal(
                   context,
                   'Saldo a favor aplicado',
                   '- ${formatoMoneda(credito)}',
                   color: appColor(context, 'success'),
+                  bold: true,
                 ),
-              if (totalCobros > 0)
+              ],
+              if (totalCobros > 0) ...[
+                const SizedBox(height: 6),
                 _filaTotal(
-                    context, 'Cobros agregados', formatoMoneda(totalCobros)),
+                  context,
+                  'Cobros agregados',
+                  formatoMoneda(totalCobros),
+                  color: appColor(context, 'accent'),
+                  bold: true,
+                ),
+              ],
+              const SizedBox(height: 8),
               _filaTotal(
                 context,
                 restante < 0 ? 'Sobra' : 'Restante',
@@ -99,23 +122,26 @@ class PagoResumenTotales extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
+        // Estado del cobro, más compacto y sutil.
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(11),
+          padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             color: color.withValues(alpha: 0.10),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: color.withValues(alpha: 0.35)),
+            border: Border.all(color: color.withValues(alpha: 0.30)),
           ),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icono, size: 18, color: color),
-              const SizedBox(width: 8),
-              Expanded(
+              Icon(icono, size: 16, color: color),
+              const SizedBox(width: 6),
+              Flexible(
                 child: Text(
                   texto,
-                  style: TextStyle(color: color, fontSize: 12.5),
+                  style: TextStyle(color: color, fontSize: 11.5),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
@@ -133,30 +159,27 @@ class PagoResumenTotales extends StatelessWidget {
     bool bold = false,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                color: scheme.onSurfaceVariant,
-                fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            color: scheme.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
           ),
-          Text(
-            valor,
-            style: TextStyle(
-              fontSize: bold ? 14 : 12.5,
-              fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
-              color: color ?? scheme.onSurface,
-            ),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          valor,
+          style: TextStyle(
+            fontSize: bold ? 15 : 13,
+            fontWeight: bold ? FontWeight.w800 : FontWeight.w700,
+            color: color ?? scheme.onSurface,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

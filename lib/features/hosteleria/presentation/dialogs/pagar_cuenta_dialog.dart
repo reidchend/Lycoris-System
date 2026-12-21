@@ -300,15 +300,6 @@ class _PagarCuentasDialogState extends State<PagarCuentasDialog> {
           onEditarTasa: _editarTasa,
           mostrarLineasYResumen: false,
         ),
-        if (!puedePagar && _error.isEmpty) ...[
-          const SizedBox(height: 8),
-          Text(
-            'Agregue un cobro o use saldo a favor para habilitar '
-            '«Confirmar pago».',
-            key: const Key('pagar_cuenta_aviso_sin_cobro'),
-            style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
-          ),
-        ],
         if (_error.isNotEmpty) ...[
           const SizedBox(height: 10),
           SelectableText(

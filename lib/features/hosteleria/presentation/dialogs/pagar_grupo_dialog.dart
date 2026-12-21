@@ -310,14 +310,6 @@ class _PagarGrupoDialogState extends State<_PagarGrupoDialog> {
           onEditarTasa: _editarTasa,
           mostrarLineasYResumen: false,
         ),
-        if (!puedeCobrar && _error.isEmpty) ...[
-          const SizedBox(height: 8),
-          Text(
-            'Agregue un cobro para habilitar «Confirmar cobro».',
-            key: const Key('pagar_grupo_aviso_sin_cobro'),
-            style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
-          ),
-        ],
         if (_error.isNotEmpty) ...[
           const SizedBox(height: 10),
           SelectableText(
