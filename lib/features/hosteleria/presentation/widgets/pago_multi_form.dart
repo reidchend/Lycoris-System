@@ -280,14 +280,14 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
         ),
         const SizedBox(height: 10),
         // Grid de métodos y formulario del método abierto se alternan con una
-        // transición suave: al seleccionar un método el grid se desvanece y
-        // aparece el formulario; al agregar o cerrar el cobro el grid regresa
-        // igual de suave. Solo fundido (sin desplazamiento) para evitar saltos
-        // visuales; la duración y curva están pensadas para que se vea natural.
+        // transición orgánica: al entrar, el contenido sube ligeramente desde
+        // abajo mientras crece y se muestra; al salir, se hunde y se desvanece.
+        // Las curvas expo dan una entrada rápida y un final suave, que se
+        // percibe más natural que un simple fundido.
         AnimatedSwitcher(
-          duration: const Duration(milliseconds: 300),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
+          duration: const Duration(milliseconds: 350),
+          switchInCurve: Curves.easeOutExpo,
+          switchOutCurve: Curves.easeInExpo,
           transitionBuilder: (child, animation) {
             final isGrid = child.key == const Key('pago_grid_metodos');
             final showingForm = _codigoAbierto != null;
@@ -303,17 +303,28 @@ class _PagoMultiFormState extends State<PagoMultiForm> {
                   curve: Curves.easeInOutCubic,
                 ),
               ),
-              child: ScaleTransition(
-                scale: Tween<double>(
-                  begin: isEntering ? 0.94 : 1.0,
-                  end: isEntering ? 1.0 : 0.94,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: isEntering ? const Offset(0, 0.08) : Offset.zero,
+                  end: isEntering ? Offset.zero : const Offset(0, 0.08),
                 ).animate(
                   CurvedAnimation(
                     parent: animation,
                     curve: Curves.easeInOutCubic,
                   ),
                 ),
-                child: child,
+                child: ScaleTransition(
+                  scale: Tween<double>(
+                    begin: isEntering ? 0.96 : 1.0,
+                    end: isEntering ? 1.0 : 0.96,
+                  ).animate(
+                    CurvedAnimation(
+                      parent: animation,
+                      curve: Curves.easeInOutCubic,
+                    ),
+                  ),
+                  child: child,
+                ),
               ),
             );
           },
