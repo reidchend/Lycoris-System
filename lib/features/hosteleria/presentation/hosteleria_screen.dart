@@ -409,6 +409,7 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
       onMoverReserva: (reserva, destino) =>
           _moverReserva(context, ref, reserva, destino),
       deudaPorReserva: estado.deudaPorReserva,
+      saldoAFavorPorReserva: estado.saldoAFavorPorReserva,
       habitacionesConConsumo:
           consumoPos.maybeWhen(data: (s) => s, orElse: () => const <int>{}),
     );

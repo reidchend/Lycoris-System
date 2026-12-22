@@ -22,6 +22,7 @@ class HabitacionTile extends StatefulWidget {
     required this.onCambiarEstado,
     required this.onVerCuentas,
     this.deudaPendiente,
+    this.saldoAFavor,
     this.consumoPos = false,
   });
 
@@ -35,6 +36,10 @@ class HabitacionTile extends StatefulWidget {
 
   /// Monto pendiente de cobro, si la estancia tiene una deuda abierta.
   final double? deudaPendiente;
+
+  /// Saldo a favor pendiente del huésped de esta estancia, para mostrar en la
+  /// tarjeta de forma paralela a la deuda.
+  final double? saldoAFavor;
 
   /// Hay una comanda POS abierta para esta habitación: el huésped está
   /// consumiendo en el restaurante.
@@ -113,6 +118,7 @@ class _HabitacionTileState extends State<HabitacionTile> {
 
     final tieneDeuda = widget.deudaPendiente != null;
     final colorDeuda = appColor(context, 'deuda');
+    final colorFavor = appColor(context, 'success');
     final tinta = scheme.onSurface;
     final tintaSuave = scheme.onSurfaceVariant;
 
@@ -277,6 +283,30 @@ class _HabitacionTileState extends State<HabitacionTile> {
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
                                   color: Colors.redAccent,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      if (widget.saldoAFavor != null) ...[
+                        const SizedBox(height: 5),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.account_balance_wallet_outlined,
+                                size: 12, color: colorFavor),
+                            const SizedBox(width: 3),
+                            Flexible(
+                              child: Text(
+                                formatoMoneda(widget.saldoAFavor!),
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.green,
                                 ),
                               ),
                             ),

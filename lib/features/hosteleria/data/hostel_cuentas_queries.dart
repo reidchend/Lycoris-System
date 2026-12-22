@@ -162,6 +162,24 @@ class HostelCuentasQueries {
     ];
   }
 
+  /// Montos pendientes de saldo a favor por reserva, para mostrar en la
+  /// tarjeta de habitación de forma paralela a la deuda.
+  Future<Map<int, double>> saldoAFavorPorReserva() async {
+    final rows = await _db.executeSql(
+      'SELECT reserva_id, SUM(COALESCE(monto_pendiente, monto)) AS total '
+      'FROM hosteleria_cuentas '
+      "WHERE reserva_id IS NOT NULL AND tipo = 'favor' "
+      "AND estado = 'pendiente' "
+      'GROUP BY reserva_id',
+    );
+    return {
+      for (final r in rows)
+        if (r['reserva_id'] is int &&
+            ((r['total'] as num?)?.toDouble() ?? 0) > 0.005)
+          r['reserva_id'] as int: (r['total'] as num).toDouble(),
+    };
+  }
+
   /// Montos pendientes de deuda por reserva, para pintar la casilla en amarillo.
   /// Los saldos a favor del cliente se administran en la cuenta única, no se
   /// descuentan aquí para no ocultar una deuda aún no aplicada.

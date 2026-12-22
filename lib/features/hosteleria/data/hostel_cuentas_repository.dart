@@ -76,6 +76,11 @@ class HostelCuentasRepository {
   Future<Map<int, double>> deudaPendientePorReserva() =>
       _consultas.deudaPendientePorReserva();
 
+  /// Montos pendientes de saldo a favor por reserva, para mostrar en la
+  /// tarjeta de habitación de forma paralela a la deuda.
+  Future<Map<int, double>> saldoAFavorPorReserva() =>
+      _consultas.saldoAFavorPorReserva();
+
   /// Agrega una deuda o un saldo a favor escrito manualmente.
   Future<int> agregar({
     required int huespedId,
