@@ -10,7 +10,7 @@
 
   const S = {
     config: null, catalogo: null, mesas: [], habitaciones: [],
-    catId: 'all', cart: [], metodo: 'pv_caja', pagoMovilIdx: 0,
+    catId: 'all', catKind: 'all', subId: null, cart: [], metodo: 'pv_caja', pagoMovilIdx: 0,
     pedidoId: null, poll: null,
   };
 
@@ -49,42 +49,191 @@
     $('barCount').textContent = cartCount() + (cartCount() === 1 ? ' producto' : ' productos');
   }
 
-  function catsDisponibles() {
-    const c = S.catalogo; if (!c) return [];
-    const idsConItems = new Set();
-    c.productos.forEach(p => idsConItems.add(p.categoria_id));
-    c.platos.forEach(p => idsConItems.add(p.categoria_id));
-    // subcategorias heredan categoria_padre
-    const subToPadre = new Map(c.subcategorias.map(s => [s.id, s.categoria_padre_id]));
-    c.platos.forEach(p => { const padre = subToPadre.get(p.categoria_id); if (padre) idsConItems.add(padre); });
-    return c.categorias.filter(x => idsConItems.has(x.id));
+  function subPadrePosId(sub) {
+    return sub.pos_categoria_padre_id || sub.categoria_padre_id || null;
   }
 
-  function itemsDeCategoria(catId) {
+  function catsDisponibles() {
     const c = S.catalogo; if (!c) return [];
-    if (catId === 'all') {
-      return [...c.productos, ...c.platos];
+    // Categorías POS visibles + categorías de platos raíz (sin padre)
+    const pos = c.categorias.map(x => ({...x, _kind:'pos'}));
+    const platosRaiz = c.subcategorias
+      .filter(s => !s.plato_categoria_padre_id && !subPadrePosId(s))
+      .map(s => ({ id: 'sc:'+s.id, _subId: s.id, nombre: s.nombre, color: s.color, _kind:'plato_raiz' }));
+    return [...pos, ...platosRaiz];
+  }
+
+  function subsDeCategoriaPos(catPosId) {
+    const c = S.catalogo; if (!c) return [];
+    // subcategorías raíz de esta categoría POS
+    return c.subcategorias.filter(s => !s.plato_categoria_padre_id && subPadrePosId(s) === catPosId);
+  }
+
+  function subsHijas(subId) {
+    const c = S.catalogo; if (!c) return [];
+    return c.subcategorias.filter(s => s.plato_categoria_padre_id === subId);
+  }
+
+  function platosDeSubArbol(subId) {
+    const c = S.catalogo; if (!c) return [];
+    return platosDeSubArbolFiltrado(subId, c.platos);
+  }
+
+  function platosDeSubArbolFiltrado(subId, platos) {
+    const c = S.catalogo; if (!c) return [];
+    const ids = new Set([subId]);
+    const stack = [subId];
+    while (stack.length) {
+      const cur = stack.pop();
+      subsHijas(cur).forEach(ch => { if (!ids.has(ch.id)) { ids.add(ch.id); stack.push(ch.id); } });
     }
-    const subIds = new Set(c.subcategorias.filter(s => s.categoria_padre_id === catId).map(s => s.id));
-    const match = (it) => it.categoria_id === catId || subIds.has(it.categoria_id);
-    return [...c.productos.filter(match), ...c.platos.filter(match)];
+    return platos.filter(p => ids.has(p.categoria_id));
+  }
+
+  function platosMenu() {
+    const c = S.catalogo; if (!c) return [];
+    // excluir contornos del listado principal (se eligen dentro del plato)
+    return c.platos.filter(p => !p.es_contorno);
+  }
+
+  function itemsDeVista() {
+    const c = S.catalogo; if (!c) return [];
+    const platos = platosMenu();
+    if (S.catId === 'all') return [...c.productos, ...platos];
+    const subs = subsDeCategoriaPos(S.catId);
+    if (S.subId) return platosDeSubArbolFiltrado(S.subId, platos);
+    // categoría POS seleccionada, sin sub seleccionada: mostrar productos directos + platos de todos sus subs
+    const prods = c.productos.filter(p => p.categoria_id === S.catId);
+    const subIdsRaiz = subs.map(s => s.id);
+    let platosOut = [];
+    if (subIdsRaiz.length) {
+      const all = new Set();
+      subIdsRaiz.forEach(id => platosDeSubArbolFiltrado(id, platos).forEach(p => all.add(p.id)));
+      platosOut = platos.filter(p => all.has(p.id));
+    } else {
+      platosOut = platos.filter(p => p.categoria_id === S.catId);
+    }
+    return [...prods, ...platosOut];
   }
 
   function renderCats() {
     const el = $('cats');
     const cats = catsDisponibles();
-    const all = [{id:'all', nombre:'Todo'}, ...cats];
-    el.innerHTML = all.map(c => `<button class="cat ${S.catId===c.id?'active':''}" data-id="${c.id}">${esc(c.nombre)}</button>`).join('');
+    const all = [{id:'all', nombre:'Todo', _kind:'all'}, ...cats];
+    el.innerHTML = all.map(c => {
+      const active = S.catId === c.id;
+      return `<button class="cat ${active?'active':''}" data-id="${esc(String(c.id))}" data-kind="${c._kind||'pos'}">${esc(c.nombre)}</button>`;
+    }).join('');
     el.querySelectorAll('.cat').forEach(b => b.addEventListener('click', () => {
-      S.catId = b.dataset.id === 'all' ? 'all' : Number(b.dataset.id);
-      renderCats(); renderGrid();
+      const kind = b.dataset.kind;
+      const raw = b.dataset.id;
+      if (raw === 'all') { S.catId = 'all'; S.subId = null; S.catKind = 'all'; }
+      else if (kind === 'plato_raiz') { S.catId = raw; S.subId = Number(raw.replace('sc:','')); S.catKind = 'plato_raiz'; }
+      else { S.catId = Number(raw); S.subId = null; S.catKind = 'pos'; }
+      renderCats(); renderSubCats(); renderGrid();
+    }));
+    renderSubCats();
+  }
+
+  function renderSubCats() {
+    let el = document.getElementById('subcats');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'subcats';
+      el.className = 'cats';
+      const cats = $('cats');
+      cats.parentNode.insertBefore(el, cats.nextSibling);
+    }
+    if (S.catId === 'all') { el.innerHTML = ''; el.classList.add('hidden'); return; }
+
+    // modo categoría de platos raíz (sin padre POS)
+    if (S.catKind === 'plato_raiz') {
+      const raizId = Number(String(S.catId).replace('sc:',''));
+      const nivel1 = subsHijas(raizId);
+      if (!nivel1.length) { el.innerHTML = ''; el.classList.add('hidden'); return; }
+      let nivel = nivel1;
+      let parentId = raizId; // "Todos" significa todo el árbol de la raíz
+      if (S.subId && S.subId !== raizId) {
+        const hijos = subsHijas(S.subId);
+        if (hijos.length) { nivel = hijos; parentId = S.subId; }
+        else {
+          const c = S.catalogo;
+          const sel = c.subcategorias.find(s => s.id === S.subId);
+          if (sel && sel.plato_categoria_padre_id) {
+            nivel = subsHijas(sel.plato_categoria_padre_id);
+            parentId = sel.plato_categoria_padre_id;
+          }
+        }
+      }
+      el.classList.remove('hidden');
+      const canBack = (S.subId && S.subId !== raizId);
+      const back = canBack ? `<button class="cat" data-sid="__back__" style="font-size:12px;padding:6px 12px">←</button>` : '';
+      const todosVal = String(parentId);
+      const chips = [{id: todosVal, nombre:'Todos', _isTodos:true}, ...nivel.map(s=>({id:String(s.id), nombre:s.nombre, _isTodos:false}))];
+      el.innerHTML = back + chips.map(s => {
+        const active = s._isTodos ? (S.subId === parentId) : (S.subId === Number(s.id));
+        return `<button class="cat ${active?'active':''}" data-sid="${esc(s.id)}" style="font-size:12px;padding:6px 12px">${esc(s.nombre)}</button>`;
+      }).join('');
+      el.querySelectorAll('[data-sid]').forEach(b => b.addEventListener('click', () => {
+        const v = b.dataset.sid;
+        if (v === '__back__') {
+          const c = S.catalogo;
+          const cur = c.subcategorias.find(s => s.id === S.subId);
+          const up = cur && cur.plato_categoria_padre_id ? cur.plato_categoria_padre_id : raizId;
+          S.subId = up;
+        } else {
+          S.subId = Number(v);
+        }
+        renderSubCats(); renderGrid();
+      }));
+      return;
+    }
+
+    // modo categoría POS (con subcategorías ligadas)
+    const raiz = subsDeCategoriaPos(S.catId);
+    if (!raiz.length) { el.innerHTML = ''; el.classList.add('hidden'); return; }
+    let nivel = raiz;
+    let parentId = null;
+    if (S.subId) {
+      const hijos = subsHijas(S.subId);
+      if (hijos.length) { nivel = hijos; parentId = S.subId; }
+      else {
+        const c = S.catalogo;
+        const sel = c.subcategorias.find(s => s.id === S.subId);
+        if (sel && sel.plato_categoria_padre_id) {
+          nivel = subsHijas(sel.plato_categoria_padre_id);
+          parentId = sel.plato_categoria_padre_id;
+        } else {
+          nivel = raiz; parentId = null;
+        }
+      }
+    }
+    el.classList.remove('hidden');
+    const back = parentId ? `<button class="cat" data-sid="__back__" style="font-size:12px;padding:6px 12px">←</button>` : '';
+    const todosLabel = parentId ? 'Todos aquí' : 'Todos';
+    const todosVal = parentId ? String(parentId) : '';
+    const all = [{id: todosVal, nombre: todosLabel, _isTodos:true}, ...nivel.map(s=>({id:String(s.id), nombre:s.nombre, _isTodos:false}))];
+    el.innerHTML = back + all.map(s => {
+      const active = s._isTodos ? (S.subId === (parentId ?? null)) : (S.subId === Number(s.id));
+      return `<button class="cat ${active?'active':''}" data-sid="${esc(s.id)}" style="font-size:12px;padding:6px 12px">${esc(s.nombre)}</button>`;
+    }).join('');
+    el.querySelectorAll('[data-sid]').forEach(b => b.addEventListener('click', () => {
+      const v = b.dataset.sid;
+      if (v === '__back__') {
+        const c = S.catalogo;
+        const cur = c.subcategorias.find(s => s.id === S.subId);
+        S.subId = (cur && cur.plato_categoria_padre_id) ? cur.plato_categoria_padre_id : null;
+      } else {
+        S.subId = v === '' ? null : Number(v);
+      }
+      renderSubCats(); renderGrid();
     }));
   }
 
   function esc(s){ return String(s??'').replace(/[&<>"]/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[m])); }
 
   function renderGrid() {
-    const items = itemsDeCategoria(S.catId);
+    const items = itemsDeVista();
     $('emptyCat').classList.toggle('hidden', items.length !== 0);
     $('grid').innerHTML = items.map(it => `
       <div class="card">
