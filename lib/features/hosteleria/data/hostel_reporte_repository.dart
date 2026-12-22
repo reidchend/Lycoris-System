@@ -381,8 +381,11 @@ class HostelReporteRepository {
     final acompanantesPorReserva = <int, List<AcompananteReporte>>{};
     if (reservasIds.isNotEmpty) {
       final listaIds = reservasIds.toList();
-      final placeholders = listaIds.map((e) => '\$e').join(', ');
-      final params = [_fechaSql(desde), _fechaSql(hasta), ...listaIds];
+      // Placeholders estilo PostgreSQL ($1, $2, ...); el backend SQLite los
+      // traduce a '?'. Usar '$e' dejaba literales inválidos en el SQL.
+      final placeholders =
+          List.generate(listaIds.length, (i) => '\$${i + 1}').join(', ');
+      final params = listaIds;
 
       final acompanantes = await _db.executeSql('''
         SELECT p.reserva_id,
@@ -418,8 +421,11 @@ class HostelReporteRepository {
     final vehiculosPorReserva = <int, List<VehiculoReporte>>{};
     if (reservasIds.isNotEmpty) {
       final listaIds = reservasIds.toList();
-      final placeholders = listaIds.map((e) => '\$e').join(', ');
-      final params = [_fechaSql(desde), _fechaSql(hasta), ...listaIds];
+      // Placeholders estilo PostgreSQL ($1, $2, ...); el backend SQLite los
+      // traduce a '?'. Usar '$e' dejaba literales inválidos en el SQL.
+      final placeholders =
+          List.generate(listaIds.length, (i) => '\$${i + 1}').join(', ');
+      final params = listaIds;
 
       final vehiculos = await _db.executeSql('''
         SELECT reserva_id, placa, modelo
