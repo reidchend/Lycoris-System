@@ -41,10 +41,8 @@ class _HuespedesDiariosReportScreenState
           PopupMenuButton<ReporteRango>(
             tooltip: 'Rango predefinido',
             icon: const Icon(Icons.date_range),
-            onSelected: (r) {
-              ref.read(hostelReporteRangoProvider.notifier).state = r;
-              ref.read(hostelHuespedesDiariosProvider.notifier).recargar();
-            },
+            onSelected: (r) =>
+                ref.read(hostelReporteRangoProvider.notifier).state = r,
             itemBuilder: (context) => [
               const PopupMenuItem(
                 value: null,
@@ -123,8 +121,7 @@ class _HuespedesDiariosReportScreenState
           const SizedBox(width: 8),
           IconButton(
             tooltip: 'Actualizar',
-            onPressed: () =>
-                ref.read(hostelHuespedesDiariosProvider.notifier).recargar(),
+            onPressed: () => ref.invalidate(hostelHuespedesDiariosProvider),
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -172,8 +169,7 @@ class _HuespedesDiariosReportScreenState
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
-                onPressed: () =>
-                    ref.read(hostelHuespedesDiariosProvider.notifier).recargar(),
+                onPressed: () => ref.invalidate(hostelHuespedesDiariosProvider),
                 icon: const Icon(Icons.refresh),
                 label: const Text('Reintentar'),
               ),
@@ -753,7 +749,6 @@ class _HuespedesDiariosReportScreenState
     if (resultado != null && mounted) {
       ref.read(hostelReporteRangoProvider.notifier).state =
           ReporteRango(desde: resultado.start, hasta: resultado.end);
-      ref.read(hostelHuespedesDiariosProvider.notifier).recargar();
     }
   }
 

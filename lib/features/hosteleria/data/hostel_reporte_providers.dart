@@ -147,51 +147,16 @@ final hostelIngresosPorGrupoProvider =
 
 /// Huéspedes diarios (check-ins, check-outs, en casa) con todos sus datos.
 ///
-/// Usa un [Notifier] en lugar de [FutureProvider.autoDispose] para evitar que
-/// el estado se destruya y se recree cada vez que cambian las dependencias
-/// (lo que causaba el "titileo" de la lista). El rango se gestiona internamente
-/// y solo se recarga cuando el usuario lo pide explícitamente.
-class HostelHuespedesDiariosNotifier
-    extends Notifier<AsyncValue<List<HuespedDiario>>> {
-  @override
-  AsyncValue<List<HuespedDiario>> build() {
-    // Suscribirse al rango para que build() se re-ejecute cuando cambie.
-    final rango = ref.watch(hostelReporteRangoProvider);
-    // Se dispara la carga de forma asíncrona; el estado inicial es loading.
-    _cargar(rango);
-    return const AsyncValue.loading();
-  }
-
-  /// Carga los datos con el rango dado y actualiza el estado.
-  Future<void> _cargar(ReporteRango rango) async {
-    final repo = ref.watch(hostelReporteRepoProvider);
-    if (repo == null) {
-      state = const AsyncValue.data([]);
-      return;
-    }
-    try {
-      final datos = await repo.huespedesDiarios(
-        desde: rango.desde,
-        hasta: rango.hasta,
-      );
-      state = AsyncValue.data(datos);
-    } catch (e, st) {
-      state = AsyncValue.error(e, st);
-    }
-  }
-
-  /// Recarga con el rango actual del provider.
-  Future<void> recargar() async {
-    final rango = ref.read(hostelReporteRangoProvider);
-    state = const AsyncValue.loading();
-    await _cargar(rango);
-  }
-}
-
+/// FutureProvider.autoDispose simple: se recarga solo cuando cambian el
+/// rango de fechas o el backend de base de datos. Sin estado intermedio que
+/// cause titileo.
 final hostelHuespedesDiariosProvider =
-    NotifierProvider<HostelHuespedesDiariosNotifier, AsyncValue<List<HuespedDiario>>>(
-  HostelHuespedesDiariosNotifier.new,
-);
+    FutureProvider.autoDispose<List<HuespedDiario>>((ref) async {
+  final repo = ref.watch(hostelReporteRepoProvider);
+  final rango = ref.watch(hostelReporteRangoProvider);
+  if (repo == null) return const [];
+  return repo.huespedesDiarios(desde: rango.desde, hasta: rango.hasta);
+});
 
 /// Reservas vendidas/ocupadas durante un turno de hostelería.
 final hostelReservasTurnoProvider =
