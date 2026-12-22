@@ -1737,12 +1737,12 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
     });
     _listKey.currentState?.insertItem(idx + 1);
   }
-    /// Mueve una cantidad de un �tem a otro cliente.
-    /// Abre el di�logo de selecci�n de cliente y cantidad para trasladar.
+    /// Mueve una cantidad de un ítem a otro cliente.
+    /// Abre el diálogo de selección de cliente y cantidad para trasladar.
     Future<void> _moverItemACliente(int idx) async {
       if (idx < 0 || idx >= _items.length) return;
       final item = _items[idx];
-      // Clientes disponibles excluyendo el cliente actual del �tem
+      // Clientes disponibles excluyendo el cliente actual del ítem
       final clientesDestino = _clientesList.where((c) => c != item.cuenta).toList();
       if (clientesDestino.isEmpty) return;
       final nombres = {
@@ -1759,7 +1759,7 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
       final clienteOriginal = item.cuenta;
       final totalOriginal = item.cantidad;
       if (res.cantidad >= totalOriginal) {
-        // Mover todo el �tem al nuevo cliente
+        // Mover todo el ítem al nuevo cliente
         setState(() {
           item.cuenta = res.cliente;
           _clientes.add(res.cliente);
@@ -1789,7 +1789,101 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
     }
 
 
-  //_listKey.currentState?.insertItem(idx + 1);\r\n    }\r\n\r\n    /// Mueve una cantidad de un �tem a otro cliente desde el arrastre.\r\n    /// Recibe el �ndice del �tem y el cliente destino.\r\n    Future<void> _trasladarItemArrastre(int idx, int clienteDestino) async {\r\n      if (idx < 0 || idx >= _items.length) return;\r\n      final item = _items[idx];\r\n      final clienteOriginal = item.cuenta;\r\n      final totalOriginal = item.cantidad;\r\n      if (clienteOriginal == clienteDestino) return;\r\n      \r\n      // Si el �tem tiene m�s de una cantidad, preguntar cu�nto trasladar\r\n      int cantidadATrasladar = totalOriginal;\r\n      if (totalOriginal > 1) {\r\n        final res = await showDialog<int>(\r\n          context: context,\r\n          builder: (ctx) => AlertDialog(\r\n            title: const Text('Trasladar cantidad'),\r\n            content: SizedBox(\r\n              width: 300,\r\n              child: Column(\r\n                mainAxisSize: MainAxisSize.min,\r\n                crossAxisAlignment: CrossAxisAlignment.start,\r\n                children: [\r\n                  Text('�Cu�nta cantidad trasladar?',\r\n                      style: const TextStyle(fontSize: 13)),\r\n                  const SizedBox(height: 16),\r\n                  Row(\r\n                    children: [\r\n                      IconButton(\r\n                        onPressed: cantidadATrasladar > 1\r\n                            ? () => setState(() => cantidadATrasladar--)\r\n                            : null,\r\n                        icon: const Icon(Icons.remove_circle_outline),\r\n                      ),\r\n                      Text('\',\r\n                          style: const TextStyle(fontSize: 20,\r\n                              fontWeight: FontWeight.bold)),\r\n                      IconButton(\r\n                        onPressed: cantidadATrasladar < totalOriginal\r\n                            ? () => setState(() => cantidadATrasladar++)\r\n                            : null,\r\n                        icon: const Icon(Icons.add_circle_outline,\r\n                            color: Color(0xFF4CAF50)),\r\n                      ),\r\n                    ],\r\n                  ),\r\n                ],\r\n              ),\r\n            ),\r\n            actions: [\r\n              TextButton(\r\n                onPressed: () => Navigator.pop(context),\r\n                child: const Text('Cancelar'),\r\n              ),\r\n              FilledButton(\r\n                onPressed: () => Navigator.pop(context, cantidadATrasladar),\r\n                child: const Text('Trasladar'),\r\n              ),\r\n            ],\r\n          ),\r\n        );\r\n        if (res == null || !mounted) return;\r\n        cantidadATrasladar = res;\r\n      }\r\n      \r\n      if (cantidadATrasladar >= totalOriginal) {\r\n        // Mover todo el �tem al nuevo cliente\r\n        setState(() {\r\n          item.cuenta = clienteDestino;\r\n          _clientes.add(clienteDestino);\r\n          _pruneClientes();\r\n        });\r\n        return;\r\n      }\r\n      \r\n      // Trasladar solo una parte\r\n      final resto = ComandaItem(\r\n        id: item.id,\r\n        tipo: item.tipo,\r\n        nombre: item.nombre,\r\n        precio: item.precio,\r\n        cantidad: totalOriginal - cantidadATrasladar,\r\n        contornos: item.contornos,\r\n        cuenta: clienteOriginal,\r\n      );\r\n      setState(() {\r\n        item.cantidad = cantidadATrasladar;\r\n        item.cuenta = clienteDestino;\r\n        _clientes.add(clienteDestino);\r\n        _items.insert(idx + 1, resto);\r\n        _pruneClientes();\r\n      });\r\n      _listKey.currentState?.insertItem(idx + 1);\r\n    }\r\n\r\n/// Guarda la comanda sin salir de la pantalla (para operar sobre una comanda
+    /// Mueve una cantidad de un ítem a otro cliente desde el arrastre.
+    /// Recibe el índice del ítem y el cliente destino.
+    Future<void> _trasladarItemArrastre(int idx, int clienteDestino) async {
+      if (idx < 0 || idx >= _items.length) return;
+      final item = _items[idx];
+      final clienteOriginal = item.cuenta;
+      final totalOriginal = item.cantidad;
+      if (clienteOriginal == clienteDestino) return;
+
+      // Si el ítem tiene más de una cantidad, preguntar cuánto trasladar
+      int cantidadATrasladar = totalOriginal;
+      if (totalOriginal > 1) {
+        final res = await showDialog<int>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Trasladar cantidad'),
+            content: SizedBox(
+              width: 300,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('¿Cuánta cantidad trasladar?',
+                      style: const TextStyle(fontSize: 13)),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      IconButton(
+                        onPressed: cantidadATrasladar > 1
+                            ? () => setState(() => cantidadATrasladar--)
+                            : null,
+                        icon: const Icon(Icons.remove_circle_outline),
+                      ),
+                      Text('$cantidadATrasladar',
+                          style: const TextStyle(fontSize: 20,
+                              fontWeight: FontWeight.bold)),
+                      IconButton(
+                        onPressed: cantidadATrasladar < totalOriginal
+                            ? () => setState(() => cantidadATrasladar++)
+                            : null,
+                        icon: const Icon(Icons.add_circle_outline),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, cantidadATrasladar),
+                child: const Text('Trasladar'),
+              ),
+            ],
+          ),
+        );
+        if (res == null || !mounted) return;
+        cantidadATrasladar = res;
+      }
+
+      if (cantidadATrasladar >= totalOriginal) {
+        // Mover todo el ítem al nuevo cliente
+        setState(() {
+          item.cuenta = clienteDestino;
+          _clientes.add(clienteDestino);
+          _pruneClientes();
+        });
+        return;
+      }
+
+      // Trasladar solo una parte
+      final resto = ComandaItem(
+        id: item.id,
+        tipo: item.tipo,
+        nombre: item.nombre,
+        precio: item.precio,
+        cantidad: totalOriginal - cantidadATrasladar,
+        contornos: item.contornos,
+        cuenta: clienteOriginal,
+      );
+      setState(() {
+        item.cantidad = cantidadATrasladar;
+        item.cuenta = clienteDestino;
+        _clientes.add(clienteDestino);
+        _items.insert(idx + 1, resto);
+        _pruneClientes();
+      });
+      _listKey.currentState?.insertItem(idx + 1);
+    }
+
+
+/// Guarda la comanda sin salir de la pantalla (para operar sobre una comanda
   /// todavía no persistida). Devuelve el id o `null` si falla.
   Future<int?> _persistirSilencioso() async {
     if (_items.isEmpty) return _comandaId;
@@ -2007,6 +2101,8 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
             onNuevo: _nuevoCliente,
             onRenombrar: _renombrarCliente,
             onEliminar: _eliminarCliente,
+            onItemDropped: (itemData, clienteDestino) =>
+                _trasladarItemArrastre(itemData['index'] as int, clienteDestino),
           ),
         Expanded(
           child: Column(
@@ -2178,6 +2274,7 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
       mostrarCliente: _clientes.length > 1 && _filtroCliente == null,
       onCliente: () => _asignarCliente(i),
       // Botón "Mover" solo si hay más de un cliente y no hay filtro activo
+    );
   }
 
   /// Lista de productos mostrada cuando hay un filtro de cliente activo:
