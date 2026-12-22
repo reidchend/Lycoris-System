@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/hostel_reporte_providers.dart';
 import '../../data/hostel_session.dart';
+import '../../data/metodo_pago_models.dart';
 import '../../data/hosteleria_providers.dart' show hostelTurnosRepoProvider;
 import 'huespedes_diarios_report_screen.dart';
 
@@ -26,6 +27,7 @@ class HostelTurnoResumenScreen extends ConsumerWidget {
               ref.invalidate(hostelReservasTurnoProvider);
               ref.invalidate(hostelSesionPorIdProvider);
               ref.invalidate(hostelHuespedesDiariosProvider);
+              ref.invalidate(hostelPagosTurnoProvider);
             },
             icon: const Icon(Icons.refresh),
           ),
@@ -238,11 +240,13 @@ class _HistorialTurnoCardState extends State<_HistorialTurnoCard> {
               _hasta = _parseDate(sesion?.cerradaEn) ?? DateTime.now();
             }
 
-            final async = ref.watch(hostelReservasTurnoProvider((
+            final rangoArgs = (
               sesionId: widget.sesionId,
               desde: _desde!,
               hasta: _hasta!,
-            )));
+            );
+            final async = ref.watch(hostelReservasTurnoProvider(rangoArgs));
+            final pagosAsync = ref.watch(hostelPagosTurnoProvider(rangoArgs));
             final scheme = Theme.of(context).colorScheme;
             return Card(
               child: Padding(
@@ -286,6 +290,16 @@ class _HistorialTurnoCardState extends State<_HistorialTurnoCard> {
                         style: TextStyle(color: scheme.error),
                       ),
                       data: (items) {
+                        // Métodos de pago del turno agrupados por reserva para
+                        // mostrarlos en la columna de cada habitación.
+                        final metodosPorReserva = <int, List<String>>{};
+                        for (final p in pagosAsync.valueOrNull ?? const []) {
+                          if (p.reservaId == null) continue;
+                          final nombre = MetodoPago.nombreDe(p.metodo);
+                          final lista =
+                              metodosPorReserva.putIfAbsent(p.reservaId!, () => []);
+                          if (!lista.contains(nombre)) lista.add(nombre);
+                        }
                         final pendientes = items
                             .where((r) => r.saldoPendiente > 0.005)
                             .toList();
@@ -342,10 +356,14 @@ class _HistorialTurnoCardState extends State<_HistorialTurnoCard> {
                                   DataColumn(label: Text('Entrada')),
                                   DataColumn(label: Text('Salida')),
                                   DataColumn(label: Text('Cobrado turno')),
+                                  DataColumn(
+                                      label: Text('Método de pago')),
                                   DataColumn(label: Text('Pendiente')),
                                 ],
                                 rows: items.map((r) {
                                   final pendiente = r.saldoPendiente > 0.005;
+                                  final metodos =
+                                      metodosPorReserva[r.reservaId] ?? const [];
                                   return DataRow(cells: [
                                     DataCell(Text(r.habitacionNumero)),
                                     DataCell(Text(r.habitacionTipo)),
@@ -358,6 +376,9 @@ class _HistorialTurnoCardState extends State<_HistorialTurnoCard> {
                                     DataCell(Text(r.totalCobradoTurno > 0
                                         ? '\$${r.totalCobradoTurno.toStringAsFixed(0)}'
                                         : '-')),
+                                    DataCell(Text(metodos.isEmpty
+                                        ? '-'
+                                        : metodos.join(' / '))),
                                     DataCell(Text(
                                       pendiente
                                           ? '\$${r.saldoPendiente.toStringAsFixed(0)}'
@@ -375,6 +396,29 @@ class _HistorialTurnoCardState extends State<_HistorialTurnoCard> {
                           ],
                         );
                       },
+                    ),
+                    const SizedBox(height: 20),
+                    const Divider(),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Icon(Icons.payments_outlined, color: scheme.primary, size: 20),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Pagos del turno',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    _PagosTurnoSection(
+                      sesionId: widget.sesionId,
+                      desde: _desde!,
+                      hasta: _hasta!,
                     ),
                   ],
                 ),
@@ -397,3 +441,101 @@ String _fmtDate(DateTime d) =>
 
 String _fmtDateTime(DateTime d) =>
     '${_fmtDate(d)} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+/// Lista de pagos del turno con el método de pago visible.
+class _PagosTurnoSection extends ConsumerWidget {
+  const _PagosTurnoSection({
+    required this.sesionId,
+    required this.desde,
+    required this.hasta,
+  });
+
+  final int sesionId;
+  final DateTime desde;
+  final DateTime hasta;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(hostelPagosTurnoProvider((
+      sesionId: sesionId,
+      desde: desde,
+      hasta: hasta,
+    )));
+    final scheme = Theme.of(context).colorScheme;
+
+    return async.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      error: (e, _) => Text(
+        'Error cargando pagos: $e',
+        style: TextStyle(color: scheme.error),
+      ),
+      data: (pagos) {
+        if (pagos.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'No hay pagos registrados en este turno.',
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
+          );
+        }
+
+        final total = pagos.fold<double>(0, (s, p) => s + p.monto);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${pagos.length} pago(s) · Total: \$${total.toStringAsFixed(0)}',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                columnSpacing: 16,
+                headingRowColor: WidgetStateProperty.resolveWith(
+                    (_) => scheme.primaryContainer),
+                columns: const [
+                  DataColumn(label: Text('Hora')),
+                  DataColumn(label: Text('Hab.')),
+                  DataColumn(label: Text('Huésped')),
+                  DataColumn(label: Text('Método de pago')),
+                  DataColumn(label: Text('Monto')),
+                  DataColumn(label: Text('Referencia')),
+                ],
+                rows: pagos.map((p) {
+                  final hab = (p.habitacionNumero == null ||
+                          p.habitacionNumero!.isEmpty)
+                      ? '-'
+                      : p.habitacionNumero!;
+                  final huesped = p.huespedNombre.isEmpty ? '-' : p.huespedNombre;
+                  final referencia =
+                      (p.referencia == null || p.referencia!.trim().isEmpty)
+                          ? '-'
+                          : p.referencia!;
+                  return DataRow(cells: [
+                    DataCell(Text(p.creadoEn == null
+                        ? '-'
+                        : _fmtDateTime(p.creadoEn!))),
+                    DataCell(Text(hab)),
+                    DataCell(Text(huesped)),
+                    DataCell(Text(MetodoPago.nombreDe(p.metodo))),
+                    DataCell(Text('\$${p.monto.toStringAsFixed(0)}')),
+                    DataCell(Text(referencia)),
+                  ]);
+                }).toList(),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
