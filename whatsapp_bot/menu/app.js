@@ -14,8 +14,18 @@
     pedidoId: null, poll: null,
   };
 
+  const BASE = (() => {
+    const p = location.pathname;
+    // /menu, /menu/, /menu/index.html
+    if (p.endsWith('/')) return p.slice(0, -1);
+    if (p.endsWith('/index.html')) return p.slice(0, -'/index.html'.length);
+    // /menu (no trailing slash) -> treat as /menu
+    return p;
+  })();
+
   function api(path, opts) {
-    return fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts })
+    const url = path.startsWith('http') ? path : (BASE + path.replace(/^\./, ''));
+    return fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts })
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
         if (!r.ok || d.ok === false) throw new Error(d.error || ('Error ' + r.status));
