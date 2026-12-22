@@ -5,6 +5,8 @@
 /// que ocupan la habitación y los vehículos asociados.
 library;
 
+import 'habitacion_models.dart';
+
 /// Tipos de documento de identidad admitidos.
 abstract final class DocumentoTipo {
   static const cedula = 'cedula';
@@ -309,8 +311,7 @@ class HostelReserva {
         updatedAt: _parseDt(m['updated_at']),
         personasAlojadas: (m['personas_alojadas'] as num?)?.toInt(),
         entradaAnticipada: (m['entrada_anticipada'] as num?) == 1,
-        cargoAnticipada:
-            (m['cargo_anticipada'] as num?)?.toDouble() ?? 0,
+        cargoAnticipada: (m['cargo_anticipada'] as num?)?.toDouble() ?? 0,
         excepcionAnticipada: (m['excepcion_anticipada'] as num?) == 1,
       );
 
@@ -458,4 +459,73 @@ class HostelVehiculoInput {
 
   final String placa;
   final String? modelo;
+}
+
+/// Resultado de una fila de la "primera toma del sistema": el estado
+/// operativo que se quiere dejar en la habitación, el nombre de referencia
+/// del huésped (solo referencia, no se registra en hosteleria_huespedes) y
+/// un saldo inicial a favor o deuda.
+class AperturaInicialItem {
+  const AperturaInicialItem({
+    required this.habitacionId,
+    required this.numero,
+    required this.tipo,
+    required this.estadoActual,
+    this.estadoOperativo = EstadoHabitacion.libre,
+    this.huespedReferencia,
+    this.tipoSaldo = TipoSaldoApertura.ninguno,
+    this.montoSaldo = 0,
+  });
+
+  final int habitacionId;
+  final String numero;
+  final String? tipo;
+  final String estadoActual;
+
+  /// 'libre' | 'aseo' | 'mantenimiento' | 'ocupada'
+  final String estadoOperativo;
+
+  /// Nombre de referencia del huésped cuando estadoOperativo == 'ocupada'.
+  /// Solo referencia: no se crea ni se toca hosteleria_huespedes.
+  final String? huespedReferencia;
+
+  /// 'ninguno' | 'favor' | 'deuda'
+  final TipoSaldoApertura tipoSaldo;
+
+  final double montoSaldo;
+
+  AperturaInicialItem copyWith({
+    int? habitacionId,
+    String? numero,
+    String? tipo,
+    String? estadoActual,
+    String? estadoOperativo,
+    String? huespedReferencia,
+    TipoSaldoApertura? tipoSaldo,
+    double? montoSaldo,
+  }) {
+    return AperturaInicialItem(
+      habitacionId: habitacionId ?? this.habitacionId,
+      numero: numero ?? this.numero,
+      tipo: tipo ?? this.tipo,
+      estadoActual: estadoActual ?? this.estadoActual,
+      estadoOperativo: estadoOperativo ?? this.estadoOperativo,
+      huespedReferencia: huespedReferencia ?? this.huespedReferencia,
+      tipoSaldo: tipoSaldo ?? this.tipoSaldo,
+      montoSaldo: montoSaldo ?? this.montoSaldo,
+    );
+  }
+}
+
+/// Tipo de saldo inicial para la primera toma del sistema.
+enum TipoSaldoApertura {
+  ninguno,
+  favor,
+  deuda;
+
+  String get label => switch (this) {
+        TipoSaldoApertura.favor => 'A favor',
+        TipoSaldoApertura.deuda => 'Deuda',
+        TipoSaldoApertura.ninguno => 'Ninguno',
+      };
 }

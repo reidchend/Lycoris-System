@@ -13,6 +13,7 @@ class HostelTopBar extends ConsumerWidget {
     required this.onSync,
     required this.onLogout,
     this.onConfig,
+    this.onPrimeraToma,
     this.onCerrarTurno,
     this.turnoId,
     this.aperturistaNombre,
@@ -24,6 +25,10 @@ class HostelTopBar extends ConsumerWidget {
 
   /// Si no es nulo, muestra el botón de Configuración (solo administradores).
   final VoidCallback? onConfig;
+
+  /// Si no es nulo, muestra el botón de Primera toma del sistema
+  /// (solo administradores).
+  final VoidCallback? onPrimeraToma;
 
   /// Si no es nulo, muestra el botón para cerrar el turno (solo aperturista).
   final VoidCallback? onCerrarTurno;
@@ -109,6 +114,13 @@ class HostelTopBar extends ConsumerWidget {
               color: appColor(context, 'header_subtitle'),
               tooltip: 'Configuración',
               onPressed: onConfig,
+            ),
+          if (onPrimeraToma != null)
+            IconButton(
+              icon: const Icon(Icons.first_page),
+              color: appColor(context, 'header_subtitle'),
+              tooltip: 'Primera toma del sistema',
+              onPressed: onPrimeraToma,
             ),
           if (onCerrarTurno != null)
             IconButton(

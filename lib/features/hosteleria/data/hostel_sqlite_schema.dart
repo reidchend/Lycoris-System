@@ -255,6 +255,22 @@ final List<String> hosteleriaSqliteSchema = [
       actualizado_en TEXT
   );
   ''',
+  // Primera toma del sistema: estados iniciales, nombres de referencia de
+  // huéspedes y saldos a favor / deuda cargados manualmente al abrir el
+  // módulo por primera vez. No toca hosteleria_huespedes.
+  '''
+  CREATE TABLE IF NOT EXISTS hosteleria_apertura_inicial (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      habitacion_id INTEGER NOT NULL UNIQUE,
+      estado_operativo TEXT NOT NULL DEFAULT 'libre',
+      huesped_referencia TEXT,
+      tipo_saldo TEXT NOT NULL DEFAULT 'ninguno',
+      monto_saldo REAL NOT NULL DEFAULT 0,
+      creado_por INTEGER,
+      creado_en TEXT,
+      FOREIGN KEY (habitacion_id) REFERENCES habitaciones(id)
+  );
+  ''',
   // -------------------------------------------------------------------
   // Índices útiles
   // -------------------------------------------------------------------

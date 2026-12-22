@@ -19,6 +19,7 @@ import 'dialogs/hostel_cierre_turno_dialog.dart';
 import 'dialogs/hostel_reporte_generado_dialog.dart';
 import 'dialogs/nueva_reserva_dialog.dart';
 import 'hosteleria_config_screen.dart';
+import 'screens/hostel_primera_toma_screen.dart';
 import 'screens/hostel_turno_resumen_screen.dart';
 import 'widgets/cuentas_panel.dart';
 import 'widgets/grupos_panel.dart';
@@ -282,6 +283,13 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
                           ),
                         )
                     : null,
+                onPrimeraToma: (sesion?.usuario.esAdmin ?? false)
+                    ? () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const HostelPrimeraTomaScreen(),
+                          ),
+                        )
+                    : null,
               ),
               Expanded(
                 child: _seccion == 0
@@ -350,7 +358,8 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
                                     Icon(Icons.error_outline,
                                         size: 60, color: scheme.error),
                                     const SizedBox(height: 12),
-                                    SelectableText('Error cargando habitaciones: $e',
+                                    SelectableText(
+                                        'Error cargando habitaciones: $e',
                                         style: const TextStyle(fontSize: 14)),
                                     const SizedBox(height: 16),
                                     FilledButton.icon(
