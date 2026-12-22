@@ -204,6 +204,25 @@
     .contorno-row:last-child{border-bottom:0}
     .contorno-row input{width:84px;min-height:40px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);font:inherit;font-size:14px;text-align:center}
     .foot-note{padding:24px 0 40px;color:#8E8477;font-size:12px;text-align:center}
+    /* fab navegación rápida */
+    .fab{position:fixed;right:18px;bottom:18px;z-index:50;width:56px;height:56px;border-radius:50%;border:0;background:var(--accent);color:#fff;box-shadow:0 10px 26px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s,background .15s}
+    .fab:hover{background:var(--accent-h)} .fab:active{transform:scale(.94)}
+    .fab svg{width:24px;height:24px}
+    .navsheet{position:fixed;inset:0;z-index:55;display:flex;align-items:flex-end;justify-content:center}
+    .navsheet.hidden{display:none}
+    .navsheet .backdrop{position:absolute;inset:0;background:rgba(17,17,17,.42);backdrop-filter:blur(3px)}
+    .navsheet-body{position:relative;width:min(560px,100%);max-height:78vh;overflow:auto;background:#fff;border-radius:24px 24px 0 0;padding:22px 20px calc(24px + env(safe-area-inset-bottom));box-shadow:0 -14px 40px rgba(0,0,0,.16);animation:sheetIn .2s ease-out}
+    @media(min-width:700px){.navsheet{align-items:center}.navsheet-body{border-radius:24px}}
+    .navsheet-title{font-family:var(--font-d);font-size:22px;font-weight:800;margin:0 0 4px}
+    .navsheet-sub{font-size:13px;color:var(--muted);margin:0 0 16px}
+    .nav-group{margin-bottom:18px}
+    .nav-group h4{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 8px}
+    .nav-chips{display:flex;flex-wrap:wrap;gap:8px}
+    .nav-chip{min-height:40px;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:13px;font-weight:600;cursor:pointer;transition:all .15s}
+    .nav-chip:hover{border-color:#D0C2AE;background:var(--subtle)}
+    .nav-chip.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+    .nav-chip .cnt{opacity:.55;font-weight:500;margin-left:4px;font-variant-numeric:tabular-nums}
+    .nav-close{position:absolute;top:16px;right:14px;width:36px;height:36px;border-radius:50%;border:0;background:var(--subtle);color:var(--ink);font-size:18px;cursor:pointer}
   </style>
 </head>
 <body>
@@ -373,6 +392,20 @@
       </div>
     </section>
   </main>
+
+  <!-- NAVEGACIÓN RÁPIDA -->
+  <button class="fab" id="fabNav" aria-label="Ir a categoría" title="Ir a categoría">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+  </button>
+  <div class="navsheet hidden" id="navSheet" role="dialog" aria-modal="true" aria-labelledby="navTitle">
+    <div class="backdrop" onclick="closeNavSheet()"></div>
+    <div class="navsheet-body">
+      <button class="nav-close" onclick="closeNavSheet()" aria-label="Cerrar">×</button>
+      <h3 class="navsheet-title" id="navTitle">Ir a…</h3>
+      <p class="navsheet-sub">Salta directo a la sección del menú que quieras.</p>
+      <div id="navGroups"></div>
+    </div>
+  </div>
 
   <!-- MODAL PLATO / CONTORNOS -->
   <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mTitle">

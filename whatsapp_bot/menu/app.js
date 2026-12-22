@@ -4,6 +4,55 @@
   const fmtBs = (n) => 'Bs ' + (Number(n)||0).toLocaleString('es-VE', {minimumFractionDigits:2, maximumFractionDigits:2});
   const esc = (s) => String(s??'').replace(/[&<>"]/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[m]));
 
+  function countSubArbol(subId) { return platosDeSubArbolFiltrado(subId, platosMenu()).length; }
+
+  function openNavSheet() {
+    const c = S.catalogo; if (!c) return;
+    const groups = catsDisponibles().map(cat => {
+      if (cat._kind === 'plato_raiz') {
+        const raizId = cat._subId;
+        const subs = subsHijas(raizId);
+        const total = countSubArbol(raizId) + c.productos.filter(p => p.categoria_id === raizId).length;
+        return { label: cat.nombre, total, id: String(cat.id), kind: 'plato_raiz',
+          subs: subs.map(sc => ({ id: sc.id, label: sc.nombre, count: countSubArbol(sc.id) })) };
+      }
+      const prods = c.productos.filter(p => p.categoria_id === cat.id).length;
+      const subs = subsDeCategoriaPos(cat.id);
+      let total = prods;
+      const subList = subs.map(sc => {
+        const n = countSubArbol(sc.id) + c.productos.filter(p => p.categoria_id === sc.id).length;
+        total += n;
+        return { id: sc.id, label: sc.nombre, count: n };
+      });
+      if (!subs.length) total += platosMenu().filter(p => p.categoria_id === cat.id).length;
+      return { label: cat.nombre, total, id: String(cat.id), kind: 'pos', subs: subList };
+    });
+
+    let html = `<div class="nav-group"><h4>Todo</h4><div class="nav-chips">
+      <button class="nav-chip ${S.catId==='all'?'active':''}" data-nav-id="all">Todo el menú</button></div></div>`;
+    html += groups.map(g => `
+      <div class="nav-group">
+        <h4>${esc(g.label)}${g.total?` · ${g.total}`:''}</h4>
+        <div class="nav-chips">
+          <button class="nav-chip ${S.catId===g.id?'active':''}" data-nav-id="${esc(g.id)}" data-nav-kind="${g.kind}">Ver ${esc(g.label)}</button>
+          ${g.subs.map(sc => `<button class="nav-chip ${S.subId===sc.id?'active':''}" data-nav-id="${esc(g.id)}" data-nav-kind="${g.kind}" data-nav-sub="${sc.id}">${esc(sc.label)}${sc.count?`<span class="cnt">${sc.count}</span>`:''}</button>`).join('')}
+        </div>
+      </div>`).join('');
+    $('navGroups').innerHTML = html;
+    $('navGroups').querySelectorAll('[data-nav-id]').forEach(b => b.addEventListener('click', () => {
+      const id = b.dataset.navId;
+      if (id === 'all') { S.catId = 'all'; S.catKind = 'all'; S.subId = null; }
+      else if (b.dataset.navKind === 'plato_raiz') { S.catId = id; S.catKind = 'plato_raiz'; S.subId = b.dataset.navSub ? Number(b.dataset.navSub) : Number(String(id).replace('sc:','')); }
+      else { S.catId = Number(id); S.catKind = 'pos'; S.subId = b.dataset.navSub ? Number(b.dataset.navSub) : null; }
+      renderCats(); renderGrid(); closeNavSheet();
+      $('menuAnchor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+    $('navSheet').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+  window.closeNavSheet = () => { $('navSheet').classList.add('hidden'); document.body.style.overflow = ''; };
+
+
   const params = new URLSearchParams(location.search);
   let origen = (params.get('tipo') || params.get('origen') || (params.get('m') ? 'mesa' : 'pickup')).toLowerCase();
   if (!['mesa','habitacion','pickup'].includes(origen)) origen = 'pickup';
@@ -36,6 +85,8 @@
   function show(view) {
     ['viewCatalog','viewCart','viewCheckout','viewOk'].forEach(v => $(v).classList.toggle('hidden', v !== view));
     $('backLink').classList.toggle('hidden', view === 'viewCatalog');
+    $('fabNav').classList.toggle('hidden', view !== 'viewCatalog');
+    if (view !== 'viewCatalog') closeNavSheet();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   window.showCatalog = () => show('viewCatalog');
@@ -610,6 +661,7 @@
       placeOrder();
     });
     $('searchInput').addEventListener('input', (e) => { S.search = e.target.value || ''; renderGrid(); });
+    $('fabNav').addEventListener('click', openNavSheet);
     document.querySelectorAll('#modeBox .mode-btn').forEach(b => b.addEventListener('click', () => setOrigen(b.dataset.mode)));
 
     setOrigen(origen);
@@ -642,5 +694,6 @@
     }
   }
 
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeNavSheet(); });
   init();
 })();
