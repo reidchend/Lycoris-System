@@ -7,14 +7,14 @@
   <title>Menú</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400&display=swap" rel="stylesheet">
   <style>
     :root{
-      --canvas:#FAF7F1; --surface:#FFFFFF; --subtle:#F2ECE1; --line:#E6DDD0;
-      --ink:#1F1C18; --muted:#665E53; --accent:#213D2E; --accent-h:#172B20;
-      --accent-soft:#E9F0EA; --amber:#C4732A; --amber-soft:#FBF0E4;
+      --canvas:#F9F9F9; --surface:#FFFFFF; --subtle:#F1F1F1; --line:#E3E0DD;
+      --ink:#111111; --muted:#7A7A7A; --accent:#CA1C18; --accent-h:#A81512;
+      --accent-soft:#FDECEB; --amber:#FF6900; --amber-soft:#FFF1E6;
       --ok:#1F6E4A; --err:#B43449; --radius:16px;
-      --font-d:'Fraunces',Georgia,serif; --font:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;
+      --font-d:'Barlow',system-ui,-apple-system,sans-serif; --font:'Barlow',system-ui,-apple-system,sans-serif;
     }
     *{box-sizing:border-box} html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}
     body{margin:0;font-family:var(--font);background:var(--canvas);color:var(--ink);line-height:1.45}
@@ -23,7 +23,7 @@
     /* header */
     .hdr{position:sticky;top:0;z-index:40;height:64px;background:rgba(250,247,241,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
     .hdr .wrap{height:100%;display:flex;align-items:center;justify-content:space-between;gap:16px}
-    .brand{font-family:var(--font-d);font-size:26px;font-weight:600;letter-spacing:-.01em;color:var(--ink);background:none;border:0;padding:0;cursor:pointer}
+    .brand{font-family:var(--font-d);font-size:22px;font-weight:900;letter-spacing:.01em;text-transform:uppercase;color:var(--ink);display:inline-flex;align-items:center;gap:10px;background:none;border:0;padding:0;cursor:pointer}
     .hdr-right{display:flex;align-items:center;gap:10px}
     .pill{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:9px 18px;border-radius:12px;border:0;background:var(--accent);color:#fff;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background .15s,transform .1s}
     .pill:hover{background:var(--accent-h)} .pill:active{transform:scale(.98)}
@@ -32,13 +32,13 @@
     .pill-amber{background:var(--amber)} .pill-amber:hover{background:#AE6321}
     /* hero */
     .hero{margin:28px 0 10px}
-    .hero-card{position:relative;overflow:hidden;border-radius:28px;min-height:340px;display:flex;align-items:flex-end;background:#1C2A22;box-shadow:0 20px 50px rgba(28,42,34,.16)}
+    .hero-card{position:relative;overflow:hidden;border-radius:28px;min-height:340px;display:flex;align-items:flex-end;background:#1A0E0D;box-shadow:0 20px 50px rgba(28,42,34,.16)}
     .hero-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-    .hero-overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(18,26,21,.92) 0%,rgba(18,26,21,.45) 45%,rgba(18,26,21,.12) 100%),linear-gradient(to right,rgba(18,26,21,.78) 0%,rgba(18,26,21,.18) 60%,transparent 100%)}
+    .hero-overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(26,14,13,.92) 0%,rgba(26,14,13,.45) 45%,rgba(26,14,13,.12) 100%),linear-gradient(to right,rgba(26,14,13,.8) 0%,rgba(26,14,13,.2) 60%,transparent 100%)}
     .hero-body{position:relative;z-index:2;padding:38px 40px;width:100%;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap}
     .hero-copy{max-width:680px}
     .eyebrow{font-size:12px;font-weight:600;color:rgba(245,233,214,.9);letter-spacing:.04em;text-transform:uppercase}
-    .hero h1{font-family:var(--font-d);font-size:clamp(34px,5vw,58px);line-height:1.05;font-weight:500;letter-spacing:-.02em;color:#fff;margin:10px 0 12px;text-wrap:balance}
+    .hero h1{font-family:var(--font-d);font-size:clamp(32px,4.6vw,54px);line-height:1.06;font-weight:800;letter-spacing:-.02em;color:#fff;margin:10px 0 12px;text-wrap:balance}
     .hero p{margin:0;color:rgba(245,233,214,.88);font-size:16px;max-width:560px;line-height:1.7}
     .hero-actions{margin-top:22px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
     .hero-aside{min-width:260px}
@@ -50,7 +50,7 @@
     .hero-meta strong{color:#fff;font-weight:600}
     /* section head */
     .sec-head{padding:28px 0 6px;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
-    .sec-head h2{font-family:var(--font-d);font-size:34px;line-height:1.1;font-weight:500;margin:0;letter-spacing:-.01em}
+    .sec-head h2{font-family:var(--font-d);font-size:32px;line-height:1.1;font-weight:800;margin:0;letter-spacing:-.01em}
     .sec-head p{margin:6px 0 0;color:var(--muted);font-size:14px}
     .search{position:relative;min-width:260px;flex:0 1 340px}
     .search input{width:100%;min-height:46px;padding:10px 16px 10px 42px;border-radius:14px;border:1px solid var(--line);background:#fff;font:inherit;font-size:14px;color:var(--ink);outline:none;transition:border .15s,box-shadow .15s}
@@ -79,10 +79,10 @@
       linear-gradient(160deg,#DDD1BC 0%,#CFC0A5 45%,#B9A98E 100%);color:#5C5347}
     .ph-badge{font-family:var(--font-d);font-size:34px;line-height:1;opacity:.35;font-weight:600}
     .ph-kind{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:rgba(255,255,255,.55);padding:6px 10px;border-radius:999px}
-    .card-media .overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(18,26,21,.55) 0%,transparent 55%);pointer-events:none}
+    .card-media .overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(26,14,13,.5) 0%,transparent 55%);pointer-events:none}
     .card-media .meta-float{position:absolute;left:14px;bottom:10px;color:#fff;font-size:12px;font-weight:500;text-shadow:0 1px 6px rgba(0,0,0,.25)}
     .card-body{padding:18px;display:flex;flex-direction:column;gap:10px;flex:1}
-    .card-name{font-family:var(--font-d);font-size:20px;line-height:1.25;font-weight:500;color:var(--ink);margin:0}
+    .card-name{font-family:var(--font-d);font-size:18px;line-height:1.3;font-weight:700;color:var(--ink);margin:0}
     .card-desc{font-size:13.5px;color:var(--muted);line-height:1.65;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em}
     .card-foot{margin-top:auto;padding-top:14px;border-top:1px solid #F2ECE1;display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
     .price{font-size:18px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.1}
@@ -92,12 +92,12 @@
     .btn-soft{background:var(--accent-soft);color:var(--accent);border:1px solid #D6E3D8}
     .btn-soft:hover{background:var(--accent);color:#fff}
     .empty{padding:50px 20px;text-align:center;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:20px}
-    .empty h3{font-family:var(--font-d);color:var(--ink);font-size:24px;margin:0 0 6px;font-weight:500}
+    .empty h3{font-family:var(--font-d);color:var(--ink);font-size:24px;margin:0 0 6px;font-weight:700}
     /* drawer / cart */
     .panel{background:#fff;border:1px solid var(--line);border-radius:22px}
     .view{padding:10px 0 40px}
     .view-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 18px;flex-wrap:wrap}
-    .view-head h2{font-family:var(--font-d);font-size:34px;margin:0;font-weight:500}
+    .view-head h2{font-family:var(--font-d);font-size:32px;margin:0;font-weight:800}
     .back-link{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:14px;font-weight:500;background:none;border:0;padding:0;cursor:pointer}
     .back-link:hover{color:var(--ink)}
     .cart-layout{display:grid;grid-template-columns:1.7fr 1fr;gap:24px;align-items:start}
@@ -106,7 +106,7 @@
     .cart-item{display:flex;gap:16px;align-items:flex-start;padding:18px 0;border-bottom:1px solid #F2ECE1}
     .cart-item:last-child{border-bottom:0}
     .cart-thumb{width:72px;height:72px;border-radius:14px;background:linear-gradient(160deg,#DDD1BC,#C3B28F);flex:0 0 72px;display:flex;align-items:center;justify-content:center;color:#6A6154;font-family:var(--font-d);font-size:22px}
-    .cart-name{font-family:var(--font-d);font-size:20px;font-weight:500;margin:0 0 4px}
+    .cart-name{font-family:var(--font-d);font-size:18px;font-weight:700;margin:0 0 4px}
     .cart-meta{font-size:12.5px;color:var(--muted);line-height:1.6}
     .cart-note{margin-top:6px;font-size:12px;color:var(--accent);background:var(--accent-soft);display:inline-block;padding:4px 8px;border-radius:8px}
     .qty{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:12px;padding:4px;margin-top:10px}
@@ -118,7 +118,7 @@
     .cart-line-price .rm{margin-top:8px;background:none;border:0;color:var(--muted);font-size:12px;cursor:pointer;padding:4px}
     .cart-line-price .rm:hover{color:var(--err)}
     .summary{padding:24px;position:sticky;top:84px}
-    .summary h3{font-family:var(--font-d);font-size:24px;margin:0 0 16px;font-weight:500}
+    .summary h3{font-family:var(--font-d);font-size:22px;margin:0 0 16px;font-weight:800}
     .sum-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
     .sum-row.total{border-top:1px solid var(--line);margin-top:10px;padding-top:16px;color:var(--ink);font-weight:700;font-size:16px}
     .sum-row.total .v{font-size:22px}
@@ -152,12 +152,12 @@
     .alert-err{background:#FBECEC;color:#8E2436;border:1px solid #F2D2D6}
     .alert-info{background:var(--accent-soft);color:#1E4A35;border:1px solid #D6E3D8}
     .divider{height:1px;background:var(--line);margin:22px 0}
-    .sec-title{font-family:var(--font-d);font-size:24px;font-weight:500;margin:0 0 14px}
+    .sec-title{font-family:var(--font-d);font-size:22px;font-weight:800;margin:0 0 14px}
     /* success */
     .success-wrap{max-width:760px;margin:10px auto 0}
     .success-card{padding:34px 28px;text-align:center}
     .ok-icon{width:68px;height:68px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;margin:0 auto 18px;box-shadow:0 10px 24px rgba(33,61,46,.2)}
-    .success-card h1{font-family:var(--font-d);font-size:42px;font-weight:500;margin:0 0 10px;letter-spacing:-.01em}
+    .success-card h1{font-family:var(--font-d);font-size:40px;font-weight:800;margin:0 0 10px;letter-spacing:-.01em}
     .success-card .lead{color:var(--muted);font-size:15px;line-height:1.75;max-width:520px;margin:0 auto}
     .track{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin:30px 0 10px;position:relative;padding:0 10px}
     .track::before{content:"";position:absolute;left:12%;right:12%;top:16px;height:2px;background:var(--line)}
@@ -186,11 +186,11 @@
     .sheet-head{position:relative;padding:0}
     .sheet-hero{height:220px;background:linear-gradient(160deg,#DDD1BC,#B9A98E);position:relative;overflow:hidden}
     .sheet-hero img{width:100%;height:100%;object-fit:cover}
-    .sheet-hero .ov{position:absolute;inset:0;background:linear-gradient(to top,rgba(18,26,21,.7),transparent 60%)}
+    .sheet-hero .ov{position:absolute;inset:0;background:linear-gradient(to top,rgba(26,14,13,.72),transparent 60%)}
     .sheet-close{position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:var(--ink);font-size:20px;cursor:pointer;z-index:2}
     .sheet-title-wrap{position:absolute;left:24px;right:24px;bottom:18px;color:#fff;z-index:2}
     .sheet-title-wrap .over{font-size:12px;font-weight:600;opacity:.9}
-    .sheet-title-wrap h3{font-family:var(--font-d);font-size:32px;margin:4px 0 0;font-weight:500;line-height:1.1}
+    .sheet-title-wrap h3{font-family:var(--font-d);font-size:30px;margin:4px 0 0;font-weight:800;line-height:1.1}
     .sheet-body{padding:22px 24px}
     .sheet-desc{color:var(--muted);font-size:14px;line-height:1.75;margin:0 0 18px}
     .sheet-foot{padding:18px 24px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#FCFAF7;border-radius:0 0 26px 26px}
@@ -209,7 +209,7 @@
 <body>
   <header class="hdr">
     <div class="wrap">
-      <button class="brand" id="brandBtn">Casa Oliva</button>
+      <button class="brand" id="brandBtn"><img src="logo.png" alt="La Posada de Daniel" style="height:44px;width:auto"><span id="brandName">La Posada de Daniel</span></button>
       <div class="hdr-right">
         <button class="pill pill-ghost hidden" id="backLink">← Menú</button>
         <button class="pill" id="openCartBtn">Ver pedido <span id="cartBadge" style="opacity:.85"></span></button>
@@ -225,12 +225,12 @@
           <div class="hero-overlay"></div>
           <div class="hero-body">
             <div class="hero-copy">
-              <p class="eyebrow" id="eyebrow">Menú digital · Pedido en línea</p>
-              <h1 id="heroTitle">Sabores frescos, servidos donde estés</h1>
-              <p id="heroSub">Explora nuestro menú, elige tus platos favoritos y envía tu pedido en minutos.</p>
+              <p class="eyebrow" id="eyebrow">La Posada de Daniel · Restaurante 24 horas</p>
+              <h1 id="heroTitle">Bienvenido a la Posada de Daniel</h1>
+              <p id="heroSub">Comida deliciosa a cualquier hora. Explora el menú, elige tus favoritos y envía tu pedido a tu habitación o mesa.</p>
               <div class="hero-actions">
-                <button class="pill pill-amber" id="exploreBtn">Explorar el menú</button>
-                <span class="chip" id="heroChip">Atención del día</span>
+                <button class="pill" id="exploreBtn">Explorar el menú</button>
+                <span class="chip" id="heroChip">Restaurante 24 h</span>
               </div>
               <div class="hero-meta">
                 <span>Tasa BCV: <strong id="heroRate">—</strong></span>
@@ -267,7 +267,7 @@
         <p>No encontramos productos en esta selección.</p>
       </div>
       <div class="grid" id="grid"></div>
-      <div class="foot-note" id="footNote">Precios en USD. El monto en Bs se calcula con la tasa BCV del día.</div>
+      <div class="foot-note" id="footNote">La Posada de Daniel C.A. · Puerto Ordaz · Precios en USD (Bs. según tasa BCV).</div>
     </section>
 
     <!-- CARRITO -->

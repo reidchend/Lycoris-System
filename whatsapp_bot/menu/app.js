@@ -618,12 +618,14 @@
     try {
       const [cfg, cat] = await Promise.all([api('/api/config'), api('/api/catalogo')]);
       S.config = cfg; S.catalogo = cat;
-      if (cfg && cfg.nombre_negocio) {
-        document.title = `Menú · ${cfg.nombre_negocio}`;
-        $('brandBtn').textContent = cfg.nombre_negocio;
-        $('eyebrow').textContent = `${cfg.nombre_negocio} · Menú digital`;
-      }
+      const nombreNeg = (cfg && cfg.nombre_negocio) || 'La Posada de Daniel';
+      document.title = `Menú · ${nombreNeg}`;
+      $('brandName').textContent = nombreNeg;
+      $('eyebrow').textContent = `${nombreNeg} · Restaurante 24 horas`;
       if (cfg && cfg.tasa_bcv) $('heroRate').textContent = `Bs ${Number(cfg.tasa_bcv).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2})} / USD`;
+      if (cfg && cfg.nombre_negocio && $('footNote')) {
+        $('footNote').textContent = `${cfg.nombre_negocio} · Precios en USD (Bs. según tasa BCV).`;
+      }
       const count = (cat.productos||[]).length + (cat.platos||[]).length;
       $('menuSub').textContent = `${count} opciones disponibles. Elige una categoría o busca tu favorito.`;
       renderCats(); renderGrid();
