@@ -48,6 +48,7 @@ Future<bool> showCheckinReservaDialog(
   Habitacion? habitacionFija,
   HostelReserva? reservaExistente,
   HostelHuesped? titularExistente,
+  void Function(HostelReserva reserva)? onReservaCreada,
 }) async {
   if (modo != CheckinModo.reserva) {
     Habitacion? habitacion = habitacionFija;
@@ -95,6 +96,7 @@ Future<bool> showCheckinReservaDialog(
       habitacionFija: habitacionFija,
       reservaExistente: reservaExistente,
       titularExistente: titularExistente,
+      onReservaCreada: onReservaCreada,
     ),
   );
   return ok ?? false;
@@ -108,6 +110,7 @@ class _CheckinReservaDialog extends StatefulWidget {
     this.habitacionFija,
     this.reservaExistente,
     this.titularExistente,
+    this.onReservaCreada,
   });
 
   final HosteleriaRepository repo;
@@ -116,6 +119,10 @@ class _CheckinReservaDialog extends StatefulWidget {
   final Habitacion? habitacionFija;
   final HostelReserva? reservaExistente;
   final HostelHuesped? titularExistente;
+
+  /// Se invoca solo cuando se crea una reserva nueva a futuro (no un check-in),
+  /// para avisar al grupo de Hostelería por WhatsApp.
+  final void Function(HostelReserva reserva)? onReservaCreada;
 
   @override
   State<_CheckinReservaDialog> createState() => _CheckinReservaDialogState();
@@ -681,7 +688,7 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
           excepcionAnticipada: _excepcionAnticipada,
         );
       } else {
-        await widget.repo.crearEstancia(
+        final reserva = await widget.repo.crearEstancia(
           habitacionId: _habitacion!.id,
           fechaIngreso: _ingreso,
           fechaSalida: esHoras ? _ingreso : _salida,
@@ -699,6 +706,9 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
           entradaAnticipada: _entradaAnticipada,
           excepcionAnticipada: _excepcionAnticipada,
         );
+        if (widget.modo == CheckinModo.reserva) {
+          widget.onReservaCreada?.call(reserva);
+        }
       }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {

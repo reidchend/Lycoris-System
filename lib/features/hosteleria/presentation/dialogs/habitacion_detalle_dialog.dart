@@ -25,12 +25,14 @@ class HabitacionDetalleDialog extends StatefulWidget {
     required this.repo,
     required this.habitaciones,
     this.reserva,
+    this.onReservaCreada,
   });
 
   final Habitacion habitacion;
   final HosteleriaRepository repo;
   final List<Habitacion> habitaciones;
   final HostelReserva? reserva;
+  final void Function(HostelReserva reserva)? onReservaCreada;
 
   @override
   State<HabitacionDetalleDialog> createState() =>
@@ -56,6 +58,7 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
       modo: modo,
       habitacionFija: widget.habitacion,
       reservaExistente: widget.reserva,
+      onReservaCreada: widget.onReservaCreada,
     );
     if (!mounted) return;
     setState(() => _cargando = false);

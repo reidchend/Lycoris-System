@@ -5,8 +5,8 @@ import '../widgets/dialog_cerrar_x.dart';
 
 /// Muestra el reporte generado al cerrar un turno de Hostelería.
 ///
-/// El texto se genera para el grupo de WhatsApp, pero el envío queda
-/// **desactivado por ahora**: aquí solo se muestra y se puede copiar.
+/// El texto se envía al grupo de Hostelería de WhatsApp y también se muestra
+/// acá para consulta o copia manual.
 Future<void> showHostelReporteGeneradoDialog(
   BuildContext context,
   String texto,

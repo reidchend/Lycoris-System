@@ -1,0 +1,59 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/models/hosteleria_models.dart';
+import '../../../core/models/pos_cierre_models.dart';
+import '../../whatsapp/data/whatsapp_providers.dart';
+import '../../whatsapp/data/whatsapp_repository.dart';
+import 'hostel_reporte_cierre_texto.dart';
+
+/// Avisos automáticos de Hostelería al tercer grupo del bot de WhatsApp.
+///
+/// Envía el cierre de turno y las reservaciones nuevas (a futuro), sin tocar
+/// los grupos general ni de reportes del POS. Si el bot no responde, el
+/// repositorio de WhatsApp encola el mensaje en `whatsapp_queue` para reintentar.
+class HostelWhatsappAvisos {
+  HostelWhatsappAvisos(this._wa);
+
+  final WhatsappRepository _wa;
+
+  Future<bool> enviarCierreTurno(CierreCaja cierre) =>
+      _wa.enviarHosteleria(hostelReporteCierreTexto(cierre));
+
+  Future<bool> enviarReservaNueva(HostelReserva reserva) =>
+      _wa.enviarHosteleria(mensajeNuevaReservaWhatsapp(reserva));
+}
+
+/// Texto del aviso por una reserva nueva (sin ocupar la habitación).
+String mensajeNuevaReservaWhatsapp(HostelReserva r) {
+  final sb = StringBuffer();
+  sb.writeln('🏨 *NUEVA RESERVA · HOSTELERÍA*');
+  sb.writeln('🚪 Habitación: ${r.habitacionNumero ?? '#${r.habitacionId}'}');
+  sb.writeln('👤 Titular: ${(r.huespedNombre ?? '').trim().isEmpty ? '—' : r.huespedNombre}');
+  sb.writeln('📅 Ingreso: ${_fecha(r.fechaIngreso)}');
+  sb.writeln('📅 Salida: ${_fecha(r.fechaSalida)}');
+  sb.writeln('🕒 Modalidad: ${r.modalidad.label}');
+  if (r.esPorHoras && r.bloqueHoras != null) {
+    sb.writeln('⏱️ Bloque: ${r.bloqueHoras} h');
+  }
+  if (r.personasAlojadas != null) {
+    sb.writeln('👥 Personas: ${r.personasAlojadas}');
+  }
+  final grupo = (r.grupoNombre ?? '').trim();
+  if (grupo.isNotEmpty) sb.writeln('🏷️ Grupo: $grupo');
+  final notas = (r.notas ?? '').trim();
+  if (notas.isNotEmpty) sb.writeln('📝 Notas: $notas');
+  sb.writeln('');
+  sb.writeln('_Lycoris Hostelería_');
+  return sb.toString();
+}
+
+String _fecha(DateTime d) {
+  String p(int v) => v.toString().padLeft(2, '0');
+  return '${p(d.day)}/${p(d.month)}/${d.year}';
+}
+
+/// Null cuando WhatsApp no está configurado (sin BD o sin bot).
+final hostelWhatsappAvisosProvider = Provider<HostelWhatsappAvisos?>((ref) {
+  final wa = ref.watch(whatsappRepoProvider);
+  return wa == null ? null : HostelWhatsappAvisos(wa);
+});

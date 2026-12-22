@@ -7,9 +7,9 @@ import '../../../pos/data/reporte_cierre_texto.dart';
 
 /// Diálogo de cierre del turno de Hostelería.
 ///
-/// Devuelve `true` si el usuario confirma. La persistencia (y el aviso del
-/// reporte generado) los hace el flujo llamador. El envío por WhatsApp está
-/// desactivado por ahora.
+/// Devuelve `true` si el usuario confirma. La persistencia, el aviso del
+/// reporte generado y su envío al grupo de Hostelería por WhatsApp los hace
+/// el flujo llamador.
 Future<bool> showHostelCierreTurnoDialog(
   BuildContext context,
   CierreCaja cierre,
@@ -138,9 +138,8 @@ class _HostelCierreTurnoDialog extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Al confirmar se cierra el turno y se guarda el corte. '
-                      'El reporte se genera, pero el envío por WhatsApp está '
-                      'desactivado por ahora.',
+                      'Al confirmar se cierra el turno, se guarda el corte y '
+                      'se envía el reporte al grupo de Hostelería por WhatsApp.',
                       style: TextStyle(
                           fontSize: 12, color: scheme.onPrimaryContainer),
                     ),

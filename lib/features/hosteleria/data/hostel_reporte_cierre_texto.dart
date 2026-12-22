@@ -5,8 +5,7 @@ import '../../pos/data/reporte_cierre_texto.dart';
 ///
 /// Igual que el del POS, **no incluye montos ni el símbolo $**: solo
 /// participantes, tiempos y cantidad de cobros por método. Se genera al
-/// cerrar, pero el envío por WhatsApp queda desactivado por ahora (el cierre
-/// de hostelería no pertenece al grupo de reportes del POS).
+/// cerrar y se envía al grupo de Hostelería del bot (no al de reportes del POS).
 String hostelReporteCierreTexto(CierreCaja c) {
   final sb = StringBuffer();
   sb.writeln('🏨 *CIERRE DE TURNO · HOSTELERÍA*');

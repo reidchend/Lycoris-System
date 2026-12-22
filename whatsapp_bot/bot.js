@@ -23,10 +23,15 @@ let currentQR = null;
 
 // Cargar configuración
 const configPath = path.join(__dirname, 'config.json');
-let config = { groupId: null };
+let config = { groupId: null, reportGroupId: null, hosteleriaGroupId: null };
 
 if (fs.existsSync(configPath)) {
-    config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    config = {
+        groupId: null,
+        reportGroupId: null,
+        hosteleriaGroupId: null,
+        ...JSON.parse(fs.readFileSync(configPath, 'utf8')),
+    };
 } else {
     fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
 }
@@ -153,6 +158,66 @@ async function sendDocumentToGroup(buffer, fileName, caption = '') {
         return true;
     } catch (error) {
         console.error('Error enviando documento:', error);
+        throw error;
+    }
+}
+
+/**
+ * Configura el ID del grupo de Hostelería (cierres de turno y reservaciones)
+ */
+function setHosteleriaGroupId(hosteleriaGroupId) {
+    saveConfig({ hosteleriaGroupId });
+    console.log(`✅ Grupo de hostelería configurado: ${hosteleriaGroupId}`);
+}
+
+/**
+ * Obtiene el ID del grupo de Hostelería
+ */
+function getHosteleriaGroupId() {
+    return config.hosteleriaGroupId;
+}
+
+/**
+ * Envía un mensaje de texto al grupo de Hostelería
+ */
+async function sendHosteleriaToGroup(message) {
+    if (!config.hosteleriaGroupId) {
+        throw new Error('No hay grupo de hostelería configurado.');
+    }
+    if (!sock || !isConnected) {
+        throw new Error('WhatsApp no conectado');
+    }
+    try {
+        await sock.sendMessage(config.hosteleriaGroupId, { text: message });
+        console.log(`✅ Aviso de hostelería enviado a ${config.hosteleriaGroupId}`);
+        return true;
+    } catch (error) {
+        console.error('Error enviando aviso de hostelería:', error);
+        throw error;
+    }
+}
+
+/**
+ * Envía un archivo (documento .txt) al grupo de Hostelería
+ */
+async function sendHosteleriaDocumentToGroup(buffer, fileName, caption = '') {
+    if (!config.hosteleriaGroupId) {
+        throw new Error('No hay grupo de hostelería configurado.');
+    }
+    if (!sock || !isConnected) {
+        throw new Error('WhatsApp no conectado');
+    }
+    try {
+        await sock.sendMessage(config.hosteleriaGroupId, {
+            document: buffer,
+            mimetype: 'text/plain',
+            fileName: fileName,
+            caption: caption || undefined
+        });
+        console.log(`✅ Documento de hostelería enviado: ${fileName}`);
+        return true;
+    } catch (error) {
+        console.error('Error enviando documento de hostelería:', error);
         throw error;
     }
 }
@@ -297,9 +362,9 @@ async function connect() {
                         console.log('\n💡 Para configurar un grupo, usa: setGroupId("ID_DEL_GRUPO")');
                     }
                 
-                    if (config.groupId) {
-                        console.log(`\n📢 Grupo configurado: ${config.groupId}`);
-                    }
+                    console.log(`\n📢 Grupo general: ${config.groupId || 'sin configurar'}`);
+                    console.log(`📊 Grupo de reportes: ${config.reportGroupId || 'sin configurar'}`);
+                    console.log(`🏨 Grupo de hostelería: ${config.hosteleriaGroupId || 'sin configurar'}`);
                 }, 2000);
             }
         });
@@ -332,6 +397,10 @@ module.exports = {
     getReportGroupId,
     sendReportToGroup,
     sendDocumentToGroup,
+    setHosteleriaGroupId,
+    getHosteleriaGroupId,
+    sendHosteleriaToGroup,
+    sendHosteleriaDocumentToGroup,
     isConnected: isWAConnected,
     getCurrentQR: () => currentQR
 };

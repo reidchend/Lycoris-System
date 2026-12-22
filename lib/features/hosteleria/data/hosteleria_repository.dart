@@ -1307,10 +1307,11 @@ class HosteleriaRepository {
   Future<HostelReserva?> _getReservaById(int id) async {
     final rows = await _db.executeSql(
       'SELECT r.*, h.nombre AS huesped_nombre, hab.numero AS habitacion_numero, '
-      '$_personasAlojadasSubquery '
+      'g.nombre AS grupo_nombre, $_personasAlojadasSubquery '
       'FROM hosteleria_reservas r '
       'JOIN hosteleria_huespedes h ON h.id = r.huesped_id '
       'JOIN habitaciones hab ON hab.id = r.habitacion_id '
+      'LEFT JOIN hosteleria_grupos g ON g.id = r.grupo_id '
       'WHERE r.id = \$1',
       params: [id],
     );

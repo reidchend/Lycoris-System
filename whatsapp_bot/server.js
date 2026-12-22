@@ -205,6 +205,10 @@ app.get('/qr', (req, res) => {
             `<div class="info">📊 Grupo de reportes: ${bot.getReportGroupId()}</div>` : 
             ''
         }
+        ${bot.getHosteleriaGroupId() ? 
+            `<div class="info">🏨 Grupo de hostelería: ${bot.getHosteleriaGroupId()}</div>` : 
+            ''
+        }
         
         <div class="info">
             <strong>📋 Endpoints disponibles:</strong><br>
@@ -214,8 +218,11 @@ app.get('/qr', (req, res) => {
             GET  /groups        → Listar grupos               <br>
             POST /set-group     → Configurar grupo            <br>
             POST /set-report-group → Configurar grupo reportes<br>
+            POST /set-hosteleria-group → Configurar grupo hostelería<br>
             POST /send-report   → Enviar reporte (texto)      <br>
             POST /send-document → Enviar documento .txt       <br>
+            POST /send-hosteleria → Enviar aviso a hostelería <br>
+            POST /send-hosteleria-document → Documento a hostelería<br>
             GET  /recordatorio  → Estado del recordatorio     <br>
             POST /set-recordatorio → Activar/desactivar       <br>
             POST /set-recordatorio-texto → Editar el mensaje  <br>
@@ -234,7 +241,8 @@ app.get('/', (req, res) => {
         status: 'ok',
         whatsapp_connected: bot.isConnected(),
         group_id: bot.getGroupId(),
-        report_group_id: bot.getReportGroupId()
+        report_group_id: bot.getReportGroupId(),
+        hosteleria_group_id: bot.getHosteleriaGroupId()
     });
 });
 
@@ -384,6 +392,24 @@ app.post('/set-report-group', (req, res) => {
     }
 });
 
+// Endpoint para configurar el grupo de Hostelería (cierres y reservaciones)
+app.post('/set-hosteleria-group', (req, res) => {
+    try {
+        const { hosteleriaGroupId } = req.body;
+
+        if (!hosteleriaGroupId) {
+            return res.status(400).json({ error: 'El campo "hosteleriaGroupId" es requerido' });
+        }
+
+        bot.setHosteleriaGroupId(hosteleriaGroupId);
+
+        res.json({ success: true, message: `Grupo de hostelería configurado: ${hosteleriaGroupId}` });
+    } catch (error) {
+        console.error('Error:', error.message);
+        res.status(500).json({ error: error.message });
+    }
+});
+
 // Endpoint para enviar un mensaje de texto al grupo de reportes
 app.post('/send-report', async (req, res) => {
     try {
@@ -429,8 +455,54 @@ app.post('/send-document', async (req, res) => {
     }
 });
 
+// Endpoint para enviar un mensaje de texto al grupo de Hostelería
+app.post('/send-hosteleria', async (req, res) => {
+    try {
+        const { message } = req.body;
+
+        if (!message) {
+            return res.status(400).json({ error: 'El campo "message" es requerido' });
+        }
+
+        if (!bot.isConnected()) {
+            return res.status(503).json({ error: 'WhatsApp no conectado' });
+        }
+
+        await bot.sendHosteleriaToGroup(message);
+
+        res.json({ success: true, message: 'Aviso enviado al grupo de hostelería' });
+    } catch (error) {
+        console.error('Error:', error.message);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Endpoint para enviar un documento (.txt) al grupo de Hostelería
+app.post('/send-hosteleria-document', async (req, res) => {
+    try {
+        const { fileName, content, caption } = req.body;
+
+        if (!fileName || content === undefined || content === null) {
+            return res.status(400).json({ error: 'Los campos "fileName" y "content" son requeridos' });
+        }
+
+        if (!bot.isConnected()) {
+            return res.status(503).json({ error: 'WhatsApp no conectado' });
+        }
+
+        const buffer = Buffer.from(String(content), 'utf8');
+        await bot.sendHosteleriaDocumentToGroup(buffer, fileName, caption || '');
+
+        res.json({ success: true, message: `Documento enviado: ${fileName}` });
+    } catch (error) {
+        console.error('Error:', error.message);
+        res.status(500).json({ error: error.message });
+    }
+});
+
 // Endpoint para obtener la configuración actual
-app.get('/config', async (req, res) => {    const groupId = bot.getGroupId();
+app.get('/config', async (req, res) => {
+    const groupId = bot.getGroupId();
     let group = null;
     if (groupId && bot.isConnected()) {
         group = await bot.getGroupMetadata(groupId);
@@ -440,12 +512,21 @@ app.get('/config', async (req, res) => {    const groupId = bot.getGroupId();
     if (reportGroupId && bot.isConnected()) {
         reportGroup = await bot.getGroupMetadata(reportGroupId);
     }
+    const hosteleriaGroupId = bot.getHosteleriaGroupId();
+    let hosteleriaGroup = null;
+    if (hosteleriaGroupId && bot.isConnected()) {
+        hosteleriaGroup = await bot.getGroupMetadata(hosteleriaGroupId);
+    }
     res.json({
         group_id: groupId,
         group_name: group ? group.name : null,
         group_participants: group ? group.participants : null,
         report_group_id: reportGroupId,
         report_group_name: reportGroup ? reportGroup.name : null,
+        report_group_participants: reportGroup ? reportGroup.participants : null,
+        hosteleria_group_id: hosteleriaGroupId,
+        hosteleria_group_name: hosteleriaGroup ? hosteleriaGroup.name : null,
+        hosteleria_group_participants: hosteleriaGroup ? hosteleriaGroup.participants : null,
         whatsapp_connected: bot.isConnected()
     });
 });
@@ -607,7 +688,7 @@ async function startServer() {
                     pool: poolMenu,
                     authToken: AUTH_TOKEN,
                     notificar: async (msg) => {
-                        try { await bot.sendReport(msg); } catch (_) {}
+                        try { await bot.sendToGroup(msg); } catch (_) {}
                     },
                 });
                 app.use('/menu', menuRouter);
@@ -627,6 +708,8 @@ async function startServer() {
 ║  QR Page:      http://localhost:${PORT}/qr           ║
 ║  Estado:       ${bot.isConnected() ? '✅ Conectado' : '❌ Desconectado'}
 ║  Grupo:        ${bot.getGroupId() || '❌ No configurado'}
+║  Reportes:     ${bot.getReportGroupId() || '❌ No configurado'}
+║  Hostelería:   ${bot.getHosteleriaGroupId() || '❌ No configurado'}
 ╠══════════════════════════════════════════════════╣
 ║  Endpoints disponibles:                            ║
 ║  - GET  /qr          → Ver código QR                ║
@@ -634,6 +717,8 @@ async function startServer() {
 ║  - POST /send-to     → Enviar a destinatario       ║
 ║  - GET  /groups      → Listar grupos               ║
 ║  - POST /set-group   → Configurar grupo            ║
+║  - POST /set-report-group → Configurar reportes   ║
+║  - POST /set-hosteleria-group → Config. hostelería║
 ║  - GET  /config      → Ver configuración           ║
 ╚══════════════════════════════════════════════════╝
 `);

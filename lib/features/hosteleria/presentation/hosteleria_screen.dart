@@ -7,6 +7,7 @@ import '../../../core/models/hosteleria_models.dart';
 import '../../../core/models/pos_models.dart';
 import '../data/hostel_reporte_cierre_texto.dart';
 import '../data/hostel_session.dart';
+import '../data/hostel_whatsapp_avisos.dart';
 import '../data/hostel_db_notifier.dart';
 import '../data/hostel_timeline_providers.dart';
 import '../data/hosteleria_providers.dart';
@@ -130,6 +131,8 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
         habitaciones:
             ref.read(hostelEstadoProvider).valueOrNull?.habitaciones ??
                 const <Habitacion>[],
+        onReservaCreada: (reserva) =>
+            _avisarHosteleria((a) => a.enviarReservaNueva(reserva)),
       ),
     );
     if (nueva == true) {
@@ -149,8 +152,18 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
     ref.invalidate(hostelUsuariosEnTurnoProvider);
   }
 
-  /// Cierra el turno actual: genera el corte, pide confirmación, lo persiste y
-  /// muestra el reporte generado (el envío por WhatsApp está desactivado).
+  /// Envía un aviso al grupo de Hostelería sin bloquear la UI. Si el bot no
+  /// responde, el repositorio de WhatsApp lo encola para reintentar.
+  void _avisarHosteleria(
+    Future<bool> Function(HostelWhatsappAvisos avisos) enviar,
+  ) {
+    final avisos = ref.read(hostelWhatsappAvisosProvider);
+    if (avisos == null) return;
+    unawaited(enviar(avisos).catchError((_) => false));
+  }
+
+  /// Cierra el turno actual: genera el corte, pide confirmación, lo persiste,
+  /// envía el reporte al grupo de Hostelería y muestra el reporte generado.
   Future<void> _cerrarTurno(BuildContext context, WidgetRef ref) async {
     final sesion = ref.read(hostelSessionProvider);
     final repo = ref.read(hostelTurnosRepoProvider);
@@ -166,6 +179,7 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
       if (!confirmar || !context.mounted) return;
       await ref.read(hostelSessionProvider.notifier).finalizarTurno(cierre);
       if (!context.mounted) return;
+      _avisarHosteleria((a) => a.enviarCierreTurno(cierre));
       await showHostelReporteGeneradoDialog(
         context,
         hostelReporteCierreTexto(cierre),
@@ -495,6 +509,8 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
       context,
       repo: repo,
       habitaciones: filtradas,
+      onReservaCreada: (reserva) =>
+          _avisarHosteleria((a) => a.enviarReservaNueva(reserva)),
     );
     if (ok) {
       ref.invalidate(hostelReservasActivasProvider);

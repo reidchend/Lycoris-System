@@ -26,7 +26,11 @@ final whatsappPendientesProvider =
 });
 
 /// Estado de conexión del bot (GET /config).
-final whatsappStatusProvider = FutureProvider.autoDispose<
-    ({bool connected, String? groupId, String? reportGroupId})>((ref) {
+final whatsappStatusProvider = FutureProvider.autoDispose<({
+  bool connected,
+  String? groupId,
+  String? reportGroupId,
+  String? hosteleriaGroupId,
+})>((ref) {
   return ref.watch(whatsappRepoProvider)!.getStatus();
 });

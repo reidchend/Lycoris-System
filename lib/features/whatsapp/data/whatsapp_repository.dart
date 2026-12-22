@@ -230,23 +230,34 @@ class WhatsappRepository {
     }
   }
 
-  Future<({bool connected, String? groupId, String? reportGroupId})> getStatus() async {
+  Future<({bool connected, String? groupId, String? reportGroupId, String? hosteleriaGroupId})> getStatus() async {
     try {
       final url = await botUrl;
       final resp = await http
           .get(Uri.parse('$url/config'), headers: _headers)
           .timeout(const Duration(seconds: 5));
       if (resp.statusCode != 200) {
-        return (connected: false, groupId: null, reportGroupId: null);
+        return (
+          connected: false,
+          groupId: null,
+          reportGroupId: null,
+          hosteleriaGroupId: null,
+        );
       }
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
       return (
         connected: data['whatsapp_connected'] == true,
         groupId: data['group_id'] as String?,
         reportGroupId: data['report_group_id'] as String?,
+        hosteleriaGroupId: data['hosteleria_group_id'] as String?,
       );
     } catch (_) {
-      return (connected: false, groupId: null, reportGroupId: null);
+      return (
+        connected: false,
+        groupId: null,
+        reportGroupId: null,
+        hosteleriaGroupId: null,
+      );
     }
   }
 
@@ -290,6 +301,30 @@ class WhatsappRepository {
       debugPrint('[WA] send document error: $e');
       return false;
     }
+  }
+
+  Future<bool> _enviarHosteleriaDirecto(String mensaje) async {
+    try {
+      final url = await botUrl;
+      final resp = await http
+          .post(
+            Uri.parse('$url/send-hosteleria'),
+            headers: {..._headers, 'Content-Type': 'application/json'},
+            body: jsonEncode({'message': mensaje}),
+          )
+          .timeout(const Duration(seconds: 30));
+      return resp.statusCode == 200;
+    } catch (e) {
+      debugPrint('[WA] send hosteleria error: $e');
+      return false;
+    }
+  }
+
+  /// Envía un aviso (cierre de turno o reserva nueva) al grupo de Hostelería.
+  Future<bool> enviarHosteleria(String mensaje) async {
+    if (await _enviarHosteleriaDirecto(mensaje)) return true;
+    await saveToQueue(tipo: 'hosteleria_texto', mensaje: mensaje);
+    return false;
   }
 
   /// Envía el reporte simple (texto) al grupo de reportes.
@@ -391,7 +426,8 @@ class WhatsappRepository {
     await updateEstado(msg.id, 'sending');
     // Cada tipo va a su endpoint/grupo correcto:
     // - image → foto (grupo principal)
-    // - report_simple / report_detail → grupo de reportes/cierres
+    // - report_simple / report_detail → grupo de reportes/cierres POS
+    // - hosteleria_texto → grupo de hostelería (cierres y reservaciones)
     // - resto → texto del grupo principal
     final bool success;
     // El motivo real del fallo, para que la bandeja no muestre siempre
@@ -409,6 +445,8 @@ class WhatsappRepository {
         motivo = r.error;
       case 'report_simple':
         success = await _enviarReporteDirecto(msg.mensaje ?? '');
+      case 'hosteleria_texto':
+        success = await _enviarHosteleriaDirecto(msg.mensaje ?? '');
       case 'report_detail':
         String content = '';
         final b64 = msg.imagenBase64;

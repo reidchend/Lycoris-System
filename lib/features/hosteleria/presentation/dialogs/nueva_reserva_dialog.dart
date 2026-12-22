@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/models/hosteleria_models.dart';
 import '../../../../core/models/pos_models.dart';
 import '../../data/hosteleria_repository.dart';
 import '../widgets/dialog_cerrar_x.dart';
@@ -88,11 +89,13 @@ Future<bool> showNuevaReservaDialog(
   BuildContext context, {
   required HosteleriaRepository repo,
   required List<Habitacion> habitaciones,
+  void Function(HostelReserva reserva)? onReservaCreada,
 }) {
   return showCheckinReservaDialog(
     context,
     repo: repo,
     habitaciones: habitaciones,
     modo: CheckinModo.reserva,
+    onReservaCreada: onReservaCreada,
   );
 }
