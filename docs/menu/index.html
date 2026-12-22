@@ -27,7 +27,8 @@
       const p = new URLSearchParams(params);
       const override = p.get('api');
       if (override) { go(override, params); return; }
-      for (const f of ['api_url.json', 'bot_url.json']) {
+      // bot_url.json = túnel del bot (sirve /menu). api_url.json = túnel API Python.
+      for (const f of ['bot_url.json', 'api_url.json']) {
         try {
           const r = await fetch(`${RAW}/${f}?t=${Date.now()}`, { cache: 'no-store' });
           if (!r.ok) continue;
