@@ -20,10 +20,15 @@ Future<void> showCuentasClienteDialog(
   BuildContext context, {
   required HosteleriaRepository repo,
   required int huespedId,
+  int? reservaId,
 }) async {
   await showDialog<void>(
     context: context,
-    builder: (_) => CuentasClienteDialog(repo: repo, huespedId: huespedId),
+    builder: (_) => CuentasClienteDialog(
+      repo: repo,
+      huespedId: huespedId,
+      reservaId: reservaId,
+    ),
   );
 }
 
@@ -32,10 +37,16 @@ class CuentasClienteDialog extends ConsumerStatefulWidget {
     super.key,
     required this.repo,
     required this.huespedId,
+    this.reservaId,
   });
 
   final HosteleriaRepository repo;
   final int huespedId;
+
+  /// Si se proporciona, se muestran solo los pagos de esta reserva (la estancia
+  /// actual) más aquellos pagos de otras estancias que estén vinculados a un
+  /// saldo a favor o deuda pendiente. Si es null se muestra todo el historial.
+  final int? reservaId;
 
   @override
   ConsumerState<CuentasClienteDialog> createState() =>
@@ -61,11 +72,61 @@ class _CuentasClienteDialogState extends ConsumerState<CuentasClienteDialog> {
     });
     try {
       final resumen = await widget.repo.cuentas.resumen(widget.huespedId);
-      final pagos = await widget.repo.cuentas.historialPagos(widget.huespedId);
+      final todosLosPagos = await widget.repo.cuentas.historialPagos(
+        widget.huespedId,
+      );
       if (!mounted) return;
+
+      // Si se pidió una reserva específica, mostrar solo sus pagos, más los
+      // pagos de otras estancias que estén vinculados a un saldo a favor o
+      // deuda pendiente (para dar contexto de de dónde viene ese saldo).
+      List<PagoItem> pagosFiltrados;
+      if (widget.reservaId != null) {
+        final pagosDeEstaReserva = <PagoItem>{};
+        final pagosRelacionados = <PagoItem>{};
+
+        // Cuentas pendientes (deuda o saldo a favor) de otras reservas.
+        final cuentasPendientesOtrasReservas = <int>{};
+        for (final c in resumen.cuentas) {
+          if (!c.pendiente || c.saldoPendiente <= 0.005) continue;
+          if (c.reservaId == widget.reservaId) continue;
+          cuentasPendientesOtrasReservas.add(c.id);
+        }
+
+        for (final p in todosLosPagos) {
+          if (p.reservaId == widget.reservaId) {
+            pagosDeEstaReserva.add(p);
+            continue;
+          }
+          // ¿Está este pago vinculado a una cuenta pendiente de otra reserva?
+          final vinculado = p.aplicaciones.any(
+            (a) => cuentasPendientesOtrasReservas.contains(a.cuentaId),
+          ) ||
+              p.generados.any(
+                (g) => cuentasPendientesOtrasReservas.contains(g.cuentaId),
+              );
+          if (vinculado) {
+            pagosRelacionados.add(p);
+          }
+        }
+
+        pagosFiltrados = [
+          ...pagosDeEstaReserva,
+          ...pagosRelacionados,
+        ]..sort(
+            (a, b) {
+              final fa = a.creadoEn ?? DateTime.fromMillisecondsSinceEpoch(0);
+              final fb = b.creadoEn ?? DateTime.fromMillisecondsSinceEpoch(0);
+              return fb.compareTo(fa); // más recientes primero
+            },
+          );
+      } else {
+        pagosFiltrados = todosLosPagos;
+      }
+
       setState(() {
         _resumen = resumen;
-        _pagos = pagos;
+        _pagos = pagosFiltrados;
         _cargando = false;
       });
     } catch (e) {

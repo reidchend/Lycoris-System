@@ -197,6 +197,7 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
       context,
       repo: repo,
       huespedId: reserva.huespedId,
+      reservaId: reserva.id,
     );
     _invalidar(ref);
   }
