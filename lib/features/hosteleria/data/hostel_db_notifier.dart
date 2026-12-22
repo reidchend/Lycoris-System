@@ -43,7 +43,13 @@ class HostelDbStateNotifier extends StateNotifier<HostelDbBackend?> {
         pg = null;
       }
     } else {
-      pg = _ref.read(postgresServiceProvider);
+      // En debug mode intentamos leer el servicio de Postgres, pero si el proxy
+      // SQL no responde (502) no bloqueamos: seguimos con SQLite local.
+      try {
+        pg = _ref.read(postgresServiceProvider);
+      } catch (_) {
+        pg = null;
+      }
     }
 
     // Producción: una sola base compartida con el POS. No se hace fallback
