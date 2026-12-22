@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/pos_comanda_models.dart';
 import '../data/pos_providers.dart';
+import 'menu_web_pedidos_screen.dart';
 import '../data/pos_responsive.dart';
 import '../data/pos_session.dart';
 import '../data/pos_ticket_service.dart';
@@ -212,6 +213,30 @@ class PosHomeScreen extends ConsumerWidget {
                                   : '\$${ventasSesion.valueOrNull!.total.toStringAsFixed(2)}',
                               onTap: onVentas,
                             ),
+                          ),
+                          PopIn(
+                            delay: const Duration(milliseconds: 420),
+                            child: Builder(builder: (context) {
+                              final nuevos = ref.watch(menuWebNuevosCountProvider).valueOrNull ?? 0;
+                              return EntryCard(
+                                icon: Icons.phone_iphone,
+                                titulo: 'Pedidos web',
+                                subtitulo: 'Bandeja de pedidos QR',
+                                color: const Color(0xFF7C4DFF),
+                                badge: nuevos > 0 ? '$nuevos nuevo${nuevos == 1 ? '' : 's'}' : null,
+                                onTap: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => MenuWebPedidosScreen(
+                                        sesion: sesion,
+                                        onBack: () => Navigator.of(context).pop(),
+                                        onLogout: onLogout,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              );
+                            }),
                           ),
                         ],
                       ),

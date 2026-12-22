@@ -9,6 +9,7 @@ const path = require('path');
 const bot = require('./bot');
 const descargarImagen = require('./descargar_imagen');
 const { iniciarRecordatorioValidaciones } = require('./recordatorio_validaciones');
+const { crearRouter: crearMenuRouter } = require('./menu_api');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -48,13 +49,21 @@ app.use((req, res, next) => {
     next();
 });
 
-// Middleware de autenticación (excepto para /qr)
+// Middleware de autenticación (excepto /qr, /panel y menú público).
 app.use((req, res, next) => {
-    // No requiere auth para la página del QR
-    if (req.path === '/qr' || req.path === '/' || req.path === '/panel') {
+    const p = req.path || '';
+    if (p === '/qr' || p === '/' || p === '/panel') return next();
+    // Menú web público (SPA + API pública). Admin requiere token.
+    if (p === '/menu' || p.startsWith('/menu/')) {
+        if (p.startsWith('/menu/api/admin')) {
+            const token = req.headers['x-auth-token'] || req.query.token;
+            if (!token || token !== AUTH_TOKEN) {
+                return res.status(401).json({ error: 'Unauthorized - Token requerido' });
+            }
+        }
         return next();
     }
-    
+
     const token = req.headers['x-auth-token'] || req.query.token;
     if (!token || token !== AUTH_TOKEN) {
         return res.status(401).json({ error: 'Unauthorized - Token requerido' });
@@ -589,6 +598,27 @@ async function startServer() {
         // Recordatorio de compras sin validar: como este proceso queda
         // encendido, es el único emisor (la app ya no lo dispara).
         recordatorio = iniciarRecordatorioValidaciones(bot);
+
+        // Menú web (QR) + bandeja de pedidos. Reusa el pool del recordatorio.
+        try {
+            const poolMenu = recordatorio?.pool;
+            if (poolMenu) {
+                const { router: menuRouter } = crearMenuRouter({
+                    pool: poolMenu,
+                    authToken: AUTH_TOKEN,
+                    notificar: async (msg) => {
+                        try { await bot.sendReport(msg); } catch (_) {}
+                    },
+                });
+                app.use('/menu', menuRouter);
+                app.use('/menu', express.static(path.join(__dirname, 'menu')));
+                console.log('[MENU] API/SPA habilitada en /menu');
+            } else {
+                console.log('[MENU] Deshabilitado: sin conexión BD (DATABASE_URL/pg).');
+            }
+        } catch (err) {
+            console.error('[MENU] No se pudo iniciar:', err.message);
+        }
         console.log(`
 ╔══════════════════════════════════════════════════╗
 ║           🤖 SERVIDOR DE BOT WHATSAPP              ║

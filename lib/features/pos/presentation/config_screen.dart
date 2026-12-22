@@ -6,6 +6,7 @@ import 'widgets/config_categorias_tab.dart';
 import 'widgets/config_habitaciones_tab.dart';
 import 'widgets/config_impresora_tab.dart';
 import 'widgets/config_mesas_tab.dart';
+import 'widgets/config_pago_movil_tab.dart';
 import 'widgets/config_platos_tab.dart';
 import 'widgets/config_tasa_tab.dart';
 import 'widgets/config_usuarios_tab.dart';
@@ -33,7 +34,7 @@ class ConfigScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = sesion;
     return DefaultTabController(
-      length: 8,
+      length: 9,
       child: Scaffold(
         body: Column(
           children: [
@@ -63,6 +64,7 @@ class ConfigScreen extends StatelessWidget {
                 ),
                 Tab(text: 'Tasa BCV', icon: Icon(Icons.currency_exchange)),
                 Tab(text: 'Impresora', icon: Icon(Icons.print_outlined)),
+                Tab(text: 'Pago Móvil', icon: Icon(Icons.payments_outlined)),
                 Tab(text: 'Actualización', icon: Icon(Icons.system_update)),
               ],
             ),
@@ -76,6 +78,7 @@ class ConfigScreen extends StatelessWidget {
                   ConfigCategoriasTab(),
                   ConfigTasaTab(),
                   ConfigImpresoraTab(),
+                  ConfigPagoMovilTab(),
                   _ActualizacionesTab(),
                 ],
               ),

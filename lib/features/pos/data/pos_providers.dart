@@ -13,7 +13,8 @@ import 'pos_turno_models.dart';
 import 'pos_venta_repository_base.dart';
 import 'pos_ventas_repository.dart';
 import 'pos_sqlite_repository.dart';
-import '../../../features/hosteleria/data/hostel_db_backend.dart';
+import 'menu_web_models.dart';
+import 'menu_web_repository.dart';
 import '../../../features/hosteleria/data/hostel_sqlite_backend.dart';
 
 /// Repositorio de catálogos/settings/sesiones del POS.
@@ -189,4 +190,23 @@ final cierresHistorialProvider = FutureProvider<List<CierreCaja>>((ref) async {
   final db = ref.watch(postgresServiceProvider);
   if (db == null) return [];
   return CierresRepository(db).getCierres(limit: 50);
+});
+
+/// Repositorio de pedidos del menú web (bandeja).
+final menuWebRepoProvider = Provider<MenuWebRepository?>((ref) {
+  final db = ref.watch(postgresServiceProvider);
+  if (db == null) return null;
+  return MenuWebRepository(db);
+});
+
+final menuWebPedidosProvider = FutureProvider<List<MenuPedidoWeb>>((ref) {
+  final repo = ref.watch(menuWebRepoProvider);
+  if (repo == null) return const [];
+  return repo.getPedidos();
+});
+
+final menuWebNuevosCountProvider = FutureProvider<int>((ref) {
+  final repo = ref.watch(menuWebRepoProvider);
+  if (repo == null) return 0;
+  return repo.contarNuevos();
 });
