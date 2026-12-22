@@ -97,8 +97,12 @@
   function cartCount() { return S.cart.reduce((s, i) => s + i.cantidad, 0); }
   function syncBar() {
     const n = cartCount();
-    $('cartBadge').textContent = n ? ('· ' + n + ' · ' + fmtUsd(cartTotal())) : '';
+    const narrow = window.innerWidth <= 420;
+    $('cartBadge').textContent = !n ? '' : (narrow ? ('· ' + n) : ('· ' + n + ' · ' + fmtUsd(cartTotal())));
+    const btn = $('openCartBtn');
+    if (btn) btn.firstChild.textContent = (window.innerWidth <= 340 ? 'Pedido ' : 'Ver pedido ');
   }
+  window.addEventListener('resize', syncBar);
 
   function heroImageFor(item) {
     if (item.imagen) return item.imagen;
