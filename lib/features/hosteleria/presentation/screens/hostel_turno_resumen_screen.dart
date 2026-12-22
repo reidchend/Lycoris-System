@@ -217,7 +217,8 @@ class _HistorialTurnoCardState extends State<_HistorialTurnoCard> {
 
         // Usar el provider de sesión en lugar de FutureBuilder para evitar que
         // el futuro se reconstruya en cada build y cause titileo.
-        final sesionAsync = ref.watch(hostelSesionPorIdProvider(widget.sesionId));
+        final sesionAsync =
+            ref.watch(hostelSesionPorIdProvider(widget.sesionId));
 
         return sesionAsync.when(
           loading: () => const Padding(
@@ -273,7 +274,7 @@ class _HistorialTurnoCardState extends State<_HistorialTurnoCard> {
                     const SizedBox(height: 4),
                     Text(
                       'Turno #${widget.sesionId} · ${widget.operador} · '
-                          'desde ${_fmtDateTime(_desde!)}',
+                      'desde ${_fmtDateTime(_desde!)}',
                       style: TextStyle(
                         fontSize: 12,
                         color: scheme.onSurfaceVariant,
@@ -290,16 +291,25 @@ class _HistorialTurnoCardState extends State<_HistorialTurnoCard> {
                         style: TextStyle(color: scheme.error),
                       ),
                       data: (items) {
-                        // Métodos de pago del turno agrupados por reserva para
-                        // mostrarlos en la columna de cada habitación.
-                        final metodosPorReserva = <int, List<String>>{};
+                        // Pagos del turno agrupados por reserva: alimentan la
+                        // columna de método y el detalle de cada venta.
+                        final pagosPorReserva = <int, List<PagoTurnoResumen>>{};
                         for (final p in pagosAsync.valueOrNull ?? const []) {
                           if (p.reservaId == null) continue;
-                          final nombre = MetodoPago.nombreDe(p.metodo);
-                          final lista =
-                              metodosPorReserva.putIfAbsent(p.reservaId!, () => []);
-                          if (!lista.contains(nombre)) lista.add(nombre);
+                          pagosPorReserva
+                              .putIfAbsent(p.reservaId!, () => [])
+                              .add(p);
                         }
+                        List<String> metodosDe(int reservaId) {
+                          final nombres = <String>[];
+                          for (final p
+                              in pagosPorReserva[reservaId] ?? const []) {
+                            final nombre = MetodoPago.nombreDe(p.metodo);
+                            if (!nombres.contains(nombre)) nombres.add(nombre);
+                          }
+                          return nombres;
+                        }
+
                         final pendientes = items
                             .where((r) => r.saldoPendiente > 0.005)
                             .toList();
@@ -345,8 +355,9 @@ class _HistorialTurnoCardState extends State<_HistorialTurnoCard> {
                               scrollDirection: Axis.horizontal,
                               child: DataTable(
                                 columnSpacing: 16,
-                                headingRowColor: WidgetStateProperty.resolveWith(
-                                    (_) => scheme.primaryContainer),
+                                headingRowColor:
+                                    WidgetStateProperty.resolveWith(
+                                        (_) => scheme.primaryContainer),
                                 columns: const [
                                   DataColumn(label: Text('Hab.')),
                                   DataColumn(label: Text('Tipo')),
@@ -356,14 +367,15 @@ class _HistorialTurnoCardState extends State<_HistorialTurnoCard> {
                                   DataColumn(label: Text('Entrada')),
                                   DataColumn(label: Text('Salida')),
                                   DataColumn(label: Text('Cobrado turno')),
-                                  DataColumn(
-                                      label: Text('Método de pago')),
+                                  DataColumn(label: Text('Método de pago')),
                                   DataColumn(label: Text('Pendiente')),
+                                  DataColumn(label: Text('Pago')),
                                 ],
                                 rows: items.map((r) {
                                   final pendiente = r.saldoPendiente > 0.005;
-                                  final metodos =
-                                      metodosPorReserva[r.reservaId] ?? const [];
+                                  final metodos = metodosDe(r.reservaId);
+                                  final pagos =
+                                      pagosPorReserva[r.reservaId] ?? const [];
                                   return DataRow(cells: [
                                     DataCell(Text(r.habitacionNumero)),
                                     DataCell(Text(r.habitacionTipo)),
@@ -389,6 +401,23 @@ class _HistorialTurnoCardState extends State<_HistorialTurnoCard> {
                                               fontWeight: FontWeight.w600)
                                           : null,
                                     )),
+                                    DataCell(
+                                      TextButton.icon(
+                                        onPressed: () => showDialog<void>(
+                                          context: context,
+                                          builder: (_) => _DetallePagosDialog(
+                                            reserva: r,
+                                            pagos: pagos,
+                                          ),
+                                        ),
+                                        icon: const Icon(
+                                            Icons.receipt_long_outlined,
+                                            size: 18),
+                                        label: Text(pagos.isEmpty
+                                            ? 'Ver'
+                                            : 'Ver (${pagos.length})'),
+                                      ),
+                                    ),
                                   ]);
                                 }).toList(),
                               ),
@@ -396,29 +425,6 @@ class _HistorialTurnoCardState extends State<_HistorialTurnoCard> {
                           ],
                         );
                       },
-                    ),
-                    const SizedBox(height: 20),
-                    const Divider(),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Icon(Icons.payments_outlined, color: scheme.primary, size: 20),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Pagos del turno',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: scheme.onSurface,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    _PagosTurnoSection(
-                      sesionId: widget.sesionId,
-                      desde: _desde!,
-                      hasta: _hasta!,
                     ),
                   ],
                 ),
@@ -442,100 +448,105 @@ String _fmtDate(DateTime d) =>
 String _fmtDateTime(DateTime d) =>
     '${_fmtDate(d)} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
-/// Lista de pagos del turno con el método de pago visible.
-class _PagosTurnoSection extends ConsumerWidget {
-  const _PagosTurnoSection({
-    required this.sesionId,
-    required this.desde,
-    required this.hasta,
+/// Detalle de los cobros registrados en el turno para una venta (reserva).
+class _DetallePagosDialog extends StatelessWidget {
+  const _DetallePagosDialog({
+    required this.reserva,
+    required this.pagos,
   });
 
-  final int sesionId;
-  final DateTime desde;
-  final DateTime hasta;
+  final ReservaTurnoResumen reserva;
+  final List<PagoTurnoResumen> pagos;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(hostelPagosTurnoProvider((
-      sesionId: sesionId,
-      desde: desde,
-      hasta: hasta,
-    )));
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final total = pagos.fold<double>(0, (s, p) => s + p.monto);
+    final pendiente = reserva.saldoPendiente;
 
-    return async.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 12),
-        child: Center(child: CircularProgressIndicator()),
-      ),
-      error: (e, _) => SelectableText(
-        'Error cargando pagos: $e',
-        style: TextStyle(color: scheme.error),
-      ),
-      data: (pagos) {
-        if (pagos.isEmpty) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(
-              'No hay pagos registrados en este turno.',
-              style: TextStyle(color: scheme.onSurfaceVariant),
-            ),
-          );
-        }
-
-        final total = pagos.fold<double>(0, (s, p) => s + p.monto);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${pagos.length} pago(s) · Total: \$${total.toStringAsFixed(0)}',
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: scheme.onSurface,
+    return AlertDialog(
+      title: Text('Pagos · Hab. ${reserva.habitacionNumero}'),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${reserva.huespedNombre} · ${reserva.modalidadLabel} · '
+                '${reserva.estadoLabel}',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
-                columnSpacing: 16,
-                headingRowColor: WidgetStateProperty.resolveWith(
-                    (_) => scheme.primaryContainer),
-                columns: const [
-                  DataColumn(label: Text('Hora')),
-                  DataColumn(label: Text('Hab.')),
-                  DataColumn(label: Text('Huésped')),
-                  DataColumn(label: Text('Método de pago')),
-                  DataColumn(label: Text('Monto')),
-                  DataColumn(label: Text('Referencia')),
-                ],
-                rows: pagos.map((p) {
-                  final hab = (p.habitacionNumero == null ||
-                          p.habitacionNumero!.isEmpty)
-                      ? '-'
-                      : p.habitacionNumero!;
-                  final huesped = p.huespedNombre.isEmpty ? '-' : p.huespedNombre;
-                  final referencia =
-                      (p.referencia == null || p.referencia!.trim().isEmpty)
-                          ? '-'
-                          : p.referencia!;
-                  return DataRow(cells: [
-                    DataCell(Text(p.creadoEn == null
-                        ? '-'
-                        : _fmtDateTime(p.creadoEn!))),
-                    DataCell(Text(hab)),
-                    DataCell(Text(huesped)),
-                    DataCell(Text(MetodoPago.nombreDe(p.metodo))),
-                    DataCell(Text('\$${p.monto.toStringAsFixed(0)}')),
-                    DataCell(Text(referencia)),
-                  ]);
-                }).toList(),
+              const SizedBox(height: 8),
+              Text(
+                'Cobrado en turno: '
+                '\$${reserva.totalCobradoTurno.toStringAsFixed(0)}'
+                '${pendiente > 0.005 ? ' · Pendiente: \$${pendiente.toStringAsFixed(0)}' : ''}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-            ),
-          ],
-        );
-      },
+              const SizedBox(height: 12),
+              const Divider(),
+              const SizedBox(height: 8),
+              const Text('Detalle de cobros',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              if (pagos.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    'No hay pagos registrados para esta venta en este turno.',
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                )
+              else ...[
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: DataTable(
+                    columnSpacing: 16,
+                    headingRowColor: WidgetStateProperty.resolveWith(
+                        (_) => scheme.primaryContainer),
+                    columns: const [
+                      DataColumn(label: Text('Hora')),
+                      DataColumn(label: Text('Método de pago')),
+                      DataColumn(label: Text('Monto')),
+                      DataColumn(label: Text('Referencia')),
+                    ],
+                    rows: pagos.map((p) {
+                      final referencia =
+                          (p.referencia == null || p.referencia!.trim().isEmpty)
+                              ? '-'
+                              : p.referencia!;
+                      return DataRow(cells: [
+                        DataCell(Text(p.creadoEn == null
+                            ? '-'
+                            : _fmtDateTime(p.creadoEn!))),
+                        DataCell(Text(MetodoPago.nombreDe(p.metodo))),
+                        DataCell(Text('\$${p.monto.toStringAsFixed(0)}')),
+                        DataCell(SelectableText(referencia)),
+                      ]);
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${pagos.length} pago(s) · Total: \$${total.toStringAsFixed(0)}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cerrar'),
+        ),
+      ],
     );
   }
 }
-
