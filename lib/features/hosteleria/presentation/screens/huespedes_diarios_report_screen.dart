@@ -41,8 +41,10 @@ class _HuespedesDiariosReportScreenState
           PopupMenuButton<ReporteRango>(
             tooltip: 'Rango predefinido',
             icon: const Icon(Icons.date_range),
-            onSelected: (r) =>
-                ref.read(hostelReporteRangoProvider.notifier).state = r,
+            onSelected: (r) {
+              ref.read(hostelReporteRangoProvider.notifier).state = r;
+              ref.read(hostelHuespedesDiariosProvider.notifier).recargar();
+            },
             itemBuilder: (context) => [
               const PopupMenuItem(
                 value: null,
@@ -121,36 +123,13 @@ class _HuespedesDiariosReportScreenState
           const SizedBox(width: 8),
           IconButton(
             tooltip: 'Actualizar',
-            onPressed: () => ref.invalidate(hostelHuespedesDiariosProvider),
+            onPressed: () =>
+                ref.read(hostelHuespedesDiariosProvider.notifier).recargar(),
             icon: const Icon(Icons.refresh),
           ),
         ],
       ),
       body: huespedesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.error_outline,
-                size: 48,
-                color: Theme.of(context).colorScheme.error,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Error cargando reporte: $e',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: () => ref.invalidate(hostelHuespedesDiariosProvider),
-                icon: const Icon(Icons.refresh),
-                label: const Text('Reintentar'),
-              ),
-            ],
-          ),
-        ),
         data: (huespedes) {
           if (huespedes.isEmpty) {
             return Center(
@@ -176,6 +155,31 @@ class _HuespedesDiariosReportScreenState
           }
           return _buildBody(huespedes);
         },
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.error_outline,
+                size: 48,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Error cargando reporte: $e',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () =>
+                    ref.read(hostelHuespedesDiariosProvider.notifier).recargar(),
+                icon: const Icon(Icons.refresh),
+                label: const Text('Reintentar'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -749,6 +753,7 @@ class _HuespedesDiariosReportScreenState
     if (resultado != null && mounted) {
       ref.read(hostelReporteRangoProvider.notifier).state =
           ReporteRango(desde: resultado.start, hasta: resultado.end);
+      ref.read(hostelHuespedesDiariosProvider.notifier).recargar();
     }
   }
 
