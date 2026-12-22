@@ -13,7 +13,6 @@ import '../widgets/checkin_entrada_anticipada_seccion.dart';
 import '../widgets/checkin_estadia_seccion.dart';
 import '../widgets/checkin_pago_paso.dart';
 import '../widgets/checkin_seccion_ui.dart';
-import '../widgets/dialog_cerrar_x.dart';
 import '../widgets/huesped_form.dart';
 import 'acompanante_dialog.dart';
 import 'aviso_reserva_futura_dialog.dart';
@@ -60,8 +59,7 @@ Future<bool> showCheckinReservaDialog(
         }
       }
     }
-    final habitacionId =
-        habitacion?.id ?? reservaExistente?.habitacionId;
+    final habitacionId = habitacion?.id ?? reservaExistente?.habitacionId;
     if (habitacionId != null) {
       List<HostelReserva> futuras = const [];
       try {
@@ -297,18 +295,15 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
       final hacerCheckin = widget.modo == CheckinModo.checkinDesdeReserva;
       // En check-in manda la hora real de llegada; al editar una reserva se
       // conservan las fechas previstas.
-      _ingreso = hacerCheckin
-          ? (r.horaEntrada ?? DateTime.now())
-          : r.fechaIngreso;
+      _ingreso =
+          hacerCheckin ? (r.horaEntrada ?? DateTime.now()) : r.fechaIngreso;
       _salida = hacerCheckin
           ? anclarSalidaMediodia(r.fechaSalida)
           : r.salidaOperativa;
       _modalidad = r.modalidad;
       _bloqueHoras = r.bloqueHoras ?? 3;
-      _entradaAnticipada =
-          hacerCheckin ? true : r.entradaAnticipada;
-      _excepcionAnticipada =
-          hacerCheckin ? false : r.excepcionAnticipada;
+      _entradaAnticipada = hacerCheckin ? true : r.entradaAnticipada;
+      _excepcionAnticipada = hacerCheckin ? false : r.excepcionAnticipada;
       _noches = nochesEntre(_ingreso, _salida);
       try {
         var huesped = widget.titularExistente;
@@ -548,7 +543,8 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
     setState(() => _cargandoPago = true);
     try {
       final metodos = await widget.repo.cuentas.metodosPago();
-      final costo = await widget.repo.costoPorHabitacion(_habitacion!.id, modalidad: _modalidad);
+      final costo = await widget.repo
+          .costoPorHabitacion(_habitacion!.id, modalidad: _modalidad);
       final costoAnticipada =
           await widget.repo.costoAnticipadoPorHabitacion(_habitacion!.id);
       final tasa = await widget.repo.cuentas.tasaCambio();
@@ -768,10 +764,8 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
         (usarBuscador && !_clienteListo) ||
         _cargandoPago;
 
-    return DialogoConCerrarX(
-      onCerrar: () => Navigator.pop(context, false),
-      child: AlertDialog(
-        title: Text(titulo),
+    return AlertDialog(
+      title: Text(titulo),
       content: SizedBox(
         width: 1040,
         child: !_cargado
@@ -937,8 +931,7 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
                                     EntradaAnticipadaSeccion(
                                       visible: _permiteAnticipada,
                                       entradaAnticipada: _entradaAnticipada,
-                                      excepcionAnticipada:
-                                          _excepcionAnticipada,
+                                      excepcionAnticipada: _excepcionAnticipada,
                                       costoAnticipada: _costoAnticipada,
                                       salida: _salida,
                                       guardando: _guardando,
@@ -1013,7 +1006,6 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
           ),
         ],
       ],
-      ),
     );
   }
 }

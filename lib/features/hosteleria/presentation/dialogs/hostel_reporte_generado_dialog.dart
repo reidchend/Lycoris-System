@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../widgets/dialog_cerrar_x.dart';
-
 /// Muestra el reporte generado al cerrar un turno de Hostelería.
 ///
 /// El texto se envía al grupo de Hostelería de WhatsApp y también se muestra
@@ -13,10 +11,8 @@ Future<void> showHostelReporteGeneradoDialog(
 ) {
   return showDialog<void>(
     context: context,
-    builder: (_) => DialogoConCerrarX(
-      onCerrar: () => Navigator.pop(context),
-      child: AlertDialog(
-        title: const Row(
+    builder: (_) => AlertDialog(
+      title: const Row(
         children: [
           Icon(Icons.description_outlined),
           SizedBox(width: 8),
@@ -74,7 +70,6 @@ Future<void> showHostelReporteGeneradoDialog(
           child: const Text('Entendido'),
         ),
       ],
-      ),
     ),
   );
 }

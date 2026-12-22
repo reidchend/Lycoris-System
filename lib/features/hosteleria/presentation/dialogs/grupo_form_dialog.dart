@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../../core/models/hosteleria_models.dart';
 import '../../data/hosteleria_repository.dart';
 
-import '../widgets/dialog_cerrar_x.dart';
-
 /// Crea o edita un grupo de habitaciones (empresa / evento).
 ///
 /// Retorna el grupo guardado, o `null` si se canceló.
@@ -101,10 +99,8 @@ class _GrupoFormDialogState extends State<_GrupoFormDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return DialogoConCerrarX(
-      onCerrar: () => Navigator.pop(context),
-      child: AlertDialog(
-        title: Text(_esEdicion ? 'Editar grupo' : 'Nuevo grupo'),
+    return AlertDialog(
+      title: Text(_esEdicion ? 'Editar grupo' : 'Nuevo grupo'),
       content: SizedBox(
         width: 460,
         child: Column(
@@ -190,7 +186,6 @@ class _GrupoFormDialogState extends State<_GrupoFormDialog> {
           child: Text(_guardando ? 'Guardando…' : 'Guardar'),
         ),
       ],
-      ),
     );
   }
 }

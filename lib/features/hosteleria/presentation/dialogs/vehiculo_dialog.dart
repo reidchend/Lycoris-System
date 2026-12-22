@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/models/hosteleria_models.dart';
 
-import '../widgets/dialog_cerrar_x.dart';
-
 /// Diálogo para capturar/editar un vehículo de la estancia (placa + modelo).
 /// Retorna el [HostelVehiculoInput] aceptado o `null` si se cancela.
 Future<HostelVehiculoInput?> showVehiculoDialog(
@@ -58,10 +56,8 @@ class _VehiculoDialogState extends State<_VehiculoDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return DialogoConCerrarX(
-      onCerrar: () => Navigator.pop(context),
-      child: AlertDialog(
-        title: const Text('Vehículo'),
+    return AlertDialog(
+      title: const Text('Vehículo'),
       content: SizedBox(
         width: 360,
         child: Column(
@@ -102,7 +98,6 @@ class _VehiculoDialogState extends State<_VehiculoDialog> {
         ),
         FilledButton(onPressed: _aceptar, child: const Text('Aceptar')),
       ],
-      ),
     );
   }
 }

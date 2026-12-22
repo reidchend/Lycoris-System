@@ -8,7 +8,6 @@ import '../../data/hosteleria_providers.dart';
 import '../../data/hosteleria_repository.dart';
 import '../../data/metodo_pago_models.dart';
 import '../widgets/cuenta_item_card.dart';
-import '../widgets/dialog_cerrar_x.dart';
 import '../widgets/pago_item_card.dart';
 import 'dialogo_confirmacion.dart';
 import 'cuenta_nueva_dialog.dart';
@@ -100,8 +99,8 @@ class _CuentasClienteDialogState extends ConsumerState<CuentasClienteDialog> {
           }
           // ¿Está este pago vinculado a una cuenta pendiente de otra reserva?
           final vinculado = p.aplicaciones.any(
-            (a) => cuentasPendientesOtrasReservas.contains(a.cuentaId),
-          ) ||
+                (a) => cuentasPendientesOtrasReservas.contains(a.cuentaId),
+              ) ||
               p.generados.any(
                 (g) => cuentasPendientesOtrasReservas.contains(g.cuentaId),
               );
@@ -168,7 +167,8 @@ class _CuentasClienteDialogState extends ConsumerState<CuentasClienteDialog> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: SelectableText('Error al aplicar saldo a favor: $e')),
+            SnackBar(
+                content: SelectableText('Error al aplicar saldo a favor: $e')),
           );
         }
       }
@@ -285,8 +285,7 @@ class _CuentasClienteDialogState extends ConsumerState<CuentasClienteDialog> {
     final ok = await showDialogoConfirmacion(
       context,
       titulo: 'Dar de baja cargo del sistema',
-      mensaje:
-          '¿Está seguro de que desea dar de baja este cargo del sistema? '
+      mensaje: '¿Está seguro de que desea dar de baja este cargo del sistema? '
           'Se marcará como pagada y no afectará el saldo.',
       textoConfirmar: 'Dar de baja',
       colorConfirmar: Theme.of(context).colorScheme.error,
@@ -374,12 +373,10 @@ class _CuentasClienteDialogState extends ConsumerState<CuentasClienteDialog> {
   Widget build(BuildContext context) {
     final resumen = _resumen;
     final scheme = Theme.of(context).colorScheme;
-    return DialogoConCerrarX(
-      onCerrar: () => Navigator.pop(context),
-      child: AlertDialog(
-        title: Text(
-          resumen == null ? 'Cuenta del cliente' : 'Cuenta de ${resumen.nombre}',
-        ),
+    return AlertDialog(
+      title: Text(
+        resumen == null ? 'Cuenta del cliente' : 'Cuenta de ${resumen.nombre}',
+      ),
       content: SizedBox(
         width: 480,
         height: 500,
@@ -387,7 +384,8 @@ class _CuentasClienteDialogState extends ConsumerState<CuentasClienteDialog> {
             ? const Center(child: CircularProgressIndicator())
             : _error.isNotEmpty
                 ? Center(
-                    child: SelectableText(_error, style: TextStyle(color: scheme.error)))
+                    child: SelectableText(_error,
+                        style: TextStyle(color: scheme.error)))
                 : resumen == null
                     ? const Center(child: Text('Sin datos de cuenta'))
                     : Column(
@@ -435,15 +433,12 @@ class _CuentasClienteDialogState extends ConsumerState<CuentasClienteDialog> {
                                       (c) => CuentaItemCard(
                                         item: c,
                                         onMarcarPagada: _pagar,
-                                        onEliminarManual:
-                                            c.esManual
-                                                ? () => _eliminarManual(c.id)
-                                                : null,
-                                        onDarDeBajaSistema:
-                                            c.esSistema
-                                                ? () => _darDeBajaSistema(
-                                                    c.id)
-                                                : null,
+                                        onEliminarManual: c.esManual
+                                            ? () => _eliminarManual(c.id)
+                                            : null,
+                                        onDarDeBajaSistema: c.esSistema
+                                            ? () => _darDeBajaSistema(c.id)
+                                            : null,
                                       ),
                                     ),
                                   if (_pagos.isNotEmpty) ...[
@@ -484,7 +479,6 @@ class _CuentasClienteDialogState extends ConsumerState<CuentasClienteDialog> {
           label: const Text('Nueva deuda'),
         ),
       ],
-      ),
     );
   }
 }
@@ -624,10 +618,8 @@ class _EntregarSaldoDialogState extends State<_EntregarSaldoDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return DialogoConCerrarX(
-      onCerrar: () => Navigator.pop(context),
-      child: AlertDialog(
-        title: const Text('Entregar saldo a favor'),
+    return AlertDialog(
+      title: const Text('Entregar saldo a favor'),
       content: SizedBox(
         width: 360,
         child: Column(
@@ -652,7 +644,8 @@ class _EntregarSaldoDialogState extends State<_EntregarSaldoDialog> {
             ),
             if (_error.isNotEmpty) ...[
               const SizedBox(height: 8),
-              SelectableText(_error, style: TextStyle(fontSize: 12, color: scheme.error)),
+              SelectableText(_error,
+                  style: TextStyle(fontSize: 12, color: scheme.error)),
             ],
           ],
         ),
@@ -667,7 +660,6 @@ class _EntregarSaldoDialogState extends State<_EntregarSaldoDialog> {
           child: const Text('Entregar'),
         ),
       ],
-      ),
     );
   }
 }

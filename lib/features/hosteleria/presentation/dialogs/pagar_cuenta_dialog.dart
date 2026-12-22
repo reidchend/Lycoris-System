@@ -6,7 +6,6 @@ import '../../../../core/utils/formato_moneda.dart';
 import '../../data/cuenta_models.dart';
 import '../../data/hosteleria_repository.dart';
 import '../../data/metodo_pago_models.dart';
-import '../widgets/dialog_cerrar_x.dart';
 import '../widgets/pago_columnas.dart';
 import '../widgets/pago_lineas_lista.dart';
 import '../widgets/pago_multi_form.dart';
@@ -330,42 +329,39 @@ class _PagarCuentasDialogState extends State<PagarCuentasDialog> {
       child: _panelCobro(scheme, total, puedePagar: puedePagar),
     );
 
-    return DialogoConCerrarX(
-      onCerrar: () => Navigator.pop(context, false),
-      child: AlertDialog(
-        title: const Text('Pagar deudas'),
-        content: SizedBox(
-          width: math.min(
-            980.0,
-            math.max(560.0, MediaQuery.sizeOf(context).width - 96),
-          ),
-          height: alturaContenidoPago(context),
-          child: _cargando
-              ? const Center(child: CircularProgressIndicator())
-              : SingleChildScrollView(
-                  child: PanelPagoDosColumnas(
-                    izquierda: panelIzquierda,
-                    derecha: panelDerecho,
-                  ),
-                ),
+    return AlertDialog(
+      title: const Text('Pagar deudas'),
+      content: SizedBox(
+        width: math.min(
+          980.0,
+          math.max(560.0, MediaQuery.sizeOf(context).width - 96),
         ),
-        actions: [
-          TextButton(
-            onPressed: _guardando ? null : () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          Tooltip(
-            message: puedePagar
-                ? ''
-                : 'Agregue un cobro o use saldo a favor para confirmar el pago',
-            child: FilledButton(
-              onPressed:
-                  _guardando || _cargando || !puedePagar ? null : _confirmar,
-              child: Text(_guardando ? 'Guardando…' : 'Confirmar pago'),
-            ),
-          ),
-        ],
+        height: alturaContenidoPago(context),
+        child: _cargando
+            ? const Center(child: CircularProgressIndicator())
+            : SingleChildScrollView(
+                child: PanelPagoDosColumnas(
+                  izquierda: panelIzquierda,
+                  derecha: panelDerecho,
+                ),
+              ),
       ),
+      actions: [
+        TextButton(
+          onPressed: _guardando ? null : () => Navigator.pop(context, false),
+          child: const Text('Cancelar'),
+        ),
+        Tooltip(
+          message: puedePagar
+              ? ''
+              : 'Agregue un cobro o use saldo a favor para confirmar el pago',
+          child: FilledButton(
+            onPressed:
+                _guardando || _cargando || !puedePagar ? null : _confirmar,
+            child: Text(_guardando ? 'Guardando…' : 'Confirmar pago'),
+          ),
+        ),
+      ],
     );
   }
 }

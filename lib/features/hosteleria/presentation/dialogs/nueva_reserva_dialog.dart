@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../../core/models/hosteleria_models.dart';
 import '../../../../core/models/pos_models.dart';
 import '../../data/hosteleria_repository.dart';
-import '../widgets/dialog_cerrar_x.dart';
 import 'checkin_reserva_dialog.dart';
 
 /// Tipos de habitación presentes en [habitaciones], sin repetir y ordenados.
@@ -43,41 +42,38 @@ Future<String?> showTipoHabitacionReservaDialog(
     context: context,
     builder: (ctx) {
       final scheme = Theme.of(ctx).colorScheme;
-      return DialogoConCerrarX(
-        onCerrar: () => Navigator.pop(ctx),
-        child: AlertDialog(
-          title: const Text('Tipo de habitación'),
-          content: SizedBox(
-            width: 380,
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                Text(
-                  'Elija el tipo para filtrar las habitaciones disponibles.',
-                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-                ),
-                const SizedBox(height: 8),
+      return AlertDialog(
+        title: const Text('Tipo de habitación'),
+        content: SizedBox(
+          width: 380,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              Text(
+                'Elija el tipo para filtrar las habitaciones disponibles.',
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: const Icon(Icons.meeting_room_outlined),
+                title: const Text('Todas'),
+                onTap: () => Navigator.pop(ctx, ''),
+              ),
+              for (final tipo in tipos)
                 ListTile(
                   leading: const Icon(Icons.meeting_room_outlined),
-                  title: const Text('Todas'),
-                  onTap: () => Navigator.pop(ctx, ''),
+                  title: Text(tipo),
+                  onTap: () => Navigator.pop(ctx, tipo),
                 ),
-                for (final tipo in tipos)
-                  ListTile(
-                    leading: const Icon(Icons.meeting_room_outlined),
-                    title: Text(tipo),
-                    onTap: () => Navigator.pop(ctx, tipo),
-                  ),
-              ],
-            ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancelar'),
-            ),
-          ],
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
+        ],
       );
     },
   );

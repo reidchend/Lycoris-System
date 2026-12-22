@@ -5,8 +5,6 @@ import '../../../../core/models/pos_models.dart';
 import '../../data/hosteleria_providers.dart';
 import '../../data/hosteleria_repository.dart';
 
-import '../widgets/dialog_cerrar_x.dart';
-
 /// Edita los costos que se cargarán al hacer check-in en un tipo de habitación.
 /// - Costo noche: para modalidad noche (se multiplica por noches)
 /// - Costo OP: para modalidad horas/OP (se cobra por bloque de horas)
@@ -46,8 +44,10 @@ class _CostoTipoDialogState extends ConsumerState<CostoTipoDialog> {
   @override
   void initState() {
     super.initState();
-    _ctrlNoche = TextEditingController(text: widget.tipo.costo.toStringAsFixed(2));
-    _ctrlHoras = TextEditingController(text: widget.tipo.costoHoras.toStringAsFixed(2));
+    _ctrlNoche =
+        TextEditingController(text: widget.tipo.costo.toStringAsFixed(2));
+    _ctrlHoras =
+        TextEditingController(text: widget.tipo.costoHoras.toStringAsFixed(2));
     _ctrlAnticipada = TextEditingController(
       text: widget.tipo.costoAnticipada.toStringAsFixed(2),
     );
@@ -62,8 +62,10 @@ class _CostoTipoDialogState extends ConsumerState<CostoTipoDialog> {
   }
 
   Future<void> _guardar() async {
-    final costoNoche = double.tryParse(_ctrlNoche.text.trim().replaceFirst(',', '.'));
-    final costoHoras = double.tryParse(_ctrlHoras.text.trim().replaceFirst(',', '.'));
+    final costoNoche =
+        double.tryParse(_ctrlNoche.text.trim().replaceFirst(',', '.'));
+    final costoHoras =
+        double.tryParse(_ctrlHoras.text.trim().replaceFirst(',', '.'));
     final costoAnticipada =
         double.tryParse(_ctrlAnticipada.text.trim().replaceFirst(',', '.'));
 
@@ -76,8 +78,8 @@ class _CostoTipoDialogState extends ConsumerState<CostoTipoDialog> {
       return;
     }
     if (costoAnticipada == null || costoAnticipada < 0) {
-      setState(
-          () => _error = 'Ingrese un cargo de entrada anticipada válido (0 o mayor).');
+      setState(() => _error =
+          'Ingrese un cargo de entrada anticipada válido (0 o mayor).');
       return;
     }
     setState(() {
@@ -105,10 +107,8 @@ class _CostoTipoDialogState extends ConsumerState<CostoTipoDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return DialogoConCerrarX(
-      onCerrar: () => Navigator.pop(context, false),
-      child: AlertDialog(
-        title: Text('Costos · ${widget.tipo.nombre}'),
+    return AlertDialog(
+      title: Text('Costos · ${widget.tipo.nombre}'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -164,7 +164,6 @@ class _CostoTipoDialogState extends ConsumerState<CostoTipoDialog> {
           child: Text(_guardando ? 'Guardando…' : 'Guardar'),
         ),
       ],
-      ),
     );
   }
 }

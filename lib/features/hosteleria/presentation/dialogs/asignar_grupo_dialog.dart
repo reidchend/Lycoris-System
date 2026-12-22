@@ -1,7 +1,6 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../../data/hosteleria_repository.dart';
-import '../widgets/dialog_cerrar_x.dart';
 import 'grupo_form_dialog.dart';
 
 /// Asigna (o quita) el grupo de una estancia activa.
@@ -96,7 +95,8 @@ class _AsignarGrupoDialogState extends State<_AsignarGrupoDialog> {
       _grupos = [
         ..._grupos,
         _GrupoOpcion(id: grupo.id, nombre: grupo.nombre),
-      ]..sort((a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()));
+      ]..sort(
+          (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()));
       _seleccion = grupo.id;
       _error = '';
     });
@@ -130,10 +130,8 @@ class _AsignarGrupoDialogState extends State<_AsignarGrupoDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return DialogoConCerrarX(
-      onCerrar: () => Navigator.pop(context, false),
-      child: AlertDialog(
-        title: const Text('Asignar a grupo'),
+    return AlertDialog(
+      title: const Text('Asignar a grupo'),
       content: SizedBox(
         width: 420,
         child: _cargando
@@ -204,7 +202,6 @@ class _AsignarGrupoDialogState extends State<_AsignarGrupoDialog> {
           child: Text(_guardando ? 'Guardando...' : 'Guardar'),
         ),
       ],
-      ),
     );
   }
 }

@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../../../../core/models/hosteleria_models.dart';
 import '../../../../core/models/pos_models.dart';
@@ -6,7 +6,6 @@ import '../../../../core/utils/formato_moneda.dart';
 import '../../data/hostel_estancia_calculos.dart';
 import '../../data/hosteleria_repository.dart';
 import '../widgets/cuentas_estancia_card.dart';
-import '../widgets/dialog_cerrar_x.dart';
 import '../widgets/habitacion_detalle_cards.dart';
 import '../widgets/observacion_estancia_card.dart';
 import '../widgets/personas_estancia_card.dart';
@@ -259,26 +258,24 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
       ],
     );
 
-    return DialogoConCerrarX(
-      onCerrar: () => Navigator.pop(context, _cambios),
-      child: AlertDialog(
-        title: Row(
-          children: [
-            Expanded(child: Text(titulo)),
-            if (ocupada)
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip:
-                    _cuentasExpandidas ? 'Ocultar cuentas' : 'Mostrar cuentas',
-                icon: Icon(
-                  _cuentasExpandidas
-                      ? Icons.visibility_off_outlined
-                      : Icons.receipt_long_outlined,
-                  size: 20,
-                ),
-                onPressed: () =>
-                    setState(() => _cuentasExpandidas = !_cuentasExpandidas),
+    return AlertDialog(
+      title: Row(
+        children: [
+          Expanded(child: Text(titulo)),
+          if (ocupada)
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip:
+                  _cuentasExpandidas ? 'Ocultar cuentas' : 'Mostrar cuentas',
+              icon: Icon(
+                _cuentasExpandidas
+                    ? Icons.visibility_off_outlined
+                    : Icons.receipt_long_outlined,
+                size: 20,
               ),
+              onPressed: () =>
+                  setState(() => _cuentasExpandidas = !_cuentasExpandidas),
+            ),
         ],
       ),
       content: ocupada
@@ -407,8 +404,7 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
                       final ok = await showDialogoConfirmacion(
                         context,
                         titulo: 'Confirmar check-out',
-                        mensaje:
-                            '¿Está seguro de que desea hacer check-out de '
+                        mensaje: '¿Está seguro de que desea hacer check-out de '
                             'la habitación ${widget.habitacion.numero}?',
                         textoConfirmar: 'Sí, hacer check-out',
                         colorConfirmar: scheme.error,
@@ -453,7 +449,6 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
             ),
         ],
       ],
-      ),
     );
   }
 }
@@ -484,10 +479,8 @@ class _AnularCheckInDialogState extends State<_AnularCheckInDialog> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final esDirecto = widget.esCheckinDirecto;
-    return DialogoConCerrarX(
-      onCerrar: () => Navigator.pop(context),
-      child: AlertDialog(
-        title: Text('Anular check-in · Hab. ${widget.habitacionNumero}'),
+    return AlertDialog(
+      title: Text('Anular check-in · Hab. ${widget.habitacionNumero}'),
       content: SizedBox(
         width: 430,
         child: Column(
@@ -545,7 +538,6 @@ class _AnularCheckInDialogState extends State<_AnularCheckInDialog> {
           ),
         ),
       ],
-      ),
     );
   }
 }
@@ -598,10 +590,8 @@ class _RenovarEstanciaDialogState extends State<_RenovarEstanciaDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return DialogoConCerrarX(
-      onCerrar: () => Navigator.pop(context),
-      child: AlertDialog(
-        title: Text('Renovar Hab. ${widget.habitacionNumero}'),
+    return AlertDialog(
+      title: Text('Renovar Hab. ${widget.habitacionNumero}'),
       content: SizedBox(
         width: 420,
         child: Column(
@@ -692,7 +682,6 @@ class _RenovarEstanciaDialogState extends State<_RenovarEstanciaDialog> {
           child: Text(_cobrarAhora ? 'Renovar y cobrar' : 'Renovar'),
         ),
       ],
-      ),
     );
   }
 }
