@@ -83,9 +83,10 @@ class _RenderModalConX extends RenderBox
         ContainerRenderObjectMixin<RenderBox, _ModalXParentData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _ModalXParentData> {
   _RenderModalConX({
-    required this._anchoMaximo,
-    required this._desborde,
-  });
+    required double anchoMaximo,
+    required double desborde,
+  })  : _anchoMaximo = anchoMaximo,
+        _desborde = desborde;
 
   double _anchoMaximo;
   double get anchoMaximo => _anchoMaximo;
