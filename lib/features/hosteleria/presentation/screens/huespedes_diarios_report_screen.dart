@@ -26,13 +26,12 @@ class HuespedesDiariosReportScreen extends ConsumerStatefulWidget {
 
 class _HuespedesDiariosReportScreenState
     extends ConsumerState<HuespedesDiariosReportScreen> {
-  DateTime _desde = DateTime.now().subtract(const Duration(days: 30));
-  DateTime _hasta = DateTime.now();
   bool _exportando = false;
 
   @override
   Widget build(BuildContext context) {
     final huespedesAsync = ref.watch(hostelHuespedesDiariosProvider);
+    final rango = ref.watch(hostelReporteRangoProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -76,12 +75,12 @@ class _HuespedesDiariosReportScreenState
           const SizedBox(width: 8),
           // Rango actual
           Tooltip(
-            message: '${_fmt(_desde)} - ${_fmt(_hasta)}',
+            message: '${_fmt(rango.desde)} - ${_fmt(rango.hasta)}',
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Center(
                 child: Text(
-                  '${_fmt(_desde)} - ${_fmt(_hasta)}',
+                  '${_fmt(rango.desde)} - ${_fmt(rango.hasta)}',
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -735,7 +734,10 @@ class _HuespedesDiariosReportScreenState
       context: context,
       firstDate: DateTime(ahora.year - 2),
       lastDate: ahora.add(const Duration(days: 365)),
-      initialDateRange: DateTimeRange(start: _desde, end: _hasta),
+      initialDateRange: DateTimeRange(
+        start: ref.read(hostelReporteRangoProvider).desde,
+        end: ref.read(hostelReporteRangoProvider).hasta,
+      ),
       locale: const Locale('es', 'ES'),
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
@@ -745,10 +747,6 @@ class _HuespedesDiariosReportScreenState
       ),
     );
     if (resultado != null && mounted) {
-      setState(() {
-        _desde = resultado.start;
-        _hasta = resultado.end;
-      });
       ref.read(hostelReporteRangoProvider.notifier).state =
           ReporteRango(desde: resultado.start, hasta: resultado.end);
     }
@@ -760,10 +758,11 @@ class _HuespedesDiariosReportScreenState
 
     setState(() => _exportando = true);
     try {
+      final rango = ref.read(hostelReporteRangoProvider);
       final filePath = await exportarHuespedesDiariosExcel(
         huespedes: huespedes,
-        desde: _desde,
-        hasta: _hasta,
+        desde: rango.desde,
+        hasta: rango.hasta,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -788,14 +787,15 @@ class _HuespedesDiariosReportScreenState
     final huespedes = ref.read(hostelHuespedesDiariosProvider).value ?? [];
     if (huespedes.isEmpty) return;
 
+    final rango = ref.read(hostelReporteRangoProvider);
     await Printing.layoutPdf(
-      onLayout: (format) async => _generarPDF(huespedes, format),
-      name: 'huespedes_diarios_${_fmtFile(_desde)}_${_fmtFile(_hasta)}.pdf',
+      onLayout: (format) async => _generarPDF(huespedes, format, rango),
+      name: 'huespedes_diarios_${_fmtFile(rango.desde)}_${_fmtFile(rango.hasta)}.pdf',
     );
   }
 
   Future<Uint8List> _generarPDF(List<HuespedDiario> huespedes,
-      PdfPageFormat format) async {
+      PdfPageFormat format, ReporteRango rango) async {
     final pdf = pw.Document();
 
     pdf.addPage(
@@ -806,7 +806,7 @@ class _HuespedesDiariosReportScreenState
           alignment: pw.Alignment.center,
           margin: const pw.EdgeInsets.only(bottom: 16),
           child: pw.Text(
-            'Reporte Diario de Huéspedes\n${_fmt(_desde)} - ${_fmt(_hasta)}',
+            'Reporte Diario de Huéspedes\n${_fmt(rango.desde)} - ${_fmt(rango.hasta)}',
             style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
             textAlign: pw.TextAlign.center,
           ),
