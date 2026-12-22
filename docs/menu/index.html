@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Menú</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#faf7ff;color:#1f1830}
+    .box{max-width:520px;padding:28px;text-align:center}
+    .muted{color:#6a6280;font-size:14px;line-height:1.45}
+    .err{color:#b83d52;margin-top:12px;font-size:14px;white-space:pre-wrap}
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>Abriendo el menú…</h2>
+    <p class="muted" id="msg">Conectando con el servicio. Un momento.</p>
+    <p class="err" id="err"></p>
+  </div>
+  <script>
+    // Redirector estable (GitHub Pages): lee la URL actual del túnel desde el Gist
+    // y reenvía conservando los parámetros del QR (?tipo=mesa&id=..&t=..).
+    const GIST_ID = '5b37693a243d8d2235eea0647396b8d3';
+    const RAW = `https://gist.githubusercontent.com/raw/${GIST_ID}`;
+    async function resolve() {
+      const params = location.search || '';
+      const p = new URLSearchParams(params);
+      const override = p.get('api');
+      if (override) { go(override, params); return; }
+      // bot_url.json = túnel del bot (sirve /menu). api_url.json = túnel API Python.
+      for (const f of ['bot_url.json', 'api_url.json']) {
+        try {
+          const r = await fetch(`${RAW}/${f}?t=${Date.now()}`, { cache: 'no-store' });
+          if (!r.ok) continue;
+          const j = await r.json();
+          const url = j.url || j.bot_url || j.api_url;
+          if (url) { go(url, params); return; }
+        } catch (_) {}
+      }
+      throw new Error('No se pudo obtener la URL actual del servicio (Gist sin URL).');
+    }
+    function go(base, params) {
+      const b = String(base).replace(/\/+$/, '');
+      location.replace(b + '/menu' + params);
+    }
+    resolve().catch(e => {
+      document.getElementById('msg').textContent = 'No se pudo abrir el menú.';
+      document.getElementById('err').textContent = (e && e.message) || String(e);
+    });
+  </script>
+</body>
+</html>
