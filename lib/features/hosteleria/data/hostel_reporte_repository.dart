@@ -6,7 +6,8 @@ library;
 
 import '../../../core/models/hosteleria_models.dart';
 import 'hostel_db_backend.dart';
-import 'metodo_pago_models.dart';
+/// Models for the hostel guest book (libro de huéspedes).
+import 'hostel_libro_huespedes.dart';
 
 class HostelReporteRepository {
   HostelReporteRepository(this._db);
@@ -656,6 +657,113 @@ class HostelReporteRepository {
     }).toList();
   }
 
+  /// Libro de huéspedes con todos los datos necesarios para el INMV.
+  /// Incluye acompañantes con sus datos de documento.
+  Future<List<HostelReservaConDetalles>> libroHuespedes({
+    required DateTime desde,
+    required DateTime hasta,
+  }) async {
+    final rows = await _db.executeSql('''
+      SELECT
+        r.id AS reserva_id,
+        r.fecha_inicio,
+        r.fecha_fin,
+        r.hora_entrada,
+        r.hora_salida,
+        r.entrada_anticipada,
+        r.cargo_anticipada,
+        r.excepcion_anticipada,
+        r.estado,
+        r.modalidad,
+        r.bloque_horas,
+        h.numero AS habitacion_numero,
+        th.nombre AS habitacion_tipo,
+        hues.id AS huesped_id,
+        hues.nombre AS huesped_nombre,
+        hues.apellido,
+        hues.tipo_documento,
+        hues.numero_documento,
+        hues.telefono,
+        hues.nacionalidad,
+        hues.notas AS huesped_notas,
+        r.notas AS reserva_notas,
+        r.grupo_id,
+        g.nombre AS grupo_nombre,
+        COALESCE(pagos.total, 0) AS total_cobrado_turno,
+        COALESCE(deudas.pendiente, 0) AS saldo_pendiente
+      FROM hosteleria_reservas r
+      JOIN habitaciones h ON h.id = r.habitacion_id
+      LEFT JOIN tipos_habitacion th ON th.id = h.tipo_id
+      JOIN hosteleria_huespedes hues ON hues.id = r.huesped_id
+      LEFT JOIN hosteleria_grupos g ON g.id = r.grupo_id
+      LEFT JOIN (
+        SELECT reserva_id, SUM(monto) AS total
+        FROM hosteleria_pagos
+        WHERE sesion_id IS NOT NULL AND reserva_id IS NOT NULL
+        GROUP BY reserva_id
+      ) pagos ON pagos.reserva_id = r.id
+      LEFT JOIN (
+        SELECT reserva_id, SUM(monto_pendiente) AS pendiente
+        FROM hosteleria_cuentas
+        WHERE tipo = 'deuda' AND estado = 'pendiente' AND reserva_id IS NOT NULL
+        GROUP BY reserva_id
+      ) deudas ON deudas.reserva_id = r.id
+      WHERE r.fecha_inicio <= \$2 AND r.fecha_fin >= \$1
+        AND r.estado NOT IN ('cancelada')
+      ORDER BY h.numero, r.fecha_inicio
+    ''', params: [_fechaSql(desde), _fechaSql(hasta)]);
+
+    final reservasIds = rows.map((r) => r['reserva_id'] as int).toSet();
+
+    // Acompañantes de todas las reservas
+    final acompanantesPorReserva = <int, List<AcompanteDetalle>>{};
+    if (reservasIds.isNotEmpty) {
+      final listaIds = reservasIds.toList();
+      final placeholders =
+          List.generate(listaIds.length, (i) => '\$${i + 1}').join(', ');
+
+      final acompanantes = await _db.executeSql('''
+        SELECT
+          p.reserva_id,
+          h.id AS huesped_id,
+          h.nombre,
+          h.apellido,
+          h.tipo_documento,
+          h.numero_documento
+        FROM hosteleria_reserva_personas p
+        JOIN hosteleria_huespedes h ON h.id = p.huesped_id
+        WHERE p.rol = 'acompanante'
+          AND p.reserva_id IN ($placeholders)
+        ORDER BY p.reserva_id, h.nombre
+      ''', params: listaIds);
+
+      for (final a in acompanantes) {
+        final rid = a['reserva_id'] as int;
+        (acompanantesPorReserva[rid] ??= []).add(AcompanteDetalle(
+          nombre: a['nombre'] as String? ?? '',
+          apellido: a['apellido'] as String?,
+          tipoDocumento: a['tipo_documento'] as String?,
+          numeroDocumento: a['numero_documento'] as String?,
+        ));
+      }
+    }
+
+    return rows.map((r) {
+      final reservaId = r['reserva_id'] as int;
+      final personas =
+          1 + (acompanantesPorReserva[reservaId]?.length ?? 0);
+      return HostelReservaConDetalles.fromMap(r,
+          acompanantes: acompanantesPorReserva[reservaId] ?? const []);
+    }).toList()
+      ..sort((a, b) {
+        final cmpHab = a.habitacionNumero.compareTo(b.habitacionNumero);
+        if (cmpHab != 0) return cmpHab;
+        final aIng = a.horaEntrada ?? a.fechaIngreso;
+        final bIng = b.horaEntrada ?? b.fechaInicio;
+        return aIng.compareTo(bIng);
+      });
+  }
+
   String _fechaSql(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
@@ -665,7 +773,6 @@ class HostelReporteRepository {
     return DateTime.tryParse(v.toString());
   }
 }
-
 
 // -------------------------------------------------------------------
 // Modelos de reportes

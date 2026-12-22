@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/hosteleria_models.dart';
 import '../../../core/models/pos_models.dart';
 import '../data/hostel_reporte_cierre_texto.dart';
+import '../data/hostel_libro_huespedes.dart';
 import '../data/hostel_session.dart';
 import '../data/hostel_whatsapp_avisos.dart';
 import '../data/hostel_db_notifier.dart';
@@ -176,11 +177,47 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
         cerradoPorNombre: sesion.usuario.nombre,
       );
       if (!context.mounted) return;
-      final confirmar = await showHostelCierreTurnoDialog(context, cierre);
-      if (!confirmar || !context.mounted) return;
+      final resultado = await showHostelCierreTurnoDialog(
+        context,
+        cierre,
+        mostrarOpcionLibro: true, // Mostrar opción de envío del libro
+      );
+      if (!resultado.confirmed || !context.mounted) return;
       await ref.read(hostelSessionProvider.notifier).finalizarTurno(cierre);
       if (!context.mounted) return;
+
+      // Enviar cierre al grupo de Hostelería
       _avisarHosteleria((a) => a.enviarCierreTurno(cierre));
+
+      // Si el usuario pidió enviar el libro, enviarlo
+      if (resultado.enviarLibro) {
+        final reporteRepo = ref.read(hostelReporteRepoProvider);
+        final sesionFecha = sesion.sesionFecha ?? DateTime.now();
+        if (reporteRepo != null) {
+          // Obtener reservas del turno actual (desde apertura hasta cierre)
+          final fechaApertura = DateTime.tryParse(cierre.abiertaEn) ?? DateTime.now();
+          final fechaCierre = DateTime.tryParse(cierre.cerradaEn) ?? DateTime.now();
+          
+          final huespedes = await reporteRepo.libroHuespedes(
+            desde: DateTime(fechaApertura.year, fechaApertura.month, fechaApertura.day, 
+                           fechaApertura.hour, fechaApertura.minute, 0),
+            hasta: DateTime(fechaCierre.year, fechaCierre.month, fechaCierre.day,
+                          fechaCierre.hour, fechaCierre.minute, 0),
+          );
+          
+          // Si no hay huéspedes en el rango del turno, usar el rango del día
+          final listaHuespedes = huespedes.isEmpty 
+              ? await reporteRepo.libroHuespedes(
+                  desde: DateTime(sesionFecha.year, sesionFecha.month, sesionFecha.day),
+                  hasta: DateTime(sesionFecha.year, sesionFecha.month, sesionFecha.day, 23, 59, 59),
+                )
+              : huespedes;
+          
+          final textoLibro = hostelLibroHuespedesTexto(listaHuespedes, DateTime.now());
+          _avisarHosteleria((a) => a.enviarReporteDiario(textoLibro));
+        }
+      }
+
       await showHostelReporteGeneradoDialog(
         context,
         hostelReporteCierreTexto(cierre),

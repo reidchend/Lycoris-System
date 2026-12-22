@@ -320,10 +320,57 @@ class WhatsappRepository {
     }
   }
 
-  /// Envía un aviso (cierre de turno o reserva nueva) al grupo de Hostelería.
+  Future<bool> _enviarDocumentoHosteleriaDirecto({
+    required String fileName,
+    required String content,
+    String caption = '',
+  }) async {
+    try {
+      final url = await botUrl;
+      final resp = await http
+          .post(
+            Uri.parse('$url/send-hosteleria-document'),
+            headers: {..._headers, 'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'fileName': fileName,
+              'content': content,
+              'caption': caption,
+            }),
+          )
+          .timeout(const Duration(seconds: 30));
+      return resp.statusCode == 200;
+    } catch (e) {
+      debugPrint('[WA] send hosteleria document error: $e');
+      return false;
+    }
+  }
+
+  /// Envía el cierre de turno (texto) al grupo de Hostelería.
   Future<bool> enviarHosteleria(String mensaje) async {
     if (await _enviarHosteleriaDirecto(mensaje)) return true;
     await saveToQueue(tipo: 'hosteleria_texto', mensaje: mensaje);
+    return false;
+  }
+
+  /// Envía un documento al grupo de Hostelería.
+  Future<bool> enviarHosteleriaDocumento({
+    required String fileName,
+    required String content,
+    String caption = '',
+  }) async {
+    if (await _enviarDocumentoHosteleriaDirecto(
+      fileName: fileName,
+      content: content,
+      caption: caption,
+    )) {
+      return true;
+    }
+    await saveToQueue(
+      tipo: 'hosteleria_document',
+      mensaje: caption,
+      imagenBase64: base64Encode(utf8.encode(content)),
+      imagenPath: fileName,
+    );
     return false;
   }
 
@@ -447,6 +494,19 @@ class WhatsappRepository {
         success = await _enviarReporteDirecto(msg.mensaje ?? '');
       case 'hosteleria_texto':
         success = await _enviarHosteleriaDirecto(msg.mensaje ?? '');
+      case 'hosteleria_document':
+        String content = '';
+        final b64 = msg.imagenBase64;
+        if (b64 != null && b64.isNotEmpty) {
+          try {
+            content = utf8.decode(base64Decode(b64));
+          } catch (_) {}
+        }
+        success = await _enviarDocumentoHosteleriaDirecto(
+          fileName: msg.imagenPath ?? 'libro.txt',
+          content: content,
+          caption: msg.mensaje ?? '',
+        );
       case 'report_detail':
         String content = '';
         final b64 = msg.imagenBase64;

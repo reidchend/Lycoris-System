@@ -6,6 +6,7 @@ import '../../data/hostel_session.dart';
 import '../../data/metodo_pago_models.dart';
 import '../../data/hosteleria_providers.dart' show hostelTurnosRepoProvider;
 import 'huespedes_diarios_report_screen.dart';
+import 'huespedes_libro_screen.dart';
 
 /// Resumen del turno actual para el recepcionista:
 /// - acceso al libro de ingreso (huéspedes diarios)
@@ -115,6 +116,15 @@ class _LibroIngresoCard extends ConsumerWidget {
                   },
                   icon: const Icon(Icons.date_range_outlined, size: 18),
                   label: const Text('Elegir rango'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const HuespedesLibroScreen(),
+                    ),
+                  ),
+                  icon: const Icon(Icons.book, size: 18),
+                  label: const Text('Libro INMV'),
                 ),
               ],
             ),

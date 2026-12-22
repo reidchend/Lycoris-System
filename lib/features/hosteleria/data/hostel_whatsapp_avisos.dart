@@ -21,6 +21,16 @@ class HostelWhatsappAvisos {
 
   Future<bool> enviarReservaNueva(HostelReserva reserva) =>
       _wa.enviarHosteleria(mensajeNuevaReservaWhatsapp(reserva));
+
+  /// Envía el libro diario de huéspedes al grupo de Hostelería.
+  /// Devuelve `true` si se envió directamente, `false` si se encoló.
+  Future<bool> enviarReporteDiario(String contenido, {String? caption}) {
+    return _wa.enviarHosteleriaDocumento(
+      fileName: 'libro_huespedes_${DateTime.now().year}_${DateTime.now().month.toString().padLeft(2, '0')}_${DateTime.now().day.toString().padLeft(2, '0')}.txt',
+      content: contenido,
+      caption: caption ?? '📋 *Libro de huéspedes - INMV*',
+    );
+  }
 }
 
 /// Texto del aviso por una reserva nueva (sin ocupar la habitación).

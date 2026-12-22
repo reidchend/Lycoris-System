@@ -25,6 +25,7 @@ class HostelSesionActiva {
     this.esAperturista = false,
     this.aperturistaNombre,
     this.participantes = const [],
+    this.sesionFecha,
   });
 
   final Usuario usuario;
@@ -34,6 +35,9 @@ class HostelSesionActiva {
   final bool esAperturista;
   final String? aperturistaNombre;
   final List<HostelParticipanteTurno> participantes;
+
+  /// Fecha del turno (para reportes). Se establece al abrir el turno.
+  final DateTime? sesionFecha;
 
   /// `false` cuando la base aún no tiene el DDL de turnos (modo legado) o el
   /// usuario desarrollador entra sin caja.
@@ -178,7 +182,11 @@ class HostelSessionNotifier extends Notifier<HostelSesionActiva?> {
   HostelLoginResult _activarSinTurno(Usuario usuario) {
     HostelTurnoSesion.limpiar();
     _ultimoToque = null;
-    state = HostelSesionActiva(usuario: usuario, sesionId: 0);
+    state = HostelSesionActiva(
+      usuario: usuario,
+      sesionId: 0,
+      sesionFecha: DateTime.now(),
+    );
     return HostelLoginResult.ok;
   }
 
@@ -187,10 +195,14 @@ class HostelSessionNotifier extends Notifier<HostelSesionActiva?> {
     var participantes = const <HostelParticipanteTurno>[];
     String? nombreAperturista;
     var esAperturista = false;
+    DateTime? sesionFecha;
     if (repo != null) {
       participantes = await repo.getParticipantes(sesionId);
       final sesion = await repo.getSesionPorId(sesionId);
       esAperturista = sesion?.usuarioId == usuario.id;
+      sesionFecha = sesion?.abiertaEn != null
+          ? DateTime.tryParse(sesion!.abiertaEn!)
+          : DateTime.now();
       for (final p in participantes) {
         if (p.esAperturista) {
           nombreAperturista = p.nombre;
@@ -200,6 +212,9 @@ class HostelSessionNotifier extends Notifier<HostelSesionActiva?> {
       nombreAperturista ??=
           await repo.getUsuarioNombre(sesion?.usuarioId ?? usuario.id);
     }
+    if (sesionFecha == null) {
+      sesionFecha = DateTime.now();
+    }
     _ultimoToque = DateTime.now();
     HostelTurnoSesion.activar(sesion: sesionId, usuario: usuario.id);
     state = HostelSesionActiva(
@@ -208,6 +223,7 @@ class HostelSessionNotifier extends Notifier<HostelSesionActiva?> {
       esAperturista: esAperturista,
       aperturistaNombre: nombreAperturista,
       participantes: participantes,
+      sesionFecha: sesionFecha,
     );
     ref.invalidate(hostelTurnoAbiertoProvider);
     ref.invalidate(hostelUsuariosEnTurnoProvider);

@@ -4,38 +4,53 @@ import '../../../../core/models/pos_cierre_models.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../pos/data/reporte_cierre_texto.dart';
 
-/// Diálogo de cierre del turno de Hostelería.
-///
-/// Devuelve `true` si el usuario confirma. La persistencia, el aviso del
-/// reporte generado y su envío al grupo de Hostelería por WhatsApp los hace
-/// el flujo llamador.
-Future<bool> showHostelCierreTurnoDialog(
-  BuildContext context,
-  CierreCaja cierre,
-) async {
-  final result = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _HostelCierreTurnoDialog(cierre: cierre),
-  );
-  return result ?? false;
+/// Resultado del diálogo de cierre.
+class HostelCierreResult {
+  const HostelCierreResult({required this.confirmed, this.enviarLibro = false});
+
+  final bool confirmed;
+  final bool enviarLibro;
 }
 
-class _HostelCierreTurnoDialog extends StatelessWidget {
-  const _HostelCierreTurnoDialog({required this.cierre});
+/// Diálogo de cierre del turno de Hostelería.
+///
+/// Devuelve un resultado con la confirmación y si se debe enviar el libro de huéspedes.
+Future<HostelCierreResult> showHostelCierreTurnoDialog(
+  BuildContext context,
+  CierreCaja cierre, {
+  bool mostrarOpcionLibro = false,
+}) async {
+  final result = await showDialog<HostelCierreResult>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _HostelCierreTurnoDialog(cierre: cierre, mostrarOpcionLibro: mostrarOpcionLibro),
+  );
+  return result ?? const HostelCierreResult(confirmed: false);
+}
+
+class _HostelCierreTurnoDialog extends StatefulWidget {
+  const _HostelCierreTurnoDialog({required this.cierre, this.mostrarOpcionLibro = false});
 
   final CierreCaja cierre;
+  final bool mostrarOpcionLibro;
+
+  @override
+  State<_HostelCierreTurnoDialog> createState() => _HostelCierreTurnoDialogState();
+}
+
+class _HostelCierreTurnoDialogState extends State<_HostelCierreTurnoDialog> {
+  bool _enviarLibro = false;
 
   String _duracion() {
-    final a = DateTime.tryParse(cierre.abiertaEn);
-    final b = DateTime.tryParse(cierre.cerradaEn);
+    final a = DateTime.tryParse(widget.cierre.abiertaEn);
+    final b = DateTime.tryParse(widget.cierre.cerradaEn);
     if (a == null || b == null) return 'Desconocida';
     final d = b.difference(a);
     return '${d.inHours}h ${d.inMinutes % 60}m';
   }
 
   bool get _turnoCorto {
-    final a = DateTime.tryParse(cierre.abiertaEn);
+    final a = DateTime.tryParse(widget.cierre.abiertaEn);
     if (a == null) return false;
     return DateTime.now().difference(a).inHours < 8;
   }
@@ -43,7 +58,9 @@ class _HostelCierreTurnoDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final c = cierre;
+    final c = widget.cierre;
+    final hoy = DateTime.now();
+    final esUltimoTurnoDelDia = !_turnoCorto; // Simplificación: si no es turno corto, es último del día
 
     return AlertDialog(
       title: Row(
@@ -58,7 +75,7 @@ class _HostelCierreTurnoDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (_turnoCorto) ...[
+            if (esUltimoTurnoDelDia) ...[
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
@@ -69,13 +86,11 @@ class _HostelCierreTurnoDialog extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.warning_amber_rounded,
-                        color: appColor(context, 'warning')),
+                    Icon(Icons.schedule, color: appColor(context, 'info')),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Turno corto: ${_duracion()} (< 8h). '
-                        'Verifica que el corte sea correcto antes de confirmar.',
+                        'Último turno del día (${hoy.day}/${hoy.month}/${hoy.year})',
                         style: TextStyle(
                           color: scheme.onSurfaceVariant,
                           fontSize: 13,
@@ -111,6 +126,15 @@ class _HostelCierreTurnoDialog extends StatelessWidget {
                 ),
             ],
             const SizedBox(height: 16),
+            if (widget.mostrarOpcionLibro)
+              CheckboxListTile(
+                title: const Text('Enviar libro de huéspedes (INMV)'),
+                subtitle: const Text('Libro Oficial de Registro de Entrada y Salida'),
+                value: _enviarLibro,
+                onChanged: (v) => setState(() => _enviarLibro = v),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+            const SizedBox(height: 16),
             Text('Detalles de la sesión',
                 style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
@@ -137,25 +161,38 @@ class _HostelCierreTurnoDialog extends StatelessWidget {
                     child: Text(
                       'Al confirmar se cierra el turno, se guarda el corte y '
                       'se envía el reporte al grupo de Hostelería por WhatsApp.',
-                      style: TextStyle(
-                          fontSize: 12, color: scheme.onPrimaryContainer),
+                      style:
+                          TextStyle(fontSize: 12, color: scheme.onPrimaryContainer),
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                icon: const Icon(Icons.check_circle),
-                label: const Text('Confirmar cierre'),
-                onPressed: () => Navigator.pop(context, true),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.book_outlined),
+                    label: const Text('Libro Huéspedes'),
+                    onPressed: () {
+                      // Placeholder para envío del libro
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.check_circle),
+                    label: const Text('Confirmar cierre'),
+                    onPressed: () => Navigator.pop(context, HostelCierreResult(confirmed: true, enviarLibro: _enviarLibro)),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(context, const HostelCierreResult(confirmed: false)),
               child: const Text('Cancelar'),
             ),
           ],

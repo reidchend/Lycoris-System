@@ -200,3 +200,13 @@ final hostelPagosTurnoProvider = FutureProvider.autoDispose
     hasta: args.hasta,
   );
 });
+
+/// Libro de huéspedes para el día (INMV - Venezuela).
+final hostelLibroHuespedesProvider = FutureProvider.autoDispose
+    .family<List<HostelReservaConDetalles>, DateTime>((ref, fecha) async {
+  final repo = ref.watch(hostelReporteRepoProvider);
+  if (repo == null) return const [];
+  final desde = DateTime(fecha.year, fecha.month, fecha.day, 0, 0, 0);
+  final hasta = DateTime(fecha.year, fecha.month, fecha.day, 23, 59, 59);
+  return repo.libroHuespedes(desde: desde, hasta: hasta);
+});
