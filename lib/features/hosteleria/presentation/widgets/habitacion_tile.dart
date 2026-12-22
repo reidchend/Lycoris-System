@@ -87,7 +87,7 @@ class _HabitacionTileState extends State<HabitacionTile> {
     return null;
   }
 
-  bool _saleHoy() {
+  bool _esDiaDeSalida() {
     final r = widget.reserva;
     if (r == null || r.estado != HostelReservaEstado.ocupada) return false;
     if (r.esPorHoras) return false;
@@ -95,7 +95,19 @@ class _HabitacionTileState extends State<HabitacionTile> {
     final salida =
         DateTime(r.fechaSalida.year, r.fechaSalida.month, r.fechaSalida.day);
     final hoy = DateTime(ahora.year, ahora.month, ahora.day);
-    return !salida.isAfter(hoy);
+    return salida == hoy;
+  }
+
+  /// La fecha de salida ya pasó: el huésped debió salir y aún no lo hizo.
+  bool _estadiaVencida() {
+    final r = widget.reserva;
+    if (r == null || r.estado != HostelReservaEstado.ocupada) return false;
+    if (r.esPorHoras) return false;
+    final ahora = DateTime.now();
+    final salida =
+        DateTime(r.fechaSalida.year, r.fechaSalida.month, r.fechaSalida.day);
+    final hoy = DateTime(ahora.year, ahora.month, ahora.day);
+    return salida.isBefore(hoy);
   }
 
   @override
@@ -117,8 +129,11 @@ class _HabitacionTileState extends State<HabitacionTile> {
             .join(' · ');
 
     final tieneDeuda = widget.deudaPendiente != null;
+    final tieneFavor = widget.saldoAFavor != null;
+    final estadiaVencida = _estadiaVencida();
     final colorDeuda = appColor(context, 'deuda');
     final colorFavor = appColor(context, 'success');
+    final colorVencida = scheme.error;
     final tinta = scheme.onSurface;
     final tintaSuave = scheme.onSurfaceVariant;
 
@@ -151,24 +166,33 @@ class _HabitacionTileState extends State<HabitacionTile> {
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: tieneDeuda
+                    color: estadiaVencida
                         ? Color.alphaBlend(
-                            colorDeuda.withValues(alpha: esOscuro ? 0.28 : 0.50),
+                            colorVencida.withValues(
+                                alpha: esOscuro ? 0.28 : 0.50),
                             scheme.surfaceContainer,
                           )
-                        : visual.label != 'Disponible'
+                        : tieneDeuda
                             ? Color.alphaBlend(
-                                catColor.withValues(
-                                    alpha: esOscuro ? 0.08 : 0.10),
+                                colorDeuda.withValues(
+                                    alpha: esOscuro ? 0.28 : 0.50),
                                 scheme.surfaceContainer,
                               )
-                            : scheme.surface,
+                            : visual.label != 'Disponible'
+                                ? Color.alphaBlend(
+                                    catColor.withValues(
+                                        alpha: esOscuro ? 0.08 : 0.10),
+                                    scheme.surfaceContainer,
+                                  )
+                                : scheme.surface,
                     borderRadius: BorderRadius.circular(12),
                     border: Border(
                       bottom: BorderSide(
-                        color: tieneDeuda
-                            ? colorDeuda.withValues(alpha: 0.90)
-                            : catColor.withValues(alpha: 0.90),
+                        color: estadiaVencida
+                            ? colorVencida.withValues(alpha: 0.90)
+                            : tieneDeuda
+                                ? colorDeuda.withValues(alpha: 0.90)
+                                : catColor.withValues(alpha: 0.90),
                         width: 3,
                       ),
                     ),
@@ -313,7 +337,30 @@ class _HabitacionTileState extends State<HabitacionTile> {
                           ],
                         ),
                       ],
-                      if (_saleHoy()) ...[
+                      if (_estadiaVencida()) ...[
+                        const SizedBox(height: 5),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.error_outline, size: 12,
+                                color: scheme.error),
+                            const SizedBox(width: 3),
+                            Flexible(
+                              child: Text(
+                                'Estadía vencida',
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: scheme.error,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ] else if (_esDiaDeSalida()) ...[
                         const SizedBox(height: 5),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
