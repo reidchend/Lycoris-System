@@ -126,7 +126,7 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo abrir la ficha: $e')),
+        SnackBar(content: SelectableText('No se pudo abrir la ficha: $e')),
       );
     }
   }
@@ -205,7 +205,7 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
       if (!mounted) return;
       setState(() => _cargando = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error al renovar: $e')),
+        SnackBar(content: SelectableText('Error al renovar: $e')),
       );
     }
   }

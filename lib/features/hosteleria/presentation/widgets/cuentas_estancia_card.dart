@@ -107,12 +107,12 @@ class _CuentasEstanciaCardState extends ConsumerState<CuentasEstanciaCard> {
                       'Quedan ${formatoMoneda(res.exceso)} pendientes.'
                   : 'No se pudo aplicar saldo a favor.';
           ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(msg)));
+              .showSnackBar(SnackBar(content: SelectableText(msg)));
         }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('Error al aplicar saldo a favor: $e')));
+              .showSnackBar(SnackBar(content: SelectableText('Error al aplicar saldo a favor: $e')));
         }
       }
     }
@@ -269,7 +269,7 @@ class _CuentasEstanciaCardState extends ConsumerState<CuentasEstanciaCard> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al entregar saldo: $e')),
+          SnackBar(content: SelectableText('Error al entregar saldo: $e')),
         );
       }
     }
@@ -300,7 +300,7 @@ class _CuentasEstanciaCardState extends ConsumerState<CuentasEstanciaCard> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo eliminar: $e')),
+          SnackBar(content: SelectableText('No se pudo eliminar: $e')),
         );
       }
     }
@@ -331,7 +331,7 @@ class _CuentasEstanciaCardState extends ConsumerState<CuentasEstanciaCard> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo dar de baja: $e')),
+          SnackBar(content: SelectableText('No se pudo dar de baja: $e')),
         );
       }
     }
@@ -448,7 +448,7 @@ class _CuentasEstanciaCardState extends ConsumerState<CuentasEstanciaCard> {
     if (_cargando) {
       hijos.add(const Center(child: CircularProgressIndicator()));
     } else if (_error.isNotEmpty) {
-      hijos.add(Text(_error, style: TextStyle(fontSize: 12, color: scheme.error)));
+      hijos.add(SelectableText(_error, style: TextStyle(fontSize: 12, color: scheme.error)));
     } else if (resumen == null) {
       hijos.add(const Text('Sin datos de cuenta'));
     } else {
@@ -722,7 +722,7 @@ class _EntregarSaldoDialogState extends State<_EntregarSaldoDialog> {
             ),
             if (_error.isNotEmpty) ...[
               const SizedBox(height: 8),
-              Text(_error, style: TextStyle(fontSize: 12, color: scheme.error)),
+              SelectableText(_error, style: TextStyle(fontSize: 12, color: scheme.error)),
             ],
           ],
         ),

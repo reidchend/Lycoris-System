@@ -163,12 +163,12 @@ class _CuentasClienteDialogState extends ConsumerState<CuentasClienteDialog> {
               ? 'Se aplicó ${formatoMoneda(res.aplicado)} del saldo a favor.'
               : 'No se pudo aplicar saldo a favor.';
           ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(msg)));
+              .showSnackBar(SnackBar(content: SelectableText(msg)));
         }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error al aplicar saldo a favor: $e')),
+            SnackBar(content: SelectableText('Error al aplicar saldo a favor: $e')),
           );
         }
       }
@@ -243,7 +243,7 @@ class _CuentasClienteDialogState extends ConsumerState<CuentasClienteDialog> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al entregar saldo: $e')),
+          SnackBar(content: SelectableText('Error al entregar saldo: $e')),
         );
       }
     }
@@ -274,7 +274,7 @@ class _CuentasClienteDialogState extends ConsumerState<CuentasClienteDialog> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo eliminar: $e')),
+          SnackBar(content: SelectableText('No se pudo eliminar: $e')),
         );
       }
     }
@@ -305,7 +305,7 @@ class _CuentasClienteDialogState extends ConsumerState<CuentasClienteDialog> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo dar de baja: $e')),
+          SnackBar(content: SelectableText('No se pudo dar de baja: $e')),
         );
       }
     }
@@ -387,7 +387,7 @@ class _CuentasClienteDialogState extends ConsumerState<CuentasClienteDialog> {
             ? const Center(child: CircularProgressIndicator())
             : _error.isNotEmpty
                 ? Center(
-                    child: Text(_error, style: TextStyle(color: scheme.error)))
+                    child: SelectableText(_error, style: TextStyle(color: scheme.error)))
                 : resumen == null
                     ? const Center(child: Text('Sin datos de cuenta'))
                     : Column(
@@ -652,7 +652,7 @@ class _EntregarSaldoDialogState extends State<_EntregarSaldoDialog> {
             ),
             if (_error.isNotEmpty) ...[
               const SizedBox(height: 8),
-              Text(_error, style: TextStyle(fontSize: 12, color: scheme.error)),
+              SelectableText(_error, style: TextStyle(fontSize: 12, color: scheme.error)),
             ],
           ],
         ),

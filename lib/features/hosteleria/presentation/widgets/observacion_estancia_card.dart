@@ -154,7 +154,7 @@ class _ObservacionEstanciaCardState extends State<ObservacionEstanciaCard> {
             ),
           if (_error.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(
+            SelectableText(
               _error,
               style: TextStyle(fontSize: 12, color: scheme.error),
             ),

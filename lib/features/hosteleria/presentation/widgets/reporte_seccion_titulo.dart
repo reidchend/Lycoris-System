@@ -144,7 +144,7 @@ class ErrorChart extends StatelessWidget {
         child: Container(
           height: 220,
           alignment: Alignment.center,
-          child: Text(msg, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          child: SelectableText(msg, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ),
       );
 }

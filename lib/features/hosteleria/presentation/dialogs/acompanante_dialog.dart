@@ -257,7 +257,7 @@ class _AcompananteDialogState extends State<_AcompananteDialog> {
                       ),
                       if (_errorBusqueda.isNotEmpty) ...[
                         const SizedBox(height: 10),
-                        Text(_errorBusqueda,
+                        SelectableText(_errorBusqueda,
                             style: TextStyle(color: scheme.error)),
                       ],
                     ],
@@ -310,7 +310,7 @@ class _AcompananteDialogState extends State<_AcompananteDialog> {
               ],
               if (_error.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Text(_error, style: TextStyle(color: scheme.error)),
+                SelectableText(_error, style: TextStyle(color: scheme.error)),
               ],
             ],
           ),

@@ -28,7 +28,7 @@ class TarifasTiposTab extends ConsumerWidget {
 
     return tipos.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Error al cargar tarifas: $e')),
+      error: (e, _) => Center(child: SelectableText('Error al cargar tarifas: $e')),
       data: (lista) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -199,7 +199,7 @@ class PagoMetodoFormulario extends StatelessWidget {
           ),
           if (error.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(
+            SelectableText(
               error,
               style: TextStyle(color: scheme.error, fontSize: 12),
             ),

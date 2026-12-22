@@ -188,7 +188,7 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo cerrar el turno: $e')),
+        SnackBar(content: SelectableText('No se pudo cerrar el turno: $e')),
       );
     }
   }
@@ -350,7 +350,7 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
                                     Icon(Icons.error_outline,
                                         size: 60, color: scheme.error),
                                     const SizedBox(height: 12),
-                                    Text('Error cargando habitaciones: $e',
+                                    SelectableText('Error cargando habitaciones: $e',
                                         style: const TextStyle(fontSize: 14)),
                                     const SizedBox(height: 16),
                                     FilledButton.icon(
@@ -447,7 +447,7 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
           children: [
             const Icon(Icons.error_outline, size: 60, color: Color(0xFFEF5350)),
             const SizedBox(height: 12),
-            Text('Error cargando reservas: $e',
+            SelectableText('Error cargando reservas: $e',
                 style: const TextStyle(fontSize: 14)),
           ],
         ),
@@ -551,7 +551,7 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(texto),
+        content: SelectableText(texto),
         backgroundColor: error ? Theme.of(context).colorScheme.error : null,
       ),
     );
@@ -576,7 +576,7 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al cambiar estado: $e'),
+          content: SelectableText('Error al cambiar estado: $e'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );

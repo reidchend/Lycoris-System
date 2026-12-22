@@ -196,7 +196,7 @@ class _GrupoDetalleDialogState extends State<_GrupoDetalleDialog> {
                 child: Center(child: CircularProgressIndicator()),
               )
             : resumen == null
-                ? Text(_error.isEmpty ? 'Grupo no encontrado' : _error)
+                ? SelectableText(_error.isEmpty ? 'Grupo no encontrado' : _error)
                 : _contenido(resumen, scheme),
       ),
       actions: [

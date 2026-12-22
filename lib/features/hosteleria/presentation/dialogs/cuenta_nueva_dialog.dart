@@ -379,7 +379,7 @@ class _CuentaNuevaDialogState extends ConsumerState<CuentaNuevaDialog> {
               ],
               if (_error.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                Text(_error, style: TextStyle(color: scheme.error)),
+                SelectableText(_error, style: TextStyle(color: scheme.error)),
               ],
             ],
           ),

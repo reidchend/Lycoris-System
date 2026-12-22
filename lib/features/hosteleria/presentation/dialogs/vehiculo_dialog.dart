@@ -89,7 +89,7 @@ class _VehiculoDialogState extends State<_VehiculoDialog> {
             ),
             if (_error != null) ...[
               const SizedBox(height: 8),
-              Text(_error!,
+              SelectableText(_error!,
                   style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ],
           ],

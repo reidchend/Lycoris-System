@@ -103,7 +103,7 @@ class _GruposPanelState extends ConsumerState<GruposPanel> {
                 children: [
                   Icon(Icons.error_outline, size: 48, color: scheme.error),
                   const SizedBox(height: 8),
-                  Text('Error al cargar grupos: $e'),
+                  SelectableText('Error al cargar grupos: $e'),
                 ],
               ),
             ),

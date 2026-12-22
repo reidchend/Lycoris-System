@@ -166,7 +166,7 @@ class _HuespedesDiariosReportScreenState
                   color: Theme.of(context).colorScheme.error,
                 ),
                 const SizedBox(height: 12),
-                Text(
+                SelectableText(
                   'Error cargando reporte: $e',
                   textAlign: TextAlign.center,
                 ),
@@ -802,7 +802,7 @@ class _HuespedesDiariosReportScreenState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error exportando: $e'),
+          content: SelectableText('Error exportando: $e'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );

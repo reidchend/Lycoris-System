@@ -282,7 +282,7 @@ class PersonasEstanciaContenido extends StatelessWidget {
               ],
             )
           else if (error != null)
-            Text(
+            SelectableText(
               error!,
               style: texto.bodySmall?.copyWith(color: scheme.error),
             )

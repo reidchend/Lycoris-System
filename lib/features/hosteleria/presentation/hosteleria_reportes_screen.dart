@@ -175,7 +175,7 @@ class _HosteleriaReportesScreenState extends ConsumerState<HosteleriaReportesScr
               ]),
               error: (e, _) => Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text('Error cargando KPIs: $e',
+                child: SelectableText('Error cargando KPIs: $e',
                     style: TextStyle(color: Theme.of(context).colorScheme.error)),
               ),
               data: (k) => KpiRow(children: [

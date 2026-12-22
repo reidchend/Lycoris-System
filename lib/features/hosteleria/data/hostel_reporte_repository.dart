@@ -6,6 +6,7 @@ library;
 
 import '../../../core/models/hosteleria_models.dart';
 import 'hostel_db_backend.dart';
+import 'metodo_pago_models.dart';
 
 class HostelReporteRepository {
   HostelReporteRepository(this._db);
@@ -619,8 +620,6 @@ class HostelReporteRepository {
         p.monto,
         p.monto_efectivo,
         p.monto_favor,
-        p.moneda,
-        p.monto_original,
         p.referencia,
         p.reserva_id,
         h.numero AS habitacion_numero,
@@ -635,15 +634,17 @@ class HostelReporteRepository {
       ORDER BY p.creado_en ASC, p.id ASC
     ''', params: [sesionId, desde.toIso8601String(), hasta.toIso8601String()]);
     return rows.map((r) {
+      final metodo = r['metodo'] as String? ?? '';
       return PagoTurnoResumen(
         id: (r['id'] as num?)?.toInt() ?? 0,
         creadoEn: _parseDate(r['creado_en']),
-        metodo: r['metodo'] as String? ?? '',
+        metodo: metodo,
         monto: (r['monto'] as num?)?.toDouble() ?? 0,
         montoEfectivo: (r['monto_efectivo'] as num?)?.toDouble() ?? 0,
         montoFavor: (r['monto_favor'] as num?)?.toDouble() ?? 0,
-        moneda: r['moneda'] as String? ?? 'USD',
-        montoOriginal: (r['monto_original'] as num?)?.toDouble(),
+        // La moneda se deriva del catálogo; `hosteleria_pagos` no guarda
+        // columnas `moneda` ni `monto_original`.
+        moneda: MetodoPago.porCodigo(metodo).moneda,
         referencia: r['referencia'] as String?,
         reservaId: (r['reserva_id'] as num?)?.toInt(),
         habitacionNumero: r['habitacion_numero'] as String?,
@@ -977,7 +978,6 @@ class PagoTurnoResumen {
     required this.montoEfectivo,
     required this.montoFavor,
     required this.moneda,
-    this.montoOriginal,
     this.referencia,
     this.reservaId,
     this.habitacionNumero,
@@ -991,7 +991,6 @@ class PagoTurnoResumen {
   final double montoEfectivo;
   final double montoFavor;
   final String moneda;
-  final double? montoOriginal;
   final String? referencia;
   final int? reservaId;
   final String? habitacionNumero;

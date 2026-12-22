@@ -86,7 +86,7 @@ class _AgregarVehiculoDialogState extends State<_AgregarVehiculoDialog> {
             ),
             if (_error.isNotEmpty) ...[
               const SizedBox(height: 8),
-              Text(_error, style: TextStyle(color: scheme.error)),
+              SelectableText(_error, style: TextStyle(color: scheme.error)),
             ],
           ],
         ),

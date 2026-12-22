@@ -186,7 +186,7 @@ class _AsignarGrupoDialogState extends State<_AsignarGrupoDialog> {
                   ),
                   if (_error.isNotEmpty) ...[
                     const SizedBox(height: 8),
-                    Text(
+                    SelectableText(
                       _error,
                       style: TextStyle(color: scheme.error, fontSize: 12.5),
                     ),

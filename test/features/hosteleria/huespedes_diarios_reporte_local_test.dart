@@ -68,4 +68,63 @@ void main() {
     expect(filas.single.vehiculos, hasLength(1));
     expect(filas.single.vehiculos.single.placa, 'ABC-123');
   });
+
+  test('pagosDelTurno consulta columnas existentes y deriva la moneda del catálogo',
+      () async {
+    SqliteDbBackend.initFFI();
+    final dir = await Directory.systemTemp.createTemp('hostel_pagos_turno_');
+    final backend = SqliteDbBackend('${dir.path}/lycoris_pagos.db');
+    await backend.open();
+    addTearDown(() async {
+      await backend.db.close();
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+
+    final tipoId = await backend.insert('tipos_habitacion', {
+      'nombre': 'Doble',
+      'capacidad': 2,
+      'activo': 1,
+    });
+    final habId = await backend.insert('habitaciones', {
+      'numero': '102',
+      'tipo_id': tipoId,
+      'activo': 1,
+    });
+    final huespedId = await backend.insert('hosteleria_huespedes', {
+      'nombre': 'Ana',
+    });
+    final reservaId = await backend.insert('hosteleria_reservas', {
+      'habitacion_id': habId,
+      'huesped_id': huespedId,
+      'fecha_inicio': '2026-12-22',
+      'fecha_fin': '2026-12-22',
+      'estado': 'ocupada',
+      'modalidad': 'noche',
+    });
+    await backend.insert('hosteleria_pagos', {
+      'huesped_id': huespedId,
+      'reserva_id': reservaId,
+      'sesion_id': 7,
+      'metodo': 'pago_movil_bs',
+      'monto': 25,
+      'monto_efectivo': 25,
+      'monto_favor': 0,
+      'referencia': 'REF-123',
+      'creado_en': DateTime.now().toIso8601String(),
+    });
+
+    final repo = HostelReporteRepository(backend);
+    final pagos = await repo.pagosDelTurno(
+      sesionId: 7,
+      desde: DateTime.now().subtract(const Duration(hours: 12)),
+      hasta: DateTime.now().add(const Duration(hours: 1)),
+    );
+
+    expect(pagos, hasLength(1));
+    expect(pagos.single.metodo, 'pago_movil_bs');
+    expect(pagos.single.moneda, 'BS');
+    expect(pagos.single.referencia, 'REF-123');
+    expect(pagos.single.habitacionNumero, '102');
+    expect(pagos.single.huespedNombre, 'Ana');
+  });
 }

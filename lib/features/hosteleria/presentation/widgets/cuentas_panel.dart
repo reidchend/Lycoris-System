@@ -61,12 +61,12 @@ class _CuentasPanelState extends ConsumerState<CuentasPanel> {
               ? 'Se aplicó ${formatoMoneda(res.aplicado)} del saldo a favor.'
               : 'No se pudo aplicar saldo a favor.';
           ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(msg)));
+              .showSnackBar(SnackBar(content: SelectableText(msg)));
         }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error al aplicar saldo a favor: $e')),
+            SnackBar(content: SelectableText('Error al aplicar saldo a favor: $e')),
           );
         }
       }
@@ -146,7 +146,7 @@ class _CuentasPanelState extends ConsumerState<CuentasPanel> {
                 children: [
                   Icon(Icons.error_outline, size: 48, color: scheme.error),
                   const SizedBox(height: 8),
-                  Text('Error al cargar cuentas: $e'),
+                  SelectableText('Error al cargar cuentas: $e'),
                 ],
               ),
             ),

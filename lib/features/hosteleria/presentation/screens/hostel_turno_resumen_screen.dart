@@ -226,7 +226,7 @@ class _HistorialTurnoCardState extends State<_HistorialTurnoCard> {
           ),
           error: (e, _) => Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Text(
+            child: SelectableText(
               'Error cargando turno: $e',
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
@@ -285,7 +285,7 @@ class _HistorialTurnoCardState extends State<_HistorialTurnoCard> {
                         padding: EdgeInsets.symmetric(vertical: 24),
                         child: Center(child: CircularProgressIndicator()),
                       ),
-                      error: (e, _) => Text(
+                      error: (e, _) => SelectableText(
                         'Error cargando historial: $e',
                         style: TextStyle(color: scheme.error),
                       ),
@@ -468,7 +468,7 @@ class _PagosTurnoSection extends ConsumerWidget {
         padding: EdgeInsets.symmetric(vertical: 12),
         child: Center(child: CircularProgressIndicator()),
       ),
-      error: (e, _) => Text(
+      error: (e, _) => SelectableText(
         'Error cargando pagos: $e',
         style: TextStyle(color: scheme.error),
       ),
