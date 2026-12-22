@@ -65,11 +65,25 @@ class HostelCuentasQueries {
     for (final item in items) {
       (agrupados[item.huespedId] ??= <CuentaItem>[]).add(item);
     }
-    final resumenes = [
+    final resumenes = <CuentaResumen>[
       for (final entry in agrupados.entries)
-        CuentaResumen.fromItems(entry.key, entry.value),
+        if (entry.value.isNotEmpty &&
+            (entry.value.any((c) => c.debe > 0.005 ||
+                c.haber > 0.005)))
+          CuentaResumen.fromItems(entry.key, entry.value),
     ];
-    resumenes.sort((a, b) => b.deuda.compareTo(a.deuda));
+    // Primero los que tienen saldo a favor, luego los que tienen deuda.
+    resumenes.sort((a, b) {
+      final aFavor = a.favor;
+      final bFavor = b.favor;
+      if (aFavor > 0.005 && bFavor > 0.005) {
+        return bFavor.compareTo(aFavor); // mayor favor primero
+      }
+      if (aFavor > 0.005) return -1; // a tiene favor, b no
+      if (bFavor > 0.005) return 1; // b tiene favor, a no
+      // Ninguno tiene favor: ordenar por deuda descendente
+      return b.deuda.compareTo(a.deuda);
+    });
     return resumenes;
   }
 
