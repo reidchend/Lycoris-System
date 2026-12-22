@@ -16,12 +16,12 @@ import 'hostel_sqlite_init.dart';
 /// Esto permite acceder al repositorio sin esperar un `FutureProvider`, lo que
 /// evita que el repo sea `null` mientras se carga o tras un error transitorio.
 ///
-/// Selección de backend:
-/// - **Release (producción):** PostgreSQL compartido con el POS. Las tablas
-///   `hosteleria_*` viven en la misma base, así que las deudas que crea el POS
-///   aparecen de inmediato en Hostelería.
-/// - **Debug (pruebas):** SQLite local (`.db` junto al ejecutable) para no
-///   tocar la base real. Si SQLite no se puede abrir, cae a Postgres.
+/// Selección de backend por modo de compilación:
+/// - **Release (producción):** PostgreSQL compartido con el POS. Si la
+///   conexión falla (proxy SQL caído, 502, timeout), [state] queda `null` y
+///   la UI muestra un error de conexión. Nunca cae silenciosamente a SQLite.
+/// - **Debug (pruebas):** SQLite local. Nunca se intenta conectar a Postgres,
+///   así que la app siempre funciona con la base local incluso sin red.
 class HostelDbStateNotifier extends StateNotifier<HostelDbBackend?> {
   HostelDbStateNotifier(this._ref) : super(null) {
     _inicializar();
@@ -30,53 +30,36 @@ class HostelDbStateNotifier extends StateNotifier<HostelDbBackend?> {
   final Ref _ref;
 
   Future<void> _inicializar() async {
-    // En release mode, esperar a que el pool de PostgreSQL esté listo antes de
-    // decidir el backend. Esto evita que pg sea null porque el pool aún no
-    // resolvió (el provider es lazy). En debug mode no esperamos: usamos SQLite
-    // directamente para no bloquear la UI.
-    PostgresService? pg;
+    // ---------------------------------------------------------------
+    // PRODUCCIÓN: PostgreSQL obligatorio. Sin fallback silencioso.
+    // ---------------------------------------------------------------
     if (kReleaseMode) {
+      PostgresService pg;
       try {
         final pool = await _ref.read(postgresPoolProvider.future);
         pg = PostgresService(pool);
-      } catch (_) {
-        pg = null;
+      } catch (e) {
+        // No hay conexión a Postgres: [state] queda null y la UI mostrará
+        // el mensaje de error de conexión.
+        state = null;
+        return;
       }
-    } else {
-      // En debug mode intentamos leer el servicio de Postgres, pero si el proxy
-      // SQL no responde (502) no bloqueamos: seguimos con SQLite local.
-      try {
-        pg = _ref.read(postgresServiceProvider);
-      } catch (_) {
-        pg = null;
-      }
-    }
-
-    // Producción: una sola base compartida con el POS. No se hace fallback
-    // silencioso a SQLite con Postgres configurado para no partir los datos.
-    if (kReleaseMode && pg != null) {
       state = PostgresDbBackend(pg);
       return;
     }
 
-    // Pruebas (debug) o producción sin Postgres configurado: SQLite local,
-    // que importa los datos maestros (habitaciones) desde Postgres si existe.
+    // ---------------------------------------------------------------
+    // DEBUG: SQLite local obligatorio. Nunca se toca Postgres.
+    // ---------------------------------------------------------------
     try {
-      final backend = await initHosteleriaSqlite(origenPostgres: pg);
+      // origenPostgres: null para que no intente importar desde Postgres.
+      final backend = await initHosteleriaSqlite(origenPostgres: null);
       state = backend;
       return;
-    } catch (_) {}
-
-    // Último recurso: Postgres directo si SQLite no se pudo crear.
-    try {
-      if (pg != null) {
-        state = PostgresDbBackend(pg);
-        return;
-      }
-    } catch (_) {}
-
-    // Si nada funciona, queda null y la UI mostrará el mensaje de error.
-    state = null;
+    } catch (_) {
+      // Si SQLite no se puede crear, queda null y la UI mostrará el error.
+      state = null;
+    }
   }
 }
 
