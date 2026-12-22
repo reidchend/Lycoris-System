@@ -315,6 +315,10 @@ class HostelReporteRepository {
 
   /// Reporte diario de huéspedes: check-ins, check-outs y huéspedes en casa
   /// en un rango de fechas. Incluye todos los datos del huésped y estancia.
+  ///
+  /// Optimizado: usa una sola consulta con LEFT JOIN y GROUP_CONCAT para
+  /// acompañantes y vehículos, evitando consultas N+1 que hacían que la
+  /// lista se quedara cargando (lag) cuando hay muchas reservas.
   Future<List<HuespedDiario>> huespedesDiarios({
     required DateTime desde,
     required DateTime hasta,
@@ -346,7 +350,10 @@ class HostelReporteRepository {
         r.grupo_id,
         g.nombre AS grupo_nombre,
         COALESCE(pagos.total, 0) AS total_cobrado_turno,
-        COALESCE(deudas.pendiente, 0) AS saldo_pendiente
+        COALESCE(deudas.pendiente, 0) AS saldo_pendiente,
+        GROUP_CONCAT(DISTINCT a.nombre || ' ' || a.apellido) AS acompanantes_nombres,
+        GROUP_CONCAT(DISTINCT v.placa) AS vehiculos_placas,
+        GROUP_CONCAT(DISTINCT v.modelo) AS vehiculos_modelos
       FROM hosteleria_reservas r
       JOIN habitaciones h ON h.id = r.habitacion_id
       LEFT JOIN tipos_habitacion th ON th.id = h.tipo_id
@@ -364,48 +371,53 @@ class HostelReporteRepository {
         WHERE tipo = 'deuda' AND estado = 'pendiente' AND reserva_id IS NOT NULL
         GROUP BY reserva_id
       ) deudas ON deudas.reserva_id = r.id
+      LEFT JOIN hosteleria_reserva_personas p ON p.reserva_id = r.id AND p.rol = 'acompanante'
+      LEFT JOIN hosteleria_huespedes a ON a.id = p.huesped_id
+      LEFT JOIN hosteleria_vehiculos v ON v.reserva_id = r.id
       WHERE r.fecha_inicio <= \$2 AND r.fecha_fin >= \$1
+      GROUP BY r.id, r.fecha_inicio, r.fecha_fin, r.hora_entrada, r.hora_salida,
+               r.entrada_anticipada, r.cargo_anticipada, r.excepcion_anticipada,
+               r.estado, r.modalidad, r.bloque_horas,
+               h.numero, th.nombre,
+               hues.id, hues.nombre, hues.apellido, hues.tipo_documento,
+               hues.numero_documento, hues.telefono, hues.nacionalidad,
+               hues.notas, r.notas, r.grupo_id, g.nombre,
+               pagos.total, deudas.pendiente
       ORDER BY r.fecha_inicio, h.numero
     ''', params: [_fechaSql(desde), _fechaSql(hasta)]);
 
-    // Acompañantes y vehículos por reserva
-    final reservasIds = rows.map((r) => r['reserva_id'] as int).toSet();
-    final acompanantesPorReserva = <int, List<Map<String, dynamic>>>{};
-    final vehiculosPorReserva = <int, List<Map<String, dynamic>>>{};
-
-    if (reservasIds.isNotEmpty) {
-      final idsParams = reservasIds.map((e) => '\$${reservasIds.toList().indexOf(e) + 3}').join(', ');
-      final params = [_fechaSql(desde), _fechaSql(hasta), ...reservasIds];
-
-      final acompanantes = await _db.executeSql('''
-        SELECT p.reserva_id, h.id AS huesped_id, h.nombre, h.apellido,
-               h.tipo_documento, h.numero_documento, h.telefono, h.nacionalidad
-        FROM hosteleria_reserva_personas p
-        JOIN hosteleria_huespedes h ON h.id = p.huesped_id
-        WHERE p.reserva_id IN ($idsParams) AND p.rol = 'acompanante'
-        ORDER BY p.reserva_id, h.nombre
-      ''', params: params);
-
-      for (final a in acompanantes) {
-        final rid = a['reserva_id'] as int;
-        (acompanantesPorReserva[rid] ??= []).add(a);
-      }
-
-      final vehiculos = await _db.executeSql('''
-        SELECT reserva_id, placa, modelo
-        FROM hosteleria_vehiculos
-        WHERE reserva_id IN ($idsParams)
-        ORDER BY reserva_id, placa
-      ''', params: params);
-
-      for (final v in vehiculos) {
-        final rid = v['reserva_id'] as int;
-        (vehiculosPorReserva[rid] ??= []).add(v);
-      }
-    }
-
     return rows.map((r) {
       final reservaId = r['reserva_id'] as int;
+      final acompanantesRaw = (r['acompanantes_nombres'] as String?);
+      final vehiculosPlacasRaw = (r['vehiculos_placas'] as String?);
+      final vehiculosModelosRaw = (r['vehiculos_modelos'] as String?);
+
+      // GROUP_CONCAT puede devolver valores duplicados o nulos; los limpiamos.
+      final listaAcompanantes = <AcompananteReporte>[];
+      if (acompanantesRaw != null && acompanantesRaw.isNotEmpty) {
+        final nombres = acompanantesRaw.split(',');
+        for (final n in nombres) {
+          final partes = n.trim().split(' ');
+          listaAcompanantes.add(AcompananteReporte(
+            huespedId: 0,
+            nombre: partes.isNotEmpty ? partes.first : '',
+            apellido: partes.length > 1 ? partes.sublist(1).join(' ') : null,
+          ));
+        }
+      }
+
+      final listaVehiculos = <VehiculoReporte>[];
+      if (vehiculosPlacasRaw != null && vehiculosPlacasRaw.isNotEmpty) {
+        final placas = vehiculosPlacasRaw.split(',');
+        final modelos = (vehiculosModelosRaw ?? '').split(',');
+        for (var i = 0; i < placas.length; i++) {
+          listaVehiculos.add(VehiculoReporte(
+            placa: placas[i].trim(),
+            modelo: i < modelos.length ? modelos[i].trim() : null,
+          ));
+        }
+      }
+
       return HuespedDiario(
         reservaId: reservaId,
         fechaInicio: _parseDate(r['fecha_inicio']) ?? DateTime.now(),
@@ -431,19 +443,8 @@ class HostelReporteRepository {
         reservaNotas: r['reserva_notas'] as String?,
         grupoId: (r['grupo_id'] as num?)?.toInt(),
         grupoNombre: r['grupo_nombre'] as String?,
-        acompanantes: (acompanantesPorReserva[reservaId] ?? []).map((a) => AcompananteReporte(
-          huespedId: (a['huesped_id'] as num?)?.toInt() ?? 0,
-          nombre: a['nombre'] as String? ?? '',
-          apellido: a['apellido'] as String?,
-          tipoDocumento: a['tipo_documento'] as String?,
-          numeroDocumento: a['numero_documento'] as String?,
-          telefono: a['telefono'] as String?,
-          nacionalidad: a['nacionalidad'] as String?,
-        )).toList(),
-        vehiculos: (vehiculosPorReserva[reservaId] ?? []).map((v) => VehiculoReporte(
-          placa: v['placa'] as String? ?? '',
-          modelo: v['modelo'] as String?,
-        )).toList(),
+        acompanantes: listaAcompanantes,
+        vehiculos: listaVehiculos,
         totalCobradoTurno: (r['total_cobrado_turno'] as num?)?.toDouble() ?? 0,
         saldoPendiente: (r['saldo_pendiente'] as num?)?.toDouble() ?? 0,
       );
