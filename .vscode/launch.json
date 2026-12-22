@@ -24,6 +24,30 @@
       "program": "lib/main.dart",
       "deviceId": "windows",
       "console": "terminal"
+    },
+    {
+      "name": "Lycoris Hostelería · Linux (hot reload)",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main_hosteleria.dart",
+      "deviceId": "linux",
+      "console": "terminal"
+    },
+    {
+      "name": "Lycoris POS · Linux (hot reload)",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main_pos.dart",
+      "deviceId": "linux",
+      "console": "terminal"
+    },
+    {
+      "name": "Lycoris Inventario · Linux (hot reload)",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart",
+      "deviceId": "linux",
+      "console": "terminal"
     }
   ]
 }

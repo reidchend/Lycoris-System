@@ -97,10 +97,10 @@ class ClientesBar extends StatelessWidget {
                 const SizedBox(width: 8),
                 for (final c in clientes) ...[
                   DragTarget<Map<String, dynamic>>(
-                    onWillAccept: (data) => data != null,
-                    onAccept: (data) {
+                    onWillAcceptWithDetails: (data) => data != null,
+                    onAcceptWithDetails: (data) {
                       if (onItemDropped != null) {
-                        onItemDropped!(data, c);
+                        onItemDropped!(data.data, c);
                       }
                     },
                     builder: (context, candidateData, rejectedData) {
