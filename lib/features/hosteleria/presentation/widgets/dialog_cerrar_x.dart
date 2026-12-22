@@ -7,10 +7,9 @@ import 'package:flutter/rendering.dart';
 /// en la esquina superior derecha, al estilo de las ventanas nativas de
 /// Windows, para cerrar el diálogo de forma más intuitiva.
 ///
-/// A diferencia de un [Stack], el layout interno **se dimensiona al tamaño
-/// del diálogo** en lugar de expandirse a toda la pantalla. Así el [Dialog]
-/// subyacente sigue centrando el modal y la "X" queda anclada a la esquina
-/// superior derecha del modal, no a la de la pantalla.
+/// El overlay de [showDialog] impone constraints apretados de pantalla completa
+/// al builder del modal. Este widget centra el diálogo dentro de ese espacio y
+/// ubica la "X" respecto al tamaño real del modal, no al de la pantalla.
 class DialogoConCerrarX extends StatelessWidget {
   const DialogoConCerrarX({
     super.key,
@@ -27,28 +26,38 @@ class DialogoConCerrarX extends StatelessWidget {
   /// Cuánto sobresale la "X" de cada borde del modal.
   static const double _desborde = 14.0;
 
+  /// Margen mínimo alrededor del modal para que la "X" no se corte.
+  static const double _margen = 24.0;
+
   @override
   Widget build(BuildContext context) {
-    return _ModalConX(
-      anchoMaximo: anchoMaximo,
-      desborde: _desborde,
-      children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: anchoMaximo),
-          child: child,
-        ),
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(24),
-            onTap: onCerrar,
-            child: const Padding(
-              padding: EdgeInsets.all(8),
-              child: Icon(Icons.close, size: 22),
+    // Anulamos el insetPadding por defecto del Dialog para que los límites
+    // del [child] coincidan con la tarjeta visible y la "X" quede pegada a su
+    // esquina superior derecha en lugar de flotar 40/24 px por fuera.
+    return DialogTheme(
+      data: DialogTheme.of(context).copyWith(insetPadding: EdgeInsets.zero),
+      child: _ModalConX(
+        anchoMaximo: anchoMaximo,
+        desborde: _desborde,
+        margen: _margen,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: anchoMaximo),
+            child: child,
+          ),
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(24),
+              onTap: onCerrar,
+              child: const Padding(
+                padding: EdgeInsets.all(8),
+                child: Icon(Icons.close, size: 22),
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -60,21 +69,27 @@ class _ModalConX extends MultiChildRenderObjectWidget {
   const _ModalConX({
     required this.anchoMaximo,
     required this.desborde,
+    required this.margen,
     required super.children,
   });
 
   final double anchoMaximo;
   final double desborde;
+  final double margen;
 
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderModalConX(anchoMaximo: anchoMaximo, desborde: desborde);
+  RenderObject createRenderObject(BuildContext context) => _RenderModalConX(
+        anchoMaximo: anchoMaximo,
+        desborde: desborde,
+        margen: margen,
+      );
 
   @override
   void updateRenderObject(BuildContext context, _RenderModalConX renderObject) {
     renderObject
       ..anchoMaximo = anchoMaximo
-      ..desborde = desborde;
+      ..desborde = desborde
+      ..margen = margen;
   }
 }
 
@@ -85,8 +100,10 @@ class _RenderModalConX extends RenderBox
   _RenderModalConX({
     required double anchoMaximo,
     required double desborde,
+    required double margen,
   })  : _anchoMaximo = anchoMaximo,
-        _desborde = desborde;
+        _desborde = desborde,
+        _margen = margen;
 
   double _anchoMaximo;
   double get anchoMaximo => _anchoMaximo;
@@ -104,6 +121,14 @@ class _RenderModalConX extends RenderBox
     markNeedsLayout();
   }
 
+  double _margen;
+  double get margen => _margen;
+  set margen(double value) {
+    if (_margen == value) return;
+    _margen = value;
+    markNeedsLayout();
+  }
+
   @override
   void setupParentData(RenderBox child) {
     if (child.parentData is! _ModalXParentData) {
@@ -113,8 +138,11 @@ class _RenderModalConX extends RenderBox
 
   BoxConstraints _constraintsContenido(BoxConstraints constraints) =>
       BoxConstraints(
-        maxWidth: math.min(_anchoMaximo, constraints.maxWidth),
-        maxHeight: constraints.maxHeight,
+        maxWidth: math.max(
+          0.0,
+          math.min(_anchoMaximo, constraints.maxWidth - 2 * _margen),
+        ),
+        maxHeight: math.max(0.0, constraints.maxHeight - 2 * _margen),
       );
 
   @override
@@ -157,12 +185,18 @@ class _RenderModalConX extends RenderBox
     cerrar.layout(constraints.loosen(), parentUsesSize: true);
 
     size = constraints.constrain(contenido.size);
-    (contenido.parentData! as _ModalXParentData).offset = Offset.zero;
+    // El overlay pasa constraints apretados (pantalla completa), así que
+    // centramos el diálogo dentro de [size] en vez de anclarlo a Offset.zero.
+    final offset = Offset(
+      (size.width - contenido.size.width) / 2,
+      (size.height - contenido.size.height) / 2,
+    );
+    (contenido.parentData! as _ModalXParentData).offset = offset;
     // La "X" se pinta encima (segundo hijo) y sobresale del borde superior
     // derecho del modal, sin depender del tamaño de la pantalla.
     (cerrar.parentData! as _ModalXParentData).offset = Offset(
-      size.width - cerrar.size.width + _desborde,
-      -_desborde,
+      offset.dx + contenido.size.width - cerrar.size.width + _desborde,
+      offset.dy - _desborde,
     );
   }
 
