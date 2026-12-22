@@ -102,6 +102,12 @@ class _ConfigMenuQrTabState extends ConsumerState<ConfigMenuQrTab> {
     return '$base/?tipo=habitacion';
   }
 
+  String? _urlPickup() {
+    final base = _normalizarBase(_baseCtrl.text);
+    if (base.isEmpty) return null;
+    return '$base/?tipo=pickup';
+  }
+
   String? _urlMesa(int mesaId) {
     final base = _normalizarBase(_baseCtrl.text);
     if (base.isEmpty) return null;
@@ -246,6 +252,29 @@ class _ConfigMenuQrTabState extends ConsumerState<ConfigMenuQrTab> {
                       ),
               icon: const Icon(Icons.download_outlined, size: 18),
               label: const Text('Descargar'),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: ListTile(
+            leading: Icon(Icons.person_outline, color: scheme.primary),
+            title: const Text('QR particular / para llevar (URL para compartir)'),
+            subtitle: SelectableText(
+              _urlPickup() ?? 'Configura la URL base para generar este QR.',
+              style: TextStyle(fontSize: 12, color: _urlPickup() == null ? scheme.error : scheme.onSurfaceVariant),
+            ),
+            trailing: FilledButton.tonalIcon(
+              onPressed: _urlPickup() == null
+                  ? null
+                  : () => _descargarQr(
+                        titulo: 'Menú',
+                        subtitulo: 'Pide desde aquí · particular / para llevar',
+                        data: _urlPickup()!,
+                        nombreArchivo: 'qr-menu-particular.pdf',
+                      ),
+              icon: const Icon(Icons.download_outlined, size: 18),
+              label: const Text('Descargar QR'),
             ),
           ),
         ),
