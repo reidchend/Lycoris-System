@@ -16,7 +16,8 @@ import 'package:test/test.dart';
 ///
 /// Renumera cada placeholder segun su orden de aparicion y devuelve los
 /// parametros en ese mismo orden.
-({String sql, List<Object?> params}) renumerar(String sql, List<Object?> bindings) {
+({String sql, List<Object?> params}) renumerar(
+    String sql, List<Object?> bindings) {
   final matches = RegExp(r'\$(\d+)').allMatches(sql);
   if (matches.isEmpty) return (sql: sql, params: const []);
 
@@ -80,7 +81,8 @@ void main() {
         r'UPDATE movimientos SET factura_id = $3 WHERE id IN ($1, $2)',
         [45, 46, 12],
       );
-      expect(r.sql, r'UPDATE movimientos SET factura_id = $1 WHERE id IN ($2, $3)');
+      expect(r.sql,
+          r'UPDATE movimientos SET factura_id = $1 WHERE id IN ($2, $3)');
       expect(r.params, [12, 45, 46]);
     });
 
@@ -109,12 +111,14 @@ void main() {
         r'SELECT id FROM movimientos WHERE tipo = $1 AND factura_id = $2',
         ['entrada', 12],
       );
-      expect(r.sql, r'SELECT id FROM movimientos WHERE tipo = $1 AND factura_id = $2');
+      expect(r.sql,
+          r'SELECT id FROM movimientos WHERE tipo = $1 AND factura_id = $2');
       expect(r.params, ['entrada', 12]);
     });
 
     test('DELETE con inFilter()', () {
-      final r = renumerar(r'DELETE FROM compras_lista WHERE id IN ($1, $2)', [3, 4]);
+      final r =
+          renumerar(r'DELETE FROM compras_lista WHERE id IN ($1, $2)', [3, 4]);
       expect(r.sql, r'DELETE FROM compras_lista WHERE id IN ($1, $2)');
       expect(r.params, [3, 4]);
     });
@@ -168,7 +172,8 @@ void main() {
     test('un placeholder repetido SI rompe el proxy (por eso se separan)', () {
       // Documenta el limite que motivo el fix de reportes_repository: un `$1`
       // repetido se traduce a dos `%s` con un solo parametro.
-      final roto = r'SELECT id FROM productos WHERE nombre ILIKE $1 OR codigo ILIKE $1';
+      const roto =
+          r'SELECT id FROM productos WHERE nombre ILIKE $1 OR codigo ILIKE $1';
       expect(aMarcadoresPyscop(roto), 2);
       expect(1, isNot(2)); // 1 parametro, 2 marcadores -> psycopg falla
     });

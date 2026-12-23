@@ -38,7 +38,7 @@ void main() {
   test('primera toma guarda estado, nombre de referencia y saldo deudor',
       () async {
     final ctx = await preparar();
-    final item = AperturaInicialItem(
+    const item = AperturaInicialItem(
       habitacionId: 1,
       numero: '101',
       tipo: 'Doble',

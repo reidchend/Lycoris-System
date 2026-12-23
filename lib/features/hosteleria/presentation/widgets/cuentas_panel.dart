@@ -66,7 +66,8 @@ class _CuentasPanelState extends ConsumerState<CuentasPanel> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: SelectableText('Error al aplicar saldo a favor: $e')),
+            SnackBar(
+                content: SelectableText('Error al aplicar saldo a favor: $e')),
           );
         }
       }
@@ -110,11 +111,11 @@ class _CuentasPanelState extends ConsumerState<CuentasPanel> {
                 child: TextField(
                   controller: _buscarCtrl,
                   onChanged: (v) => setState(() => _q = v.trim()),
-                  decoration: InputDecoration(
+                  decoration: const InputDecoration(
                     labelText: 'Buscar cliente por nombre o documento',
-                    prefixIcon: const Icon(Icons.search),
-                    border: const OutlineInputBorder(),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                    prefixIcon: Icon(Icons.search),
+                    border: OutlineInputBorder(),
+                    contentPadding: EdgeInsets.symmetric(vertical: 8),
                   ),
                 ),
               ),

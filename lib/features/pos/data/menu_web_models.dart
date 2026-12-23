@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 class MenuPedidoWeb {
   const MenuPedidoWeb({
     required this.id,
@@ -47,7 +49,14 @@ class MenuPedidoWeb {
     if (rawItems is List) {
       items = rawItems.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
     } else if (rawItems is String && rawItems.isNotEmpty) {
-      // jsonb normalmente llega como List; string es fallback defensivo.
+      try {
+        final decoded = jsonDecode(rawItems) as List?;
+        if (decoded != null) {
+          items = decoded.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        }
+      } catch (_) {
+        items = const [];
+      }
     }
     return MenuPedidoWeb(
       id: (m['id'] as num).toInt(),

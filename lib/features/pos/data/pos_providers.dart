@@ -193,8 +193,11 @@ final cierresHistorialProvider = FutureProvider<List<CierreCaja>>((ref) async {
 });
 
 /// Repositorio de pedidos del menú web (bandeja).
+///
+/// Usa el backend unificado (`posDbBackendProvider`): SQLite local en debug
+/// y PostgreSQL en release, sin tocar la BD real desde pruebas.
 final menuWebRepoProvider = Provider<MenuWebRepository?>((ref) {
-  final db = ref.watch(postgresServiceProvider);
+  final db = ref.watch(posDbBackendProvider);
   if (db == null) return null;
   return MenuWebRepository(db);
 });

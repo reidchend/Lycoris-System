@@ -136,9 +136,11 @@ typedef TicketItem = ({
   String nombre,
   double precio,
   List<String> contornos,
+
   /// Número de sub-cuenta ("cliente") dentro de la comanda. `null` si no hay
   /// división por cliente (solo un cliente o no aplica).
   int? cuenta,
+
   /// Nombre personalizado de la sub-cuenta, si lo hay.
   String? cuentaNombre,
 });
@@ -238,7 +240,8 @@ List<int> construirTicketEscpos({
     add([0x1b, 0x45, 0x00]); // negrita off
     if (correccionDe != null) {
       add([0x1b, 0x45, 0x01]);
-      text('* CORRECCION DE COMANDA ${correccionDe.toString().padLeft(5, '0')} *');
+      text(
+          '* CORRECCION DE COMANDA ${correccionDe.toString().padLeft(5, '0')} *');
       newline();
       add([0x1b, 0x45, 0x00]);
     }
@@ -296,7 +299,7 @@ List<int> construirTicketEscpos({
   final tieneDivisionEsc = cuentasEsc.length > 1 ||
       (cuentasEsc.isNotEmpty && sinCuentaEsc.isNotEmpty);
 
-  void _imprimirItemEscpos(TicketItem item) {
+  void imprimirItemEscpos(TicketItem item) {
     final cant = item.cantidad;
     final cantStr = '${_formatearCantidad(cant)}x ';
     final precioUnitario = item.precio;
@@ -334,7 +337,7 @@ List<int> construirTicketEscpos({
       text('--- CLIENTE SIN ASIGNAR ---');
       newline();
       for (final item in sinCuentaEsc) {
-        _imprimirItemEscpos(item);
+        imprimirItemEscpos(item);
       }
       text('-' * ticketCols);
       newline();
@@ -351,10 +354,9 @@ List<int> construirTicketEscpos({
       newline();
       double subtotalCuenta = 0;
       for (final item in grupo) {
-        _imprimirItemEscpos(item);
-        subtotalCuenta += item.cantidad <= 0
-            ? item.precio
-            : item.precio * item.cantidad;
+        imprimirItemEscpos(item);
+        subtotalCuenta +=
+            item.cantidad <= 0 ? item.precio : item.precio * item.cantidad;
       }
       text('-' * ticketCols);
       newline();
@@ -370,7 +372,7 @@ List<int> construirTicketEscpos({
   } else {
     // Sin división: imprimir todos los items seguido (comportamiento original).
     for (final item in items) {
-      _imprimirItemEscpos(item);
+      imprimirItemEscpos(item);
     }
   }
 
@@ -477,14 +479,16 @@ List<String> construirTicketPreview({
     final corr = correlativo ?? 0;
     lineas.add('Comanda Nro: ${corr.toString().padLeft(5, '0')}');
     if (correccionDe != null) {
-      lineas.add('* CORRECCION DE COMANDA ${correccionDe.toString().padLeft(5, '0')} *');
+      lineas.add(
+          '* CORRECCION DE COMANDA ${correccionDe.toString().padLeft(5, '0')} *');
     }
   }
 
   lineas.add(fecha.isEmpty ? _fechaHoraActual() : fecha);
   if (cajero != null && cajero.isNotEmpty) lineas.add('Cajero: $cajero');
   if (mesa != null && mesa.isNotEmpty) lineas.add('Mesa: $mesa');
-  if (habitacion != null && habitacion.isNotEmpty) lineas.add('Hab.: $habitacion');
+  if (habitacion != null && habitacion.isNotEmpty)
+    lineas.add('Hab.: $habitacion');
   if (cliente != null && cliente.isNotEmpty) lineas.add('Cliente: $cliente');
   lineas.add('-' * ticketCols);
 
@@ -499,9 +503,10 @@ List<String> construirTicketPreview({
       sinCuenta.add(item);
     }
   }
-  final tieneDivision = cuentas.length > 1 || (cuentas.isNotEmpty && sinCuenta.isNotEmpty);
+  final tieneDivision =
+      cuentas.length > 1 || (cuentas.isNotEmpty && sinCuenta.isNotEmpty);
 
-  void _imprimirItem(TicketItem item) {
+  void imprimirItem(TicketItem item) {
     final cant = item.cantidad;
     final cantStr = '${_formatearCantidad(cant)}x ';
     final precioUnitario = item.precio;
@@ -525,7 +530,7 @@ List<String> construirTicketPreview({
     if (sinCuenta.isNotEmpty) {
       lineas.add('--- CLIENTE SIN ASIGNAR ---');
       for (final item in sinCuenta) {
-        _imprimirItem(item);
+        imprimirItem(item);
       }
       lineas.add('-' * ticketCols);
     }
@@ -540,19 +545,19 @@ List<String> construirTicketPreview({
       lineas.add(etiqueta);
       double subtotalCuenta = 0;
       for (final item in grupo) {
-        _imprimirItem(item);
-        subtotalCuenta += item.cantidad <= 0
-            ? item.precio
-            : item.precio * item.cantidad;
+        imprimirItem(item);
+        subtotalCuenta +=
+            item.cantidad <= 0 ? item.precio : item.precio * item.cantidad;
       }
       lineas.add('-' * ticketCols);
-      lineas.add(_derecha('Subtotal: \$${subtotalCuenta.toStringAsFixed(2)}', ticketCols));
+      lineas.add(_derecha(
+          'Subtotal: \$${subtotalCuenta.toStringAsFixed(2)}', ticketCols));
       lineas.add('-' * ticketCols);
     }
   } else {
     // Sin división: imprimir todos los items seguido (comportamiento original).
     for (final item in items) {
-      _imprimirItem(item);
+      imprimirItem(item);
     }
   }
 
@@ -562,7 +567,8 @@ List<String> construirTicketPreview({
     lineas.add(_derecha('TOTAL: \$${total.toStringAsFixed(2)}', ticketCols));
     if (tasa != null && tasa > 0) {
       lineas.add(_derecha('Tasa: ${formatearTasa(tasa)} Bs/\$', ticketCols));
-      lineas.add(_derecha('TOTAL Bs: ${formatearBs(total * tasa)}', ticketCols));
+      lineas
+          .add(_derecha('TOTAL Bs: ${formatearBs(total * tasa)}', ticketCols));
     }
   }
 

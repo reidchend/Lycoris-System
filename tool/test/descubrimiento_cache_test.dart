@@ -21,7 +21,8 @@ final Duration vigenciaReal = _leerVigencia();
 Duration _leerVigencia() {
   final fuente = File('../lib/core/network/descubrimiento_servidor.dart');
   if (!fuente.existsSync()) {
-    throw StateError('No se encontró ${fuente.path}. Corré el test desde tool/.');
+    throw StateError(
+        'No se encontró ${fuente.path}. Corré el test desde tool/.');
   }
   final m = RegExp(
           r'_validezCache\s*=\s*Duration\((minutes|hours|seconds):\s*(\d+)\)')
@@ -31,10 +32,10 @@ Duration _leerVigencia() {
   }
   final n = int.parse(m.group(2)!);
   return switch (m.group(1)) {
-        'minutes' => Duration(minutes: n),
-        'hours' => Duration(hours: n),
-        _ => Duration(seconds: n),
-      };
+    'minutes' => Duration(minutes: n),
+    'hours' => Duration(hours: n),
+    _ => Duration(seconds: n),
+  };
 }
 
 /// Resultado de decidir qué URL usar.
@@ -81,7 +82,8 @@ Resultado resolver({
 void main() {
   const vieja = 'https://tunel-viejo.trycloudflare.com';
   const nueva = 'https://tunel-nuevo.trycloudflare.com';
-  final ahora = 1800000000000; //_instante fijo: los tests no dependen del reloj.
+  const ahora =
+      1800000000000; //_instante fijo: los tests no dependen del reloj.
 
   group('vigencia de la caché', () {
     test('la app declara una vigencia corta, de minutos', () {

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/models/receta.dart';
 import '../../../producciones/data/producciones_providers.dart';
-import '../../../producciones/data/producciones_repository.dart';
 
 /// Diálogo para elegir a qué lote pendiente vincular una nueva entrada de
 /// producción, o crear uno nuevo.
@@ -22,9 +21,7 @@ Future<int?> showSeleccionarLoteProduccionDialog({
   final pendientes = await repo.getProduccionesPorEstado('pendiente');
   if (!context.mounted) return null;
 
-  final opciones = pendientes
-      .where((p) => p.recetaId == receta.id)
-      .toList()
+  final opciones = pendientes.where((p) => p.recetaId == receta.id).toList()
     ..sort((a, b) {
       final fa = a.fechaProduccion ?? DateTime(1970);
       final fb = b.fechaProduccion ?? DateTime(1970);
@@ -54,8 +51,8 @@ Future<int?> showSeleccionarLoteProduccionDialog({
                   if (opciones.isNotEmpty) ...[
                     const Text(
                       'Lotes pendientes:',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w600, fontSize: 12),
+                      style:
+                          TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
                     ),
                     const SizedBox(height: 8),
                     for (final l in opciones)

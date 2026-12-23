@@ -237,14 +237,14 @@ class _PedidoCard extends ConsumerWidget {
       return;
     }
     final repo = ref.read(menuWebRepoProvider);
-    final ventas = ref.read(posVentasRepoProvider);
+    final ventas = ref.read(posVentaRepoUnifiedProvider);
     if (repo == null || ventas == null) return;
     try {
       final items = pedido.items.map((e) => Map<String, dynamic>.from(e)).toList();
       final comandaId = await ventas.guardarComanda(
-        sesion.sesionId,
-        items,
-        pedido.totalUsd,
+        sesionId: sesion.sesionId,
+        items: items,
+        total: pedido.totalUsd,
         mesaId: pedido.mesaId,
         habitacionId: pedido.habitacionId,
         usuarioId: sesion.usuario.id,

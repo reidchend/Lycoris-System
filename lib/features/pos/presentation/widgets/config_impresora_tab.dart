@@ -149,7 +149,8 @@ class _ConfigImpresoraTabState extends ConsumerState<ConfigImpresoraTab> {
 
   Future<void> _guardarDevice() async {
     try {
-      await setPrinterDevice(ref.read(posRepoProvider)!, _deviceCtrl.text.trim());
+      await setPrinterDevice(
+          ref.read(posRepoProvider)!, _deviceCtrl.text.trim());
       _snack('Dispositivo guardado');
     } catch (e) {
       _snack('Error: $e', color: const Color(0xFFEF5350));
@@ -196,7 +197,8 @@ class _ConfigImpresoraTabState extends ConsumerState<ConfigImpresoraTab> {
       correlativo: _correlativoActual,
       header: header,
     );
-    await showTicketPreview(context, lineas: lineas, titulo: 'Prueba de impresión');
+    await showTicketPreview(context,
+        lineas: lineas, titulo: 'Prueba de impresión');
   }
 
   Widget _buildPreviewTicket() {
@@ -295,7 +297,8 @@ class _ConfigImpresoraTabState extends ConsumerState<ConfigImpresoraTab> {
                     FilledButton.icon(
                       onPressed: _guardando ? null : _guardarMembrete,
                       icon: const Icon(Icons.save),
-                      label: Text(_guardando ? 'Guardando…' : 'Guardar membrete'),
+                      label:
+                          Text(_guardando ? 'Guardando…' : 'Guardar membrete'),
                     ),
                   ],
                 ),
@@ -337,7 +340,7 @@ class _ConfigImpresoraTabState extends ConsumerState<ConfigImpresoraTab> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: _size,
+                  initialValue: _size,
                   decoration: const InputDecoration(
                     labelText: 'Tamaño del membrete',
                     border: OutlineInputBorder(),
@@ -364,9 +367,12 @@ class _ConfigImpresoraTabState extends ConsumerState<ConfigImpresoraTab> {
                     children: [
                       IconButton(
                         tooltip: 'Reducir',
-                        onPressed: (int.tryParse(normalizarPrecioSize(_precioSize)) ?? 3) <= 1
-                            ? null
-                            : () => _cambiarPrecioSize(-1),
+                        onPressed:
+                            (int.tryParse(normalizarPrecioSize(_precioSize)) ??
+                                        3) <=
+                                    1
+                                ? null
+                                : () => _cambiarPrecioSize(-1),
                         icon: const Icon(Icons.remove_circle_outline),
                       ),
                       SizedBox(
@@ -390,9 +396,12 @@ class _ConfigImpresoraTabState extends ConsumerState<ConfigImpresoraTab> {
                       ),
                       IconButton(
                         tooltip: 'Aumentar',
-                        onPressed: (int.tryParse(normalizarPrecioSize(_precioSize)) ?? 3) >= 5
-                            ? null
-                            : () => _cambiarPrecioSize(1),
+                        onPressed:
+                            (int.tryParse(normalizarPrecioSize(_precioSize)) ??
+                                        3) >=
+                                    5
+                                ? null
+                                : () => _cambiarPrecioSize(1),
                         icon: const Icon(Icons.add_circle_outline),
                       ),
                       const SizedBox(width: 8),
@@ -401,7 +410,8 @@ class _ConfigImpresoraTabState extends ConsumerState<ConfigImpresoraTab> {
                           etiquetaPrecioSize(_precioSize),
                           style: TextStyle(
                             fontSize: 13,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -425,7 +435,8 @@ class _ConfigImpresoraTabState extends ConsumerState<ConfigImpresoraTab> {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Text('Actual:', style: TextStyle(color: scheme.onSurfaceVariant)),
+                    Text('Actual:',
+                        style: TextStyle(color: scheme.onSurfaceVariant)),
                     const SizedBox(width: 8),
                     Text(
                       '$_correlativoActual',
@@ -459,7 +470,8 @@ class _ConfigImpresoraTabState extends ConsumerState<ConfigImpresoraTab> {
                   'El correlativo real de cada ticket sale de las ventas '
                   'registradas (máximo + 1), por lo que este valor es solo '
                   'informativo para el arranque.',
-                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                  style:
+                      TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -478,7 +490,8 @@ class _ConfigImpresoraTabState extends ConsumerState<ConfigImpresoraTab> {
                   Text(
                     'Impresión nativa detectada: se envían los bytes ESC/POS '
                     'en modo RAW a la impresora seleccionada.',
-                    style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                    style:
+                        TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 12),
                   if (_impresoras.isNotEmpty) ...[
@@ -490,7 +503,8 @@ class _ConfigImpresoraTabState extends ConsumerState<ConfigImpresoraTab> {
                           FilterChip(
                             label: Text(p, overflow: TextOverflow.ellipsis),
                             selected: _deviceCtrl.text == p,
-                            onSelected: (_) => setState(() => _deviceCtrl.text = p),
+                            onSelected: (_) =>
+                                setState(() => _deviceCtrl.text = p),
                           ),
                       ],
                     ),
@@ -504,7 +518,8 @@ class _ConfigImpresoraTabState extends ConsumerState<ConfigImpresoraTab> {
                             ? const SizedBox(
                                 width: 16,
                                 height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
                               )
                             : const Icon(Icons.refresh),
                         label: const Text('Escanear impresoras'),
@@ -517,14 +532,17 @@ class _ConfigImpresoraTabState extends ConsumerState<ConfigImpresoraTab> {
                     'En web no se detectan impresoras USB; la impresión usa el '
                     'diálogo del navegador. En Windows, el nombre de la '
                     'impresora se configura aquí.',
-                    style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                    style:
+                        TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
                   ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _deviceCtrl,
                   decoration: InputDecoration(
                     labelText: 'Impresora / dispositivo',
-                    hintText: _nativo ? 'ej: POS-80C' : 'nombre de impresora (solo Windows)',
+                    hintText: _nativo
+                        ? 'ej: POS-80C'
+                        : 'nombre de impresora (solo Windows)',
                     border: const OutlineInputBorder(),
                   ),
                 ),

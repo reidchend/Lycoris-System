@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:control_entradas_salidas/core/models/hosteleria_models.dart';
 import 'package:control_entradas_salidas/core/theme/app_theme.dart';

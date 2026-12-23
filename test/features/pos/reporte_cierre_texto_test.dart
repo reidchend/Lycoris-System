@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:control_entradas_salidas/core/models/pos_cierre_models.dart';
 import 'package:control_entradas_salidas/features/pos/data/reporte_cierre_texto.dart';
 
-CierreCaja _cierre() => CierreCaja(
+CierreCaja _cierre() => const CierreCaja(
       sesionId: 209,
       usuarioId: 5,
       usuarioNombre: 'EMILIO',
@@ -13,7 +13,7 @@ CierreCaja _cierre() => CierreCaja(
       totalVentas: 427.5,
       cajaFinal: 527.5,
       reporteSimple: ReporteSimple(
-        lineas: const [
+        lineas: [
           LineaVenta(
               nombre: 'Pasta',
               categoria: 'Platos',
@@ -22,10 +22,10 @@ CierreCaja _cierre() => CierreCaja(
               total: 20),
         ],
         totalGeneral: 20,
-        contornos: const [ResumenContorno(nombre: 'Ensalada', cantidad: 1.5)],
+        contornos: [ResumenContorno(nombre: 'Ensalada', cantidad: 1.5)],
         ventasFueraTurno: 3,
         montoFueraTurno: 15.5,
-        porUsuario: const [
+        porUsuario: [
           ResumenUsuario(
             usuarioId: 5,
             nombre: 'EMILIO',
@@ -43,7 +43,7 @@ CierreCaja _cierre() => CierreCaja(
             ingrediente: 'Harina',
             totalConsumido: 1.25,
             stockFinal: 9.75,
-            usos: const [UsoIngrediente(plato: 'Pasta', cantidad: 1.25)],
+            usos: [UsoIngrediente(plato: 'Pasta', cantidad: 1.25)],
           ),
         ],
       ),

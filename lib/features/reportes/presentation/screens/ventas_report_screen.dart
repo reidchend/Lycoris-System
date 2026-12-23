@@ -104,7 +104,7 @@ class _VentasReportScreenState extends ConsumerState<VentasReportScreen> {
             final cajeroField = _cargandoCajeros
                 ? const Center(child: CircularProgressIndicator())
                 : DropdownButtonFormField<String>(
-                    value: _cajero,
+                    initialValue: _cajero,
                     isExpanded: true,
                     decoration: const InputDecoration(
                       labelText: 'Cajero',
@@ -112,14 +112,15 @@ class _VentasReportScreenState extends ConsumerState<VentasReportScreen> {
                       border: OutlineInputBorder(),
                     ),
                     items: [
-                      const DropdownMenuItem(value: 'Todos', child: Text('Todos')),
-                      ..._cajeros.map((c) =>
-                          DropdownMenuItem(value: c.nombre, child: Text(c.nombre))),
+                      const DropdownMenuItem(
+                          value: 'Todos', child: Text('Todos')),
+                      ..._cajeros.map((c) => DropdownMenuItem(
+                          value: c.nombre, child: Text(c.nombre))),
                     ],
                     onChanged: (v) => setState(() => _cajero = v ?? 'Todos'),
                   );
             final formaPagoField = DropdownButtonFormField<String>(
-              value: _formaPago,
+              initialValue: _formaPago,
               isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'Forma de pago',
@@ -130,7 +131,8 @@ class _VentasReportScreenState extends ConsumerState<VentasReportScreen> {
                 DropdownMenuItem(value: 'Todas', child: Text('Todas')),
                 DropdownMenuItem(value: 'Efectivo', child: Text('Efectivo')),
                 DropdownMenuItem(value: 'Tarjeta', child: Text('Tarjeta')),
-                DropdownMenuItem(value: 'Transferencia', child: Text('Transferencia')),
+                DropdownMenuItem(
+                    value: 'Transferencia', child: Text('Transferencia')),
               ],
               onChanged: (v) => setState(() => _formaPago = v ?? 'Todas'),
             );
@@ -140,11 +142,15 @@ class _VentasReportScreenState extends ConsumerState<VentasReportScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: _buildDatePicker('Desde', _desde, (d) => setState(() => _desde = d), width: double.infinity),
+                      child: _buildDatePicker(
+                          'Desde', _desde, (d) => setState(() => _desde = d),
+                          width: double.infinity),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: _buildDatePicker('Hasta', _hasta, (d) => setState(() => _hasta = d), width: double.infinity),
+                      child: _buildDatePicker(
+                          'Hasta', _hasta, (d) => setState(() => _hasta = d),
+                          width: double.infinity),
                     ),
                   ],
                 ),
@@ -170,14 +176,16 @@ class _VentasReportScreenState extends ConsumerState<VentasReportScreen> {
             runSpacing: 12,
             alignment: WrapAlignment.center,
             children: [
-              _buildDatePicker('Desde', _desde, (d) => setState(() => _desde = d)),
-              _buildDatePicker('Hasta', _hasta, (d) => setState(() => _hasta = d)),
+              _buildDatePicker(
+                  'Desde', _desde, (d) => setState(() => _desde = d)),
+              _buildDatePicker(
+                  'Hasta', _hasta, (d) => setState(() => _hasta = d)),
               SizedBox(
                 width: 180,
                 child: _cargandoCajeros
                     ? const Center(child: CircularProgressIndicator())
                     : DropdownButtonFormField<String>(
-                        value: _cajero,
+                        initialValue: _cajero,
                         isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Cajero',
@@ -185,17 +193,19 @@ class _VentasReportScreenState extends ConsumerState<VentasReportScreen> {
                           border: OutlineInputBorder(),
                         ),
                         items: [
-                          const DropdownMenuItem(value: 'Todos', child: Text('Todos')),
-                          ..._cajeros.map((c) =>
-                              DropdownMenuItem(value: c.nombre, child: Text(c.nombre))),
+                          const DropdownMenuItem(
+                              value: 'Todos', child: Text('Todos')),
+                          ..._cajeros.map((c) => DropdownMenuItem(
+                              value: c.nombre, child: Text(c.nombre))),
                         ],
-                        onChanged: (v) => setState(() => _cajero = v ?? 'Todos'),
+                        onChanged: (v) =>
+                            setState(() => _cajero = v ?? 'Todos'),
                       ),
               ),
               SizedBox(
                 width: 160,
                 child: DropdownButtonFormField<String>(
-                  value: _formaPago,
+                  initialValue: _formaPago,
                   decoration: const InputDecoration(
                     labelText: 'Forma de pago',
                     isDense: true,
@@ -203,9 +213,11 @@ class _VentasReportScreenState extends ConsumerState<VentasReportScreen> {
                   ),
                   items: const [
                     DropdownMenuItem(value: 'Todas', child: Text('Todas')),
-                    DropdownMenuItem(value: 'Efectivo', child: Text('Efectivo')),
+                    DropdownMenuItem(
+                        value: 'Efectivo', child: Text('Efectivo')),
                     DropdownMenuItem(value: 'Tarjeta', child: Text('Tarjeta')),
-                    DropdownMenuItem(value: 'Transferencia', child: Text('Transferencia')),
+                    DropdownMenuItem(
+                        value: 'Transferencia', child: Text('Transferencia')),
                   ],
                   onChanged: (v) => setState(() => _formaPago = v ?? 'Todas'),
                 ),
@@ -222,7 +234,9 @@ class _VentasReportScreenState extends ConsumerState<VentasReportScreen> {
     );
   }
 
-  Widget _buildDatePicker(String label, DateTime value, ValueChanged<DateTime> onChanged, {double? width}) {
+  Widget _buildDatePicker(
+      String label, DateTime value, ValueChanged<DateTime> onChanged,
+      {double? width}) {
     return SizedBox(
       width: width ?? 160,
       child: InkWell(
@@ -242,7 +256,8 @@ class _VentasReportScreenState extends ConsumerState<VentasReportScreen> {
             border: const OutlineInputBorder(),
             suffixIcon: const Icon(Icons.calendar_today, size: 18),
           ),
-          child: Text('${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}'),
+          child: Text(
+              '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}'),
         ),
       ),
     );
@@ -257,11 +272,18 @@ class _VentasReportScreenState extends ConsumerState<VentasReportScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.point_of_sale, size: 64, color: scheme.primary.withValues(alpha: 0.3)),
+            Icon(Icons.point_of_sale,
+                size: 64, color: scheme.primary.withValues(alpha: 0.3)),
             const SizedBox(height: 16),
-            Text('Sin ventas en el período', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: scheme.onSurfaceVariant)),
+            Text('Sin ventas en el período',
+                style: Theme.of(context)
+                    .textTheme
+                    .headlineSmall
+                    ?.copyWith(color: scheme.onSurfaceVariant)),
             const SizedBox(height: 8),
-            Text('Ajusta los filtros e intenta de nuevo', textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
+            Text('Ajusta los filtros e intenta de nuevo',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: scheme.onSurfaceVariant)),
           ],
         ),
       );
@@ -294,11 +316,18 @@ class _VentasReportScreenState extends ConsumerState<VentasReportScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.point_of_sale, size: 64, color: scheme.primary.withValues(alpha: 0.3)),
+                Icon(Icons.point_of_sale,
+                    size: 64, color: scheme.primary.withValues(alpha: 0.3)),
                 const SizedBox(height: 16),
-                Text('Sin ventas en el período', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                Text('Sin ventas en el período',
+                    style: Theme.of(context)
+                        .textTheme
+                        .headlineSmall
+                        ?.copyWith(color: scheme.onSurfaceVariant)),
                 const SizedBox(height: 8),
-                Text('Ajusta los filtros e intenta de nuevo', textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
+                Text('Ajusta los filtros e intenta de nuevo',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: scheme.onSurfaceVariant)),
               ],
             ),
           ),
@@ -319,7 +348,8 @@ class _VentasReportScreenState extends ConsumerState<VentasReportScreen> {
   }
 
   Widget _buildResumen(ColorScheme scheme) {
-    final total = _ventas.fold<double>(0, (sum, v) => sum + ((v['total'] as num?)?.toDouble() ?? 0));
+    final total = _ventas.fold<double>(
+        0, (sum, v) => sum + ((v['total'] as num?)?.toDouble() ?? 0));
     return Container(
       padding: const EdgeInsets.all(16),
       color: scheme.surfaceContainerHighest,
@@ -328,9 +358,23 @@ class _VentasReportScreenState extends ConsumerState<VentasReportScreen> {
         spacing: 16,
         runSpacing: 16,
         children: [
-          _ResumenCard(label: 'Total Ventas', valor: '\$${total.toStringAsFixed(2)}', icon: Icons.attach_money, color: Colors.green),
-          _ResumenCard(label: 'Comandas', valor: _ventas.length.toString(), icon: Icons.receipt_long, color: Colors.blue),
-          _ResumenCard(label: 'Ticket Prom.', valor: _ventas.isNotEmpty ? '\$${(total / _ventas.length).toStringAsFixed(2)}' : '\$0.00', icon: Icons.analytics, color: Colors.orange),
+          _ResumenCard(
+              label: 'Total Ventas',
+              valor: '\$${total.toStringAsFixed(2)}',
+              icon: Icons.attach_money,
+              color: Colors.green),
+          _ResumenCard(
+              label: 'Comandas',
+              valor: _ventas.length.toString(),
+              icon: Icons.receipt_long,
+              color: Colors.blue),
+          _ResumenCard(
+              label: 'Ticket Prom.',
+              valor: _ventas.isNotEmpty
+                  ? '\$${(total / _ventas.length).toStringAsFixed(2)}'
+                  : '\$0.00',
+              icon: Icons.analytics,
+              color: Colors.orange),
         ],
       ),
     );
@@ -348,7 +392,8 @@ class _VentasReportScreenState extends ConsumerState<VentasReportScreen> {
   Widget _buildItem(BuildContext context, int index, ColorScheme scheme) {
     final v = _ventas[index];
     final fecha = _fmtFecha(v['created_at']);
-    final cajero = v['cajero_nombre'] as String? ?? v['usuario_id']?.toString() ?? '—';
+    final cajero =
+        v['cajero_nombre'] as String? ?? v['usuario_id']?.toString() ?? '—';
     final formaPago = v['forma_pago'] as String? ?? '—';
     final totalV = (v['total'] as num?)?.toDouble() ?? 0;
     final correlativo = v['correlativo'] as int? ?? v['id'] as int? ?? 0;
@@ -365,7 +410,8 @@ class _VentasReportScreenState extends ConsumerState<VentasReportScreen> {
     return ListTile(
       leading: CircleAvatar(
         backgroundColor: scheme.primaryContainer,
-        child: Text('${index + 1}', style: TextStyle(color: scheme.onPrimaryContainer, fontSize: 12)),
+        child: Text('${index + 1}',
+            style: TextStyle(color: scheme.onPrimaryContainer, fontSize: 12)),
       ),
       title: Text('Venta #$correlativo · $fecha'),
       subtitle: Column(
@@ -373,10 +419,15 @@ class _VentasReportScreenState extends ConsumerState<VentasReportScreen> {
         children: [
           Text('$cajero · $formaPago'),
           if (ubicacion.isNotEmpty)
-            Text(ubicacion, style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
+            Text(ubicacion,
+                style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
         ],
       ),
-      trailing: Text('\$${totalV.toStringAsFixed(2)}', style: TextStyle(fontWeight: FontWeight.bold, color: scheme.primary, fontSize: 16)),
+      trailing: Text('\$${totalV.toStringAsFixed(2)}',
+          style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: scheme.primary,
+              fontSize: 16)),
       onTap: () => _verDetalle(v),
     );
   }
@@ -406,13 +457,19 @@ class _VentasReportScreenState extends ConsumerState<VentasReportScreen> {
                 final prodId = (it['producto_id'] as num?)?.toInt() ?? 0;
                 return ListTile(
                   title: Text(it['nombre'] as String? ?? 'Producto #$prodId'),
-                  subtitle: Text('${it['cantidad']} x \$${((it['precio'] as num?)?.toDouble() ?? 0).toStringAsFixed(2)}'),
-                  trailing: Text('\$${(((it['cantidad'] as num?)?.toDouble() ?? 0) * ((it['precio'] as num?)?.toDouble() ?? 0)).toStringAsFixed(2)}'),
+                  subtitle: Text(
+                      '${it['cantidad']} x \$${((it['precio'] as num?)?.toDouble() ?? 0).toStringAsFixed(2)}'),
+                  trailing: Text(
+                      '\$${(((it['cantidad'] as num?)?.toDouble() ?? 0) * ((it['precio'] as num?)?.toDouble() ?? 0)).toStringAsFixed(2)}'),
                 );
               },
             ),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))],
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cerrar'))
+          ],
         ),
       );
     } catch (e) {
@@ -460,7 +517,11 @@ class _VentasReportScreenState extends ConsumerState<VentasReportScreen> {
 }
 
 class _ResumenCard extends StatelessWidget {
-  const _ResumenCard({required this.label, required this.valor, required this.icon, required this.color});
+  const _ResumenCard(
+      {required this.label,
+      required this.valor,
+      required this.icon,
+      required this.color});
   final String label;
   final String valor;
   final IconData icon;
@@ -473,8 +534,20 @@ class _ResumenCard extends StatelessWidget {
       children: [
         Icon(icon, color: color, size: 24),
         const SizedBox(height: 4),
-        Text(valor, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: color)),
-        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+        Text(valor,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold, color: color)),
+        Text(label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: scheme.onSurfaceVariant)),
       ],
     );
   }

@@ -209,9 +209,7 @@ class _IaTabState extends State<IaTab> {
                         suffixIcon: IconButton(
                           tooltip: _verClave ? 'Ocultar' : 'Mostrar',
                           icon: Icon(
-                            _verClave
-                                ? Icons.visibility_off
-                                : Icons.visibility,
+                            _verClave ? Icons.visibility_off : Icons.visibility,
                           ),
                           onPressed: () =>
                               setState(() => _verClave = !_verClave),
@@ -223,8 +221,7 @@ class _IaTabState extends State<IaTab> {
                       controller: _modeloCtrl,
                       decoration: InputDecoration(
                         labelText: 'Modelo',
-                        helperText:
-                            'Por defecto: ${IaConfig.modeloPorDefecto}',
+                        helperText: 'Por defecto: ${IaConfig.modeloPorDefecto}',
                       ),
                     ),
                     const SizedBox(height: 18),

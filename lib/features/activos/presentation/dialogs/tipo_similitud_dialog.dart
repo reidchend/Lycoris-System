@@ -34,9 +34,9 @@ Future<TipoSimilarSeleccion?> showTipoSimilarDialog({
       final scheme = Theme.of(ctx).colorScheme;
       final detalle = [
         if ((identificado.marca ?? '').trim().isNotEmpty)
-          'Marca: ${identificado.marca!.trim()}',
+          'Marca: ${identificado.marca.trim()}',
         if ((identificado.modelo ?? '').trim().isNotEmpty)
-          'Modelo: ${identificado.modelo!.trim()}',
+          'Modelo: ${identificado.modelo.trim()}',
       ].join(' · ');
 
       return AlertDialog(
@@ -93,7 +93,8 @@ Future<TipoSimilarSeleccion?> showTipoSimilarDialog({
                       ),
                       subtitle: Text(
                         [
-                          if ((t.grupo ?? '').trim().isNotEmpty) t.grupo!.trim(),
+                          if ((t.grupo ?? '').trim().isNotEmpty)
+                            t.grupo!.trim(),
                           if ((t.modelo ?? '').trim().isNotEmpty)
                             t.modelo!.trim(),
                         ].join(' · '),
@@ -203,11 +204,15 @@ Future<TipoSimilarSeleccion?> showTipoSimilarDialog({
                           },
                         );
                         if (accion == 'usar') {
-                          Navigator.pop(ctx,
-                              TipoSimilarSeleccion(tipo: t, sobrescribir: false));
+                          Navigator.pop(
+                              ctx,
+                              TipoSimilarSeleccion(
+                                  tipo: t, sobrescribir: false));
                         } else if (accion == 'sobrescribir') {
-                          Navigator.pop(ctx,
-                              TipoSimilarSeleccion(tipo: t, sobrescribir: true));
+                          Navigator.pop(
+                              ctx,
+                              TipoSimilarSeleccion(
+                                  tipo: t, sobrescribir: true));
                         }
                       },
                     );
@@ -225,7 +230,8 @@ Future<TipoSimilarSeleccion?> showTipoSimilarDialog({
                 ),
                 subtitle: Text(
                   '«${identificado.nombre}»',
-                  style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+                  style:
+                      TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
                 ),
                 onTap: () => Navigator.pop(ctx),
               ),

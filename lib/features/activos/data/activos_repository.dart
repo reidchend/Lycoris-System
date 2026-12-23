@@ -80,16 +80,14 @@ class ActivosRepository {
     return _db.insert('activos_categorias', {
       'nombre': n,
       'color': color,
-      'prefijo': (prefijo?.trim().isEmpty ?? true)
-          ? prefijoDeCategoria(n)
-          : prefijo,
+      'prefijo':
+          (prefijo?.trim().isEmpty ?? true) ? prefijoDeCategoria(n) : prefijo,
       'activo': true,
     });
   }
 
   Future<void> updateCategoria(ActivosCategoria categoria) async {
-    if (await existeCategoria(categoria.nombre,
-        ignorarId: categoria.id)) {
+    if (await existeCategoria(categoria.nombre, ignorarId: categoria.id)) {
       throw StateError('Ya existe otra categoría con ese nombre');
     }
     final map = categoria.toMap();
@@ -284,8 +282,24 @@ class ActivosRepository {
     if (nombreNorm.isEmpty) return [];
 
     // Extraer palabras clave del nombre (3+ caracteres, sin artículos comunes)
-    final stopWords = {'de', 'del', 'la', 'las', 'los', 'un', 'una', 'y', 'o',
-        'con', 'para', 'por', 'en', 'el', 'a', 'e'};
+    final stopWords = {
+      'de',
+      'del',
+      'la',
+      'las',
+      'los',
+      'un',
+      'una',
+      'y',
+      'o',
+      'con',
+      'para',
+      'por',
+      'en',
+      'el',
+      'a',
+      'e'
+    };
     final palabras = nombreNorm
         .split(RegExp(r'\s+'))
         .where((w) => w.length >= 3 && !stopWords.contains(w))
@@ -335,12 +349,19 @@ class ActivosRepository {
       final coincide = palabras.where((p) => tNorm.contains(p)).length;
       // Si coincide por marca+modelo exacto, subir puntuación
       final marcaCoincide = marca != null &&
-          marca!.trim().isNotEmpty &&
-          (t.modelo ?? '').trim().toLowerCase().contains(marca!.trim().toLowerCase());
+          marca.trim().isNotEmpty &&
+          (t.modelo ?? '')
+              .trim()
+              .toLowerCase()
+              .contains(marca.trim().toLowerCase());
       final modeloCoincide = modelo != null &&
-          modelo!.trim().isNotEmpty &&
-          (t.modelo ?? '').trim().toLowerCase().contains(modelo!.trim().toLowerCase());
-      final puntaje = coincide + (marcaCoincide ? 5 : 0) + (modeloCoincide ? 5 : 0);
+          modelo.trim().isNotEmpty &&
+          (t.modelo ?? '')
+              .trim()
+              .toLowerCase()
+              .contains(modelo.trim().toLowerCase());
+      final puntaje =
+          coincide + (marcaCoincide ? 5 : 0) + (modeloCoincide ? 5 : 0);
       if (puntaje > 0) {
         tipos.add(t.copyWithPuntaje(puntaje));
       }

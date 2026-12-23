@@ -205,8 +205,7 @@ class PosVentasRepository {
           } catch (e) {
             // Falta la columna impresa_en u otro error: no abortar el
             // guardado, la comanda se guarda igual y solo se pierde la marca.
-            debugPrint(
-                '[pos] no se pudo reiniciar la marca de cocina: $e');
+            debugPrint('[pos] no se pudo reiniciar la marca de cocina: $e');
           }
         }
         await tx.updateById('pos_comandas', id, {
@@ -236,11 +235,8 @@ class PosVentasRepository {
   }
 
   Future<PosComanda?> getComanda(int id) async {
-    final rows = await _db.client
-        .from('pos_comandas')
-        .select()
-        .eq('id', id)
-        .limit(1);
+    final rows =
+        await _db.client.from('pos_comandas').select().eq('id', id).limit(1);
     return rows.isEmpty ? null : PosComanda.fromMap(rows.first);
   }
 
@@ -327,11 +323,11 @@ class PosVentasRepository {
       if (mesaId != null) {
         final m = mesas[mesaId];
         final nombre = m?['nombre'] as String?;
-        etiqueta =
-            (nombre != null && nombre.isNotEmpty) ? nombre : 'Mesa ${m?['numero'] ?? mesaId}';
+        etiqueta = (nombre != null && nombre.isNotEmpty)
+            ? nombre
+            : 'Mesa ${m?['numero'] ?? mesaId}';
       } else if (habId != null) {
-        etiqueta =
-            'Hab ${habitaciones[habId]?['numero'] ?? habId}';
+        etiqueta = 'Hab ${habitaciones[habId]?['numero'] ?? habId}';
       } else {
         etiqueta = 'Comanda #$cId';
       }
@@ -420,7 +416,8 @@ class PosVentasRepository {
         .eq('estado', 'pendiente')
         .not('reserva_id', 'is', null);
     final reservaIds = <int>{
-      for (final r in rows) if (r['reserva_id'] is int) r['reserva_id'] as int,
+      for (final r in rows)
+        if (r['reserva_id'] is int) r['reserva_id'] as int,
     };
     if (reservaIds.isEmpty) return const {};
 
@@ -477,8 +474,10 @@ class PosVentasRepository {
     final itemsSinCuentasPendientes = items
         .where((i) => (i['tipo'] as String?) != 'cuenta_pendiente')
         .toList();
-    final totalSinCuentasPendientes = itemsSinCuentasPendientes
-        .fold<double>(0, (s, i) => s + ((i['cantidad'] as num? ?? 1) * (i['precio'] as num? ?? 0)));
+    final totalSinCuentasPendientes = itemsSinCuentasPendientes.fold<double>(
+        0,
+        (s, i) =>
+            s + ((i['cantidad'] as num? ?? 1) * (i['precio'] as num? ?? 0)));
 
     // 1. Verificar reserva activa (ocupada) en la habitación y obtener huesped_id/reserva_id
     final resRows = await _db.client
@@ -510,8 +509,9 @@ class PosVentasRepository {
           .eq('producto_id', productoId)
           .eq('almacen', almacen)
           .limit(1);
-      final cantAnterior =
-          exRows.isNotEmpty ? (exRows.first['cantidad'] as num? ?? 0).toDouble() : 0.0;
+      final cantAnterior = exRows.isNotEmpty
+          ? (exRows.first['cantidad'] as num? ?? 0).toDouble()
+          : 0.0;
       final cantNueva = cantAnterior - cantidad;
 
       await _db.insert('movimientos', {
@@ -525,7 +525,7 @@ class PosVentasRepository {
         'peso_total': 0,
         'registrado_por': 'POS → Hostelería',
         'observaciones':
-            'Consumo habitación ${habitacionId} → cuenta huésped #$huespedId',
+            'Consumo habitación $habitacionId → cuenta huésped #$huespedId',
         'almacen': almacen,
         'fecha_movimiento': now,
         'created_at': now,
@@ -542,7 +542,7 @@ class PosVentasRepository {
       'reserva_id': reservaId,
       'tipo': 'deuda',
       'descripcion':
-          'Consumo POS habitación ${habitacionId} (comanda #$comandaId)',
+          'Consumo POS habitación $habitacionId (comanda #$comandaId)',
       'monto': totalSinCuentasPendientes,
       'monto_original': totalSinCuentasPendientes,
       'monto_pendiente': totalSinCuentasPendientes,
@@ -616,7 +616,7 @@ class PosVentasRepository {
           cuentaId: r['id'] as int,
           habitacionNumero: habitacionNumero,
           huespedNombre: huespedNombre,
-          descripcion: (r['descripcion'] as String? ?? '') ,
+          descripcion: (r['descripcion'] as String? ?? ''),
           montoPendiente:
               ((r['monto_pendiente'] as num? ?? r['monto'] as num?) ?? 0)
                   .toDouble(),
@@ -639,7 +639,9 @@ class PosVentasRepository {
         as List<Map<String, dynamic>>;
     if (rows.isEmpty) return 1;
     final max = rows.fold<int>(
-        0, (m, r) => (r['correlativo'] as int? ?? 0) > m ? r['correlativo'] as int : m);
+        0,
+        (m, r) =>
+            (r['correlativo'] as int? ?? 0) > m ? r['correlativo'] as int : m);
     return max + 1;
   }
 
@@ -717,14 +719,14 @@ class PosVentasRepository {
         .select('sync_uuid')
         .eq('id', ventaId)
         .limit(1);
-    final vsu = vsRows.isNotEmpty ? vsRows.first['sync_uuid'] as String? ?? '' : '';
+    final vsu =
+        vsRows.isNotEmpty ? vsRows.first['sync_uuid'] as String? ?? '' : '';
     final now = DateTime.now().toIso8601String();
 
     for (final mov in movimientos) {
       final productoId = mov['producto_id'] as int?;
       final cantidad = (mov['cantidad'] as num?)?.toDouble() ?? 0;
-      final almacen =
-          (mov['almacen'] as String?)?.trim() ?? 'principal';
+      final almacen = (mov['almacen'] as String?)?.trim() ?? 'principal';
       if (productoId == null || cantidad <= 0) continue;
 
       final exRows = await _db.client
@@ -733,8 +735,9 @@ class PosVentasRepository {
           .eq('producto_id', productoId)
           .eq('almacen', almacen)
           .limit(1);
-      final cantAnterior =
-          exRows.isNotEmpty ? (exRows.first['cantidad'] as num? ?? 0).toDouble() : 0.0;
+      final cantAnterior = exRows.isNotEmpty
+          ? (exRows.first['cantidad'] as num? ?? 0).toDouble()
+          : 0.0;
       final cantNueva = cantAnterior - cantidad;
       var obs = 'Venta #$ventaId';
       if (mov['producto_nombre'] != null) obs += ' - ${mov['producto_nombre']}';
@@ -792,7 +795,8 @@ class PosVentasRepository {
         .select('sync_uuid')
         .eq('id', ventaId)
         .limit(1);
-    final vsu = vsRows.isNotEmpty ? vsRows.first['sync_uuid'] as String? ?? '' : '';
+    final vsu =
+        vsRows.isNotEmpty ? vsRows.first['sync_uuid'] as String? ?? '' : '';
     final movs = await _db.client
         .from('movimientos')
         .select()
@@ -812,8 +816,9 @@ class PosVentasRepository {
           .eq('producto_id', productoId)
           .eq('almacen', almacen)
           .limit(1);
-      final cantAnterior =
-          exRows.isNotEmpty ? (exRows.first['cantidad'] as num?)?.toDouble() ?? 0 : 0.0;
+      final cantAnterior = exRows.isNotEmpty
+          ? (exRows.first['cantidad'] as num?)?.toDouble() ?? 0
+          : 0.0;
       final cantNueva = cantAnterior + cantidad;
 
       await _db.insert('movimientos', {
@@ -832,8 +837,7 @@ class PosVentasRepository {
         'created_at': now,
       });
       if (exRows.isNotEmpty) {
-        await _db.updateById(
-            'existencias', exRows.first['id'] as int, {
+        await _db.updateById('existencias', exRows.first['id'] as int, {
           'cantidad': cantNueva,
         });
       }
@@ -883,8 +887,7 @@ class PosVentasRepository {
 
   Future<({int cantidad, double total})> getVentasHoy() async {
     final hoy = DateTime.now();
-    final inicio =
-        DateTime(hoy.year, hoy.month, hoy.day).toIso8601String();
+    final inicio = DateTime(hoy.year, hoy.month, hoy.day).toIso8601String();
     final rows = await _db.client
         .from('pos_ventas')
         .select('total')
@@ -914,11 +917,8 @@ class PosVentasRepository {
   }
 
   Future<PosVenta?> getVenta(int id) async {
-    final rows = await _db.client
-        .from('pos_ventas')
-        .select()
-        .eq('id', id)
-        .limit(1);
+    final rows =
+        await _db.client.from('pos_ventas').select().eq('id', id).limit(1);
     return rows.isEmpty ? null : PosVenta.fromMap(rows.first);
   }
 
@@ -976,8 +976,16 @@ class PosVentasRepository {
     return rows.isEmpty ? null : Producto.fromMap(rows.first);
   }
 
-  Future<List<({int id, int platoId, int productoId, double cantidad, String unidad, String nombre})>>
-      getPlatoIngredientes(int platoId) async {
+  Future<
+      List<
+          ({
+            int id,
+            int platoId,
+            int productoId,
+            double cantidad,
+            String unidad,
+            String nombre
+          })>> getPlatoIngredientes(int platoId) async {
     final rows = await _db.client
         .from('plato_ingredientes')
         .select()
@@ -1052,12 +1060,15 @@ class PosVentasRepository {
       }
 
       final cids = <int>[
-        ...?((item['contorno_ids'] as List?)?.cast<num>().map((n) => n.toInt())),
+        ...?((item['contorno_ids'] as List?)
+            ?.cast<num>()
+            .map((n) => n.toInt())),
       ];
       final cantidades = (item['contorno_cantidades'] as List?) ?? const [];
       for (var i = 0; i < cids.length; i++) {
-        final porcion =
-            i < cantidades.length ? ((cantidades[i] as num?)?.toDouble() ?? 1) : 1;
+        final porcion = i < cantidades.length
+            ? ((cantidades[i] as num?)?.toDouble() ?? 1)
+            : 1;
         await acumularIngredientes(cids[i], cant * porcion);
       }
     }
@@ -1081,8 +1092,8 @@ class PosVentasRepository {
         'producto_nombre': p?.nombre ?? 'Producto #$pid',
       });
     }
-    result.sort((a, b) =>
-        (a['producto_nombre'] as String).compareTo(b['producto_nombre'] as String));
+    result.sort((a, b) => (a['producto_nombre'] as String)
+        .compareTo(b['producto_nombre'] as String));
     return result;
   }
 
@@ -1122,7 +1133,8 @@ class PosVentasRepository {
             .select('nombre')
             .eq('id', catId)
             .limit(1);
-        catCache[key] = rows.isNotEmpty ? rows.first['nombre'] as String : 'Sin categoría';
+        catCache[key] =
+            rows.isNotEmpty ? rows.first['nombre'] as String : 'Sin categoría';
       }
       return catCache[key]!;
     }
@@ -1153,33 +1165,39 @@ class PosVentasRepository {
         }
 
         final key = '$tipo-$pid';
-        final m = acumulado.putIfAbsent(key, () => {
-              'producto_nombre': nombre,
-              'cantidad': 0.0,
-              'precio_venta': precio,
-              'categoria': categoria,
-            });
+        final m = acumulado.putIfAbsent(
+            key,
+            () => {
+                  'producto_nombre': nombre,
+                  'cantidad': 0.0,
+                  'precio_venta': precio,
+                  'categoria': categoria,
+                });
         m['cantidad'] = (m['cantidad'] as double) + cant;
 
         // Contornos servidos con el plato (informativo, agrupado por contorno)
-        final contornos = (item['contornos'] as List?)?.cast<String>() ?? const [];
+        final contornos =
+            (item['contornos'] as List?)?.cast<String>() ?? const [];
         final cantidades = (item['contorno_cantidades'] as List?) ?? const [];
         for (var i = 0; i < contornos.length; i++) {
           final cNombre = contornos[i];
-          final porcion =
-              i < cantidades.length ? ((cantidades[i] as num?)?.toDouble() ?? 1) : 1;
-          final cm = contornosAcum.putIfAbsent(cNombre, () => {
-                'nombre': cNombre,
-                'cantidad': 0.0,
-              });
+          final porcion = i < cantidades.length
+              ? ((cantidades[i] as num?)?.toDouble() ?? 1)
+              : 1;
+          final cm = contornosAcum.putIfAbsent(
+              cNombre,
+              () => {
+                    'nombre': cNombre,
+                    'cantidad': 0.0,
+                  });
           cm['cantidad'] = (cm['cantidad'] as double) + cant * porcion;
         }
       }
     }
 
     final lineas = acumulado.values.toList()
-      ..sort((a, b) =>
-          (a['producto_nombre'] as String).compareTo(b['producto_nombre'] as String));
+      ..sort((a, b) => (a['producto_nombre'] as String)
+          .compareTo(b['producto_nombre'] as String));
     final contornos = [
       for (final c in contornosAcum.values)
         ResumenContorno(
@@ -1191,11 +1209,8 @@ class PosVentasRepository {
   }
 
   Future<PosPlato?> _getPlatoById(int platoId) async {
-    final rows = await _db.client
-        .from('platos')
-        .select()
-        .eq('id', platoId)
-        .limit(1);
+    final rows =
+        await _db.client.from('platos').select().eq('id', platoId).limit(1);
     return rows.isEmpty ? null : PosPlato.fromMap(rows.first);
   }
 
@@ -1210,7 +1225,8 @@ class PosVentasRepository {
   }
 
   /// Desglose por ingrediente para una sesión: total consumido, stock final, usos por plato
-  Future<List<Map<String, dynamic>>> desgloseIngredientesDeSesion(int sesionId) async {
+  Future<List<Map<String, dynamic>>> desgloseIngredientesDeSesion(
+      int sesionId) async {
     // 1. Obtener ventas vigentes de la sesión con sus items
     final ventas = await getVentasPorSesion(sesionId);
     final ventasVigentes = ventas.where((v) => v.estado == 'vigente').toList();
@@ -1226,12 +1242,14 @@ class PosVentasRepository {
       String platoNombre,
     ) {
       final key = productoId;
-      final m = ingredientesAcum.putIfAbsent(key, () => {
-        'producto_id': productoId,
-        'ingrediente': nombre,
-        'total_consumido': 0.0,
-        'usos': <Map<String, dynamic>>[],
-      });
+      final m = ingredientesAcum.putIfAbsent(
+          key,
+          () => {
+                'producto_id': productoId,
+                'ingrediente': nombre,
+                'total_consumido': 0.0,
+                'usos': <Map<String, dynamic>>[],
+              });
       m['total_consumido'] = (m['total_consumido'] as double) + cantidad;
       final usos = m['usos'] as List<Map<String, dynamic>>;
       usos.add({'plato': platoNombre, 'cantidad': cantidad});
@@ -1266,7 +1284,8 @@ class PosVentasRepository {
               ? platoRows.first['nombre'] as String
               : 'Plato #$pid';
           for (final i in ing) {
-            acumularIngrediente(i.productoId, i.nombre, i.cantidad * cant, platoNombre);
+            acumularIngrediente(
+                i.productoId, i.nombre, i.cantidad * cant, platoNombre);
           }
         } else {
           // Fallback: intentar como plato si no es producto explícito
@@ -1281,20 +1300,24 @@ class PosVentasRepository {
                 ? platoRows.first['nombre'] as String
                 : 'Plato #$pid';
             for (final i in ing) {
-              acumularIngrediente(i.productoId, i.nombre, i.cantidad * cant, platoNombre);
+              acumularIngrediente(
+                  i.productoId, i.nombre, i.cantidad * cant, platoNombre);
             }
           }
         }
 
         // Contornos
         final cids = <int>[
-          ...?((item['contorno_ids'] as List?)?.cast<num>().map((n) => n.toInt())),
+          ...?((item['contorno_ids'] as List?)
+              ?.cast<num>()
+              .map((n) => n.toInt())),
         ];
         final cantidades = (item['contorno_cantidades'] as List?) ?? const [];
         for (var i = 0; i < cids.length; i++) {
           final cid = cids[i];
-          final porcion =
-              i < cantidades.length ? ((cantidades[i] as num?)?.toDouble() ?? 1) : 1;
+          final porcion = i < cantidades.length
+              ? ((cantidades[i] as num?)?.toDouble() ?? 1)
+              : 1;
           final ing = await getPlatoIngredientes(cid);
           final contornoRows = await _db.client
               .from('platos')
@@ -1305,8 +1328,8 @@ class PosVentasRepository {
               ? contornoRows.first['nombre'] as String
               : 'Contorno #$cid';
           for (final i in ing) {
-            acumularIngrediente(
-                i.productoId, i.nombre, i.cantidad * cant * porcion, contornoNombre);
+            acumularIngrediente(i.productoId, i.nombre,
+                i.cantidad * cant * porcion, contornoNombre);
           }
         }
       }
@@ -1329,7 +1352,8 @@ class PosVentasRepository {
 
     // 4. Convertir a lista ordenada
     final result = ingredientesAcum.values.toList();
-    result.sort((a, b) => (a['ingrediente'] as String).compareTo(b['ingrediente'] as String));
+    result.sort((a, b) =>
+        (a['ingrediente'] as String).compareTo(b['ingrediente'] as String));
     return result;
   }
 }

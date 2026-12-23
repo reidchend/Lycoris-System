@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'package:flutter/services.dart';
 
 /// Stub para plataformas que no soportan lectura de imagen del portapapeles.

@@ -9,10 +9,12 @@ class MovimientosReportScreen extends ConsumerStatefulWidget {
   const MovimientosReportScreen({super.key});
 
   @override
-  ConsumerState<MovimientosReportScreen> createState() => _MovimientosReportScreenState();
+  ConsumerState<MovimientosReportScreen> createState() =>
+      _MovimientosReportScreenState();
 }
 
-class _MovimientosReportScreenState extends ConsumerState<MovimientosReportScreen> {
+class _MovimientosReportScreenState
+    extends ConsumerState<MovimientosReportScreen> {
   DateTime _desde = DateTime.now().subtract(const Duration(days: 7));
   DateTime _hasta = DateTime.now();
   String _tipo = 'Todos';
@@ -92,11 +94,21 @@ class _MovimientosReportScreenState extends ConsumerState<MovimientosReportScree
                 Row(
                   children: [
                     Expanded(
-                      child: _buildDatePicker('Desde', _desde, (d) => setState(() => _desde = DateTime(d.year, d.month, d.day)), width: double.infinity),
+                      child: _buildDatePicker(
+                          'Desde',
+                          _desde,
+                          (d) => setState(
+                              () => _desde = DateTime(d.year, d.month, d.day)),
+                          width: double.infinity),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: _buildDatePicker('Hasta', _hasta, (d) => setState(() => _hasta = DateTime(d.year, d.month, d.day, 23, 59, 59)), width: double.infinity),
+                      child: _buildDatePicker(
+                          'Hasta',
+                          _hasta,
+                          (d) => setState(() => _hasta =
+                              DateTime(d.year, d.month, d.day, 23, 59, 59)),
+                          width: double.infinity),
                     ),
                   ],
                 ),
@@ -105,7 +117,7 @@ class _MovimientosReportScreenState extends ConsumerState<MovimientosReportScree
                   children: [
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        value: _tipo,
+                        initialValue: _tipo,
                         isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Tipo de movimiento',
@@ -113,9 +125,10 @@ class _MovimientosReportScreenState extends ConsumerState<MovimientosReportScree
                           border: OutlineInputBorder(),
                         ),
                         items: [
-                          const DropdownMenuItem(value: 'Todos', child: Text('Todos')),
-                          ..._tiposInfo.entries.map((e) =>
-                              DropdownMenuItem(value: e.key, child: Text(e.value.$1))),
+                          const DropdownMenuItem(
+                              value: 'Todos', child: Text('Todos')),
+                          ..._tiposInfo.entries.map((e) => DropdownMenuItem(
+                              value: e.key, child: Text(e.value.$1))),
                         ],
                         onChanged: (v) => setState(() => _tipo = v ?? 'Todos'),
                       ),
@@ -123,7 +136,7 @@ class _MovimientosReportScreenState extends ConsumerState<MovimientosReportScree
                     const SizedBox(width: 8),
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        value: _almacen,
+                        initialValue: _almacen,
                         isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Almacén',
@@ -131,12 +144,17 @@ class _MovimientosReportScreenState extends ConsumerState<MovimientosReportScree
                           border: OutlineInputBorder(),
                         ),
                         items: const [
-                          DropdownMenuItem(value: 'Todos', child: Text('Todos')),
-                          DropdownMenuItem(value: 'principal', child: Text('Principal')),
-                          DropdownMenuItem(value: 'restaurante', child: Text('Restaurante')),
-                          DropdownMenuItem(value: 'bodega', child: Text('Bodega')),
+                          DropdownMenuItem(
+                              value: 'Todos', child: Text('Todos')),
+                          DropdownMenuItem(
+                              value: 'principal', child: Text('Principal')),
+                          DropdownMenuItem(
+                              value: 'restaurante', child: Text('Restaurante')),
+                          DropdownMenuItem(
+                              value: 'bodega', child: Text('Bodega')),
                         ],
-                        onChanged: (v) => setState(() => _almacen = v ?? 'Todos'),
+                        onChanged: (v) =>
+                            setState(() => _almacen = v ?? 'Todos'),
                       ),
                     ),
                   ],
@@ -155,12 +173,20 @@ class _MovimientosReportScreenState extends ConsumerState<MovimientosReportScree
             runSpacing: 12,
             alignment: WrapAlignment.center,
             children: [
-              _buildDatePicker('Desde', _desde, (d) => setState(() => _desde = DateTime(d.year, d.month, d.day))),
-              _buildDatePicker('Hasta', _hasta, (d) => setState(() => _hasta = DateTime(d.year, d.month, d.day, 23, 59, 59))),
+              _buildDatePicker(
+                  'Desde',
+                  _desde,
+                  (d) => setState(
+                      () => _desde = DateTime(d.year, d.month, d.day))),
+              _buildDatePicker(
+                  'Hasta',
+                  _hasta,
+                  (d) => setState(() =>
+                      _hasta = DateTime(d.year, d.month, d.day, 23, 59, 59))),
               SizedBox(
                 width: 180,
                 child: DropdownButtonFormField<String>(
-                  value: _tipo,
+                  initialValue: _tipo,
                   decoration: const InputDecoration(
                     labelText: 'Tipo de movimiento',
                     isDense: true,
@@ -168,9 +194,10 @@ class _MovimientosReportScreenState extends ConsumerState<MovimientosReportScree
                   ),
                   isExpanded: true,
                   items: [
-                    const DropdownMenuItem(value: 'Todos', child: Text('Todos')),
-                    ..._tiposInfo.entries.map((e) =>
-                        DropdownMenuItem(value: e.key, child: Text(e.value.$1))),
+                    const DropdownMenuItem(
+                        value: 'Todos', child: Text('Todos')),
+                    ..._tiposInfo.entries.map((e) => DropdownMenuItem(
+                        value: e.key, child: Text(e.value.$1))),
                   ],
                   onChanged: (v) => setState(() => _tipo = v ?? 'Todos'),
                 ),
@@ -178,7 +205,7 @@ class _MovimientosReportScreenState extends ConsumerState<MovimientosReportScree
               SizedBox(
                 width: 180,
                 child: DropdownButtonFormField<String>(
-                  value: _almacen,
+                  initialValue: _almacen,
                   decoration: const InputDecoration(
                     labelText: 'Almacén',
                     isDense: true,
@@ -186,8 +213,10 @@ class _MovimientosReportScreenState extends ConsumerState<MovimientosReportScree
                   ),
                   items: const [
                     DropdownMenuItem(value: 'Todos', child: Text('Todos')),
-                    DropdownMenuItem(value: 'principal', child: Text('Principal')),
-                    DropdownMenuItem(value: 'restaurante', child: Text('Restaurante')),
+                    DropdownMenuItem(
+                        value: 'principal', child: Text('Principal')),
+                    DropdownMenuItem(
+                        value: 'restaurante', child: Text('Restaurante')),
                     DropdownMenuItem(value: 'bodega', child: Text('Bodega')),
                   ],
                   onChanged: (v) => setState(() => _almacen = v ?? 'Todos'),
@@ -205,7 +234,9 @@ class _MovimientosReportScreenState extends ConsumerState<MovimientosReportScree
     );
   }
 
-  Widget _buildDatePicker(String label, DateTime value, ValueChanged<DateTime> onChanged, {double? width}) {
+  Widget _buildDatePicker(
+      String label, DateTime value, ValueChanged<DateTime> onChanged,
+      {double? width}) {
     return SizedBox(
       width: width ?? 160,
       child: InkWell(
@@ -225,7 +256,8 @@ class _MovimientosReportScreenState extends ConsumerState<MovimientosReportScree
             border: const OutlineInputBorder(),
             suffixIcon: const Icon(Icons.calendar_today, size: 18),
           ),
-          child: Text('${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}'),
+          child: Text(
+              '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}'),
         ),
       ),
     );
@@ -240,11 +272,18 @@ class _MovimientosReportScreenState extends ConsumerState<MovimientosReportScree
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.inventory_2_outlined, size: 64, color: scheme.primary.withValues(alpha: 0.3)),
+            Icon(Icons.inventory_2_outlined,
+                size: 64, color: scheme.primary.withValues(alpha: 0.3)),
             const SizedBox(height: 16),
-            Text('Sin movimientos en el período', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: scheme.onSurfaceVariant)),
+            Text('Sin movimientos en el período',
+                style: Theme.of(context)
+                    .textTheme
+                    .headlineSmall
+                    ?.copyWith(color: scheme.onSurfaceVariant)),
             const SizedBox(height: 8),
-            Text('Ajusta los filtros e intenta de nuevo', textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
+            Text('Ajusta los filtros e intenta de nuevo',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: scheme.onSurfaceVariant)),
           ],
         ),
       );
@@ -276,11 +315,18 @@ class _MovimientosReportScreenState extends ConsumerState<MovimientosReportScree
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.inventory_2_outlined, size: 64, color: scheme.primary.withValues(alpha: 0.3)),
+                Icon(Icons.inventory_2_outlined,
+                    size: 64, color: scheme.primary.withValues(alpha: 0.3)),
                 const SizedBox(height: 16),
-                Text('Sin movimientos en el período', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                Text('Sin movimientos en el período',
+                    style: Theme.of(context)
+                        .textTheme
+                        .headlineSmall
+                        ?.copyWith(color: scheme.onSurfaceVariant)),
                 const SizedBox(height: 8),
-                Text('Ajusta los filtros e intenta de nuevo', textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
+                Text('Ajusta los filtros e intenta de nuevo',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: scheme.onSurfaceVariant)),
               ],
             ),
           ),
@@ -321,14 +367,14 @@ class _MovimientosReportScreenState extends ConsumerState<MovimientosReportScree
             ),
             const SizedBox(width: 12),
             ...porTipo.entries.map((e) => Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: _ResumenChip(
-                label: _tipoLabel(e.key),
-                valor: e.value.toString(),
-                icon: _iconoTipo(e.key),
-                color: _colorTipo(e.key),
-              ),
-            )),
+                  padding: const EdgeInsets.only(right: 12),
+                  child: _ResumenChip(
+                    label: _tipoLabel(e.key),
+                    valor: e.value.toString(),
+                    icon: _iconoTipo(e.key),
+                    color: _colorTipo(e.key),
+                  ),
+                )),
           ],
         ),
       ),
@@ -351,7 +397,8 @@ class _MovimientosReportScreenState extends ConsumerState<MovimientosReportScree
     // el listado no cuadra con el rango elegido.
     final fecha = _fmtFecha(m['fecha_traslado'] ?? m['fecha_movimiento']);
     final tipo = m['tipo'] as String? ?? '—';
-    final prod = m['producto_nombre'] as String? ?? 'Producto #${m['producto_id']}';
+    final prod =
+        m['producto_nombre'] as String? ?? 'Producto #${m['producto_id']}';
     final cant = (m['cantidad'] as num?)?.toDouble() ?? 0;
     final almacen = m['almacen'] as String? ?? '—';
     final obs = ((m['observaciones'] as String?) ?? '').trim();
@@ -366,7 +413,8 @@ class _MovimientosReportScreenState extends ConsumerState<MovimientosReportScree
       ),
       trailing: Text(
         '${cant.toStringAsFixed(3)} ${m['unidad'] ?? ''}',
-        style: TextStyle(fontWeight: FontWeight.bold, color: _colorTipo(tipo), fontSize: 16),
+        style: TextStyle(
+            fontWeight: FontWeight.bold, color: _colorTipo(tipo), fontSize: 16),
       ),
     );
   }
@@ -411,7 +459,8 @@ class _MovimientosReportScreenState extends ConsumerState<MovimientosReportScree
 }
 
 extension _StringExt on String {
-  String capitalize() => isNotEmpty ? '${this[0].toUpperCase()}${substring(1)}' : this;
+  String capitalize() =>
+      isNotEmpty ? '${this[0].toUpperCase()}${substring(1)}' : this;
 }
 
 const Map<String, (String, Color, IconData)> _tiposInfo = {
@@ -428,17 +477,18 @@ const Map<String, (String, Color, IconData)> _tiposInfo = {
   'consumo': ('Consumo', Colors.deepPurple, Icons.delete_sweep_outlined),
 };
 
-String _tipoLabel(String tipo) =>
-    _tiposInfo[tipo]?.$1 ?? tipo.capitalize();
+String _tipoLabel(String tipo) => _tiposInfo[tipo]?.$1 ?? tipo.capitalize();
 
-IconData _iconoTipo(String tipo) =>
-    _tiposInfo[tipo]?.$3 ?? Icons.help;
+IconData _iconoTipo(String tipo) => _tiposInfo[tipo]?.$3 ?? Icons.help;
 
-Color _colorTipo(String tipo) =>
-    _tiposInfo[tipo]?.$2 ?? Colors.grey;
+Color _colorTipo(String tipo) => _tiposInfo[tipo]?.$2 ?? Colors.grey;
 
 class _ResumenChip extends StatelessWidget {
-  const _ResumenChip({required this.label, required this.valor, required this.icon, required this.color});
+  const _ResumenChip(
+      {required this.label,
+      required this.valor,
+      required this.icon,
+      required this.color});
   final String label;
   final String valor;
   final IconData icon;
@@ -479,7 +529,8 @@ class _ResumenChip extends StatelessWidget {
                 ),
                 Text(
                   valor,
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      fontSize: 22, fontWeight: FontWeight.bold),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

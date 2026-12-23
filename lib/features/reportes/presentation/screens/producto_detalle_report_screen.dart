@@ -12,10 +12,12 @@ class ProductoDetalleReportScreen extends ConsumerStatefulWidget {
   const ProductoDetalleReportScreen({super.key});
 
   @override
-  ConsumerState<ProductoDetalleReportScreen> createState() => _ProductoDetalleReportScreenState();
+  ConsumerState<ProductoDetalleReportScreen> createState() =>
+      _ProductoDetalleReportScreenState();
 }
 
-class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleReportScreen> {
+class _ProductoDetalleReportScreenState
+    extends ConsumerState<ProductoDetalleReportScreen> {
   DateTime _desde = DateTime.now().subtract(const Duration(days: 30));
   DateTime _hasta = DateTime.now();
   Map<String, dynamic>? _productoSeleccionado;
@@ -64,9 +66,10 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
           if (_productoSeleccionado == null)
             _buildEmptyState(scheme)
           else
-            Expanded(child: _cargandoDetalle
-                ? const Center(child: CircularProgressIndicator())
-                : _buildContenido(scheme)),
+            Expanded(
+                child: _cargandoDetalle
+                    ? const Center(child: CircularProgressIndicator())
+                    : _buildContenido(scheme)),
         ],
       ),
     );
@@ -86,9 +89,11 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildDatePicker('Desde', _desde, (d) => setState(() => _desde = d)),
+                _buildDatePicker(
+                    'Desde', _desde, (d) => setState(() => _desde = d)),
                 const SizedBox(height: 12),
-                _buildDatePicker('Hasta', _hasta, (d) => setState(() => _hasta = d)),
+                _buildDatePicker(
+                    'Hasta', _hasta, (d) => setState(() => _hasta = d)),
                 const SizedBox(height: 12),
                 _buildProductSearch(scheme),
                 const SizedBox(height: 12),
@@ -107,8 +112,10 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
             runSpacing: 12,
             alignment: WrapAlignment.center,
             children: [
-              _buildDatePicker('Desde', _desde, (d) => setState(() => _desde = d)),
-              _buildDatePicker('Hasta', _hasta, (d) => setState(() => _hasta = d)),
+              _buildDatePicker(
+                  'Desde', _desde, (d) => setState(() => _desde = d)),
+              _buildDatePicker(
+                  'Hasta', _hasta, (d) => setState(() => _hasta = d)),
               SizedBox(
                 width: 300,
                 child: _buildProductSearch(scheme),
@@ -129,7 +136,8 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
 
   Widget _buildProductSearch(ColorScheme scheme) {
     return Autocomplete<Map<String, dynamic>>(
-      displayStringForOption: (p) => '${p['nombre']} (${p['codigo'] ?? 'sin código'})',
+      displayStringForOption: (p) =>
+          '${p['nombre']} (${p['codigo'] ?? 'sin código'})',
       optionsBuilder: (TextEditingValue textEditingValue) async {
         if (textEditingValue.text.length < 2) return <Map<String, dynamic>>[];
         try {
@@ -146,7 +154,8 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
           _detalle = {};
         });
       },
-      fieldViewBuilder: (context, textEditingController, focusNode, onFieldSubmitted) {
+      fieldViewBuilder:
+          (context, textEditingController, focusNode, onFieldSubmitted) {
         return TextField(
           controller: textEditingController,
           focusNode: focusNode,
@@ -196,7 +205,8 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
                   return ListTile(
                     dense: true,
                     title: Text(p['nombre'] as String),
-                    subtitle: Text('${p['codigo'] ?? ''} · ${p['unidad_medida'] ?? ''}'),
+                    subtitle: Text(
+                        '${p['codigo'] ?? ''} · ${p['unidad_medida'] ?? ''}'),
                     onTap: () => onSelected(p),
                   );
                 },
@@ -208,7 +218,8 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
     );
   }
 
-  Widget _buildDatePicker(String label, DateTime value, ValueChanged<DateTime> onChanged) {
+  Widget _buildDatePicker(
+      String label, DateTime value, ValueChanged<DateTime> onChanged) {
     return SizedBox(
       width: 160,
       child: InkWell(
@@ -228,7 +239,8 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
             border: const OutlineInputBorder(),
             suffixIcon: const Icon(Icons.calendar_today, size: 18),
           ),
-          child: Text('${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}'),
+          child: Text(
+              '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}'),
         ),
       ),
     );
@@ -241,11 +253,15 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.inventory_outlined, size: 80, color: scheme.primary.withValues(alpha: 0.3)),
+            Icon(Icons.inventory_outlined,
+                size: 80, color: scheme.primary.withValues(alpha: 0.3)),
             const SizedBox(height: 16),
             Text(
               'Selecciona un producto',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: scheme.onSurfaceVariant),
+              style: Theme.of(context)
+                  .textTheme
+                  .headlineSmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
@@ -271,18 +287,27 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.inventory_outlined, size: 64, color: scheme.primary.withValues(alpha: 0.3)),
+            Icon(Icons.inventory_outlined,
+                size: 64, color: scheme.primary.withValues(alpha: 0.3)),
             const SizedBox(height: 16),
-            Text('Sin datos en el período', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: scheme.onSurfaceVariant)),
+            Text('Sin datos en el período',
+                style: Theme.of(context)
+                    .textTheme
+                    .headlineSmall
+                    ?.copyWith(color: scheme.onSurfaceVariant)),
             const SizedBox(height: 8),
-            Text('Ajusta las fechas e intenta de nuevo', textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
+            Text('Ajusta las fechas e intenta de nuevo',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: scheme.onSurfaceVariant)),
           ],
         ),
       );
     }
 
-    final totalVentas = ventas.fold<double>(0, (sum, v) => sum + ((v['subtotal'] as num?)?.toDouble() ?? 0));
-    final totalCantVendida = ventas.fold<double>(0, (sum, v) => sum + ((v['cantidad'] as num?)?.toDouble() ?? 0));
+    final totalVentas = ventas.fold<double>(
+        0, (sum, v) => sum + ((v['subtotal'] as num?)?.toDouble() ?? 0));
+    final totalCantVendida = ventas.fold<double>(
+        0, (sum, v) => sum + ((v['cantidad'] as num?)?.toDouble() ?? 0));
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -298,7 +323,8 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
                   CircleAvatar(
                     backgroundColor: scheme.primaryContainer,
                     radius: 28,
-                    child: Icon(Icons.inventory, size: 28, color: scheme.onPrimaryContainer),
+                    child: Icon(Icons.inventory,
+                        size: 28, color: scheme.onPrimaryContainer),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -307,12 +333,18 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
                       children: [
                         Text(
                           _productoSeleccionado!['nombre'] as String,
-                          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         if (_productoSeleccionado!['codigo'] != null)
-                          Text('Código: ${_productoSeleccionado!['codigo']}', style: TextStyle(color: scheme.onSurfaceVariant)),
-                        Text('${_productoSeleccionado!['unidad_medida'] ?? 'unidad'} · Stock mín: ${_productoSeleccionado!['stock_minimo'] ?? 0}',
-                            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
+                          Text('Código: ${_productoSeleccionado!['codigo']}',
+                              style: TextStyle(color: scheme.onSurfaceVariant)),
+                        Text(
+                            '${_productoSeleccionado!['unidad_medida'] ?? 'unidad'} · Stock mín: ${_productoSeleccionado!['stock_minimo'] ?? 0}',
+                            style: TextStyle(
+                                color: scheme.onSurfaceVariant, fontSize: 12)),
                       ],
                     ),
                   ),
@@ -323,7 +355,8 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
           const SizedBox(height: 16),
 
           // Resumen KPIs
-          _buildResumenKPIs(scheme, totalVentas, totalCantVendida, movimientos.length, frecuencia, totalEntradas),
+          _buildResumenKPIs(scheme, totalVentas, totalCantVendida,
+              movimientos.length, frecuencia, totalEntradas),
           const SizedBox(height: 24),
 
           // Frecuencia de entradas
@@ -363,17 +396,31 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
     );
   }
 
-  Widget _buildResumenKPIs(ColorScheme scheme, double totalVentas, double totalCantVendida,
-      int totalMovimientos, double? frecuencia, int totalEntradas) {
+  Widget _buildResumenKPIs(
+      ColorScheme scheme,
+      double totalVentas,
+      double totalCantVendida,
+      int totalMovimientos,
+      double? frecuencia,
+      int totalEntradas) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth > 800 ? 4 : (constraints.maxWidth > 500 ? 2 : 1);
+        final columns = constraints.maxWidth > 800
+            ? 4
+            : (constraints.maxWidth > 500 ? 2 : 1);
         final kpis = [
-          _KPIData('Total Ventas', '\$${totalVentas.toStringAsFixed(2)}', Icons.attach_money, Colors.green),
-          _KPIData('Cant. Vendida', totalCantVendida.toStringAsFixed(3), Icons.inventory, Colors.blue),
-          _KPIData('Movimientos', totalMovimientos.toString(), Icons.swap_vert, Colors.orange),
+          _KPIData('Total Ventas', '\$${totalVentas.toStringAsFixed(2)}',
+              Icons.attach_money, Colors.green),
+          _KPIData('Cant. Vendida', totalCantVendida.toStringAsFixed(3),
+              Icons.inventory, Colors.blue),
+          _KPIData('Movimientos', totalMovimientos.toString(), Icons.swap_vert,
+              Colors.orange),
           if (frecuencia != null)
-            _KPIData('Frecuencia Entradas', '${frecuencia.toStringAsFixed(1)} días', Icons.schedule, Colors.teal),
+            _KPIData(
+                'Frecuencia Entradas',
+                '${frecuencia.toStringAsFixed(1)} días',
+                Icons.schedule,
+                Colors.teal),
         ];
 
         return GridView.count(
@@ -389,7 +436,8 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
     );
   }
 
-  Widget _buildFrecuenciaCard(ColorScheme scheme, double frecuencia, int totalEntradas) {
+  Widget _buildFrecuenciaCard(
+      ColorScheme scheme, double frecuencia, int totalEntradas) {
     return Card(
       color: Colors.teal.withValues(alpha: 0.08),
       child: Padding(
@@ -411,17 +459,21 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
                 children: [
                   Text(
                     'Frecuencia de Entradas',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Se realizan entradas cada ${frecuencia.toStringAsFixed(1)} días en promedio (${totalEntradas} entradas en el período).',
+                    'Se realizan entradas cada ${frecuencia.toStringAsFixed(1)} días en promedio ($totalEntradas entradas en el período).',
                     style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'Útil para planificar compras/producción y evitar desabasto.',
-                    style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+                    style:
+                        TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
                   ),
                 ],
               ),
@@ -438,9 +490,11 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.point_of_sale, size: 64, color: scheme.primary.withValues(alpha: 0.3)),
+            Icon(Icons.point_of_sale,
+                size: 64, color: scheme.primary.withValues(alpha: 0.3)),
             const SizedBox(height: 16),
-            Text('Sin ventas en el período', style: TextStyle(color: scheme.onSurfaceVariant)),
+            Text('Sin ventas en el período',
+                style: TextStyle(color: scheme.onSurfaceVariant)),
           ],
         ),
       );
@@ -455,7 +509,9 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
         final cajero = v['cajero_nombre'] as String? ?? '—';
         final ubicacion = v['mesa_nombre'] != null
             ? 'Mesa ${v['mesa_nombre']}'
-            : (v['habitacion_numero'] != null ? 'Hab. ${v['habitacion_numero']}' : '—');
+            : (v['habitacion_numero'] != null
+                ? 'Hab. ${v['habitacion_numero']}'
+                : '—');
         final cant = (v['cantidad'] as num?)?.toDouble() ?? 0;
         final subtotal = (v['subtotal'] as num?)?.toDouble() ?? 0;
         final correlativo = v['correlativo'] as int? ?? v['id'] as int? ?? 0;
@@ -463,17 +519,23 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
         return ListTile(
           leading: CircleAvatar(
             backgroundColor: Colors.green.withValues(alpha: 0.15),
-            child: Icon(Icons.point_of_sale, color: Colors.green.shade700, size: 20),
+            child: Icon(Icons.point_of_sale,
+                color: Colors.green.shade700, size: 20),
           ),
           title: Text('Venta #$correlativo · $fecha'),
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('$cajero · $ubicacion'),
-              Text('${cant.toStringAsFixed(3)} ${_productoSeleccionado!['unidad_medida'] ?? 'unidad'} · \$${subtotal.toStringAsFixed(2)}'),
+              Text(
+                  '${cant.toStringAsFixed(3)} ${_productoSeleccionado!['unidad_medida'] ?? 'unidad'} · \$${subtotal.toStringAsFixed(2)}'),
             ],
           ),
-          trailing: Text('\$${subtotal.toStringAsFixed(2)}', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green.shade700, fontSize: 16)),
+          trailing: Text('\$${subtotal.toStringAsFixed(2)}',
+              style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.green.shade700,
+                  fontSize: 16)),
         );
       },
     );
@@ -485,9 +547,11 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.inventory_2_outlined, size: 64, color: scheme.primary.withValues(alpha: 0.3)),
+            Icon(Icons.inventory_2_outlined,
+                size: 64, color: scheme.primary.withValues(alpha: 0.3)),
             const SizedBox(height: 16),
-            Text('Sin movimientos en el período', style: TextStyle(color: scheme.onSurfaceVariant)),
+            Text('Sin movimientos en el período',
+                style: TextStyle(color: scheme.onSurfaceVariant)),
           ],
         ),
       );
@@ -501,7 +565,9 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
 
     final filtrados = _filtroTipoMovimiento == 'Todos'
         ? movimientos
-        : movimientos.where((m) => (m['tipo'] as String? ?? '') == _filtroTipoMovimiento).toList();
+        : movimientos
+            .where((m) => (m['tipo'] as String? ?? '') == _filtroTipoMovimiento)
+            .toList();
 
     return Column(
       children: [
@@ -515,23 +581,29 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
               const SizedBox(width: 8),
               Expanded(
                 child: DropdownButtonFormField<String>(
-                  value: _filtroTipoMovimiento,
+                  initialValue: _filtroTipoMovimiento,
                   isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Filtrar por tipo',
                     isDense: true,
                     border: OutlineInputBorder(),
-                    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   ),
-                  items: tiposUnicos.map((t) => DropdownMenuItem(
-                    value: t,
-                    child: Text(t == 'Todos' ? 'Todos' : _tipoLabel(t)),
-                  )).toList(),
-                  onChanged: (v) => setState(() => _filtroTipoMovimiento = v ?? 'Todos'),
+                  items: tiposUnicos
+                      .map((t) => DropdownMenuItem(
+                            value: t,
+                            child: Text(t == 'Todos' ? 'Todos' : _tipoLabel(t)),
+                          ))
+                      .toList(),
+                  onChanged: (v) =>
+                      setState(() => _filtroTipoMovimiento = v ?? 'Todos'),
                 ),
               ),
               const SizedBox(width: 8),
-              Text('${filtrados.length} mov.', style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
+              Text('${filtrados.length} mov.',
+                  style:
+                      TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
             ],
           ),
         ),
@@ -542,9 +614,13 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.filter_alt_off, size: 48, color: scheme.onSurfaceVariant.withValues(alpha: 0.3)),
+                      Icon(Icons.filter_alt_off,
+                          size: 48,
+                          color:
+                              scheme.onSurfaceVariant.withValues(alpha: 0.3)),
                       const SizedBox(height: 8),
-                      Text('Sin movimientos de tipo "$_filtroTipoMovimiento"', style: TextStyle(color: scheme.onSurfaceVariant)),
+                      Text('Sin movimientos de tipo "$_filtroTipoMovimiento"',
+                          style: TextStyle(color: scheme.onSurfaceVariant)),
                     ],
                   ),
                 )
@@ -553,76 +629,83 @@ class _ProductoDetalleReportScreenState extends ConsumerState<ProductoDetalleRep
                   separatorBuilder: (_, __) => const Divider(height: 1),
                   itemBuilder: (context, index) {
                     final m = filtrados[index] as Map<String, dynamic>;
-        final fecha = _fmtFecha(m['fecha_movimiento']);
-        final tipo = m['tipo'] as String? ?? '—';
-        final cant = (m['cantidad'] as num?)?.toDouble() ?? 0;
-        final almacen = m['almacen'] as String? ?? '—';
-        final obs = ((m['observaciones'] as String?) ?? '').trim();
-        final registradoPor = m['registrado_por'] as String? ?? '—';
+                    final fecha = _fmtFecha(m['fecha_movimiento']);
+                    final tipo = m['tipo'] as String? ?? '—';
+                    final cant = (m['cantidad'] as num?)?.toDouble() ?? 0;
+                    final almacen = m['almacen'] as String? ?? '—';
+                    final obs = ((m['observaciones'] as String?) ?? '').trim();
+                    final registradoPor = m['registrado_por'] as String? ?? '—';
 
-        Color tipoColor;
-        IconData tipoIcon;
-        switch (tipo) {
-          case 'entrada':
-          case 'entrada_produccion':
-            tipoColor = Colors.green;
-            tipoIcon = Icons.arrow_downward;
-            break;
-          case 'salida':
-          case 'salida_produccion':
-            tipoColor = Colors.red;
-            tipoIcon = Icons.arrow_upward;
-            break;
-          case 'devolucion_produccion':
-            tipoColor = Colors.purple;
-            tipoIcon = Icons.replay;
-            break;
-          case 'ajuste':
-            tipoColor = Colors.orange;
-            tipoIcon = Icons.tune;
-            break;
-          case 'tr_entrada':
-            tipoColor = Colors.blue;
-            tipoIcon = Icons.swap_horiz;
-            break;
-          case 'tr_salida':
-            tipoColor = Colors.indigo;
-            tipoIcon = Icons.swap_horiz;
-            break;
-          default:
-            tipoColor = Colors.grey;
-            tipoIcon = Icons.help;
-        }
+                    Color tipoColor;
+                    IconData tipoIcon;
+                    switch (tipo) {
+                      case 'entrada':
+                      case 'entrada_produccion':
+                        tipoColor = Colors.green;
+                        tipoIcon = Icons.arrow_downward;
+                        break;
+                      case 'salida':
+                      case 'salida_produccion':
+                        tipoColor = Colors.red;
+                        tipoIcon = Icons.arrow_upward;
+                        break;
+                      case 'devolucion_produccion':
+                        tipoColor = Colors.purple;
+                        tipoIcon = Icons.replay;
+                        break;
+                      case 'ajuste':
+                        tipoColor = Colors.orange;
+                        tipoIcon = Icons.tune;
+                        break;
+                      case 'tr_entrada':
+                        tipoColor = Colors.blue;
+                        tipoIcon = Icons.swap_horiz;
+                        break;
+                      case 'tr_salida':
+                        tipoColor = Colors.indigo;
+                        tipoIcon = Icons.swap_horiz;
+                        break;
+                      default:
+                        tipoColor = Colors.grey;
+                        tipoIcon = Icons.help;
+                    }
 
-        String tipoLabel = tipo
-            .replaceAll('_', ' ')
-            .split(' ')
-            .map((w) => w[0].toUpperCase() + w.substring(1))
-            .join(' ');
+                    String tipoLabel = tipo
+                        .replaceAll('_', ' ')
+                        .split(' ')
+                        .map((w) => w[0].toUpperCase() + w.substring(1))
+                        .join(' ');
 
-        return ListTile(
-          leading: CircleAvatar(
-            backgroundColor: tipoColor.withValues(alpha: 0.15),
-            child: Icon(tipoIcon, color: tipoColor, size: 20),
-          ),
-          title: Text('$tipoLabel · $fecha'),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('$almacen · Por: $registradoPor'),
-              if (obs.isNotEmpty) Text(obs, style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
-            ],
-          ),
-          trailing: Text(
-            '${cant.toStringAsFixed(3)} ${m['unidad'] ?? ''}',
-            style: TextStyle(fontWeight: FontWeight.bold, color: tipoColor, fontSize: 16),
-          ),
-        );
-      },
-    ),
-    ),
-  ],
-);
+                    return ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: tipoColor.withValues(alpha: 0.15),
+                        child: Icon(tipoIcon, color: tipoColor, size: 20),
+                      ),
+                      title: Text('$tipoLabel · $fecha'),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('$almacen · Por: $registradoPor'),
+                          if (obs.isNotEmpty)
+                            Text(obs,
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: scheme.onSurfaceVariant)),
+                        ],
+                      ),
+                      trailing: Text(
+                        '${cant.toStringAsFixed(3)} ${m['unidad'] ?? ''}',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: tipoColor,
+                            fontSize: 16),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
   }
 
   Future<void> _cargarDetalle() async {
@@ -698,16 +781,16 @@ class _KPICard extends StatelessWidget {
             Text(
               data.valor,
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: data.color,
-              ),
+                    fontWeight: FontWeight.bold,
+                    color: data.color,
+                  ),
             ),
             const SizedBox(height: 4),
             Text(
               data.titulo,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+                    color: scheme.onSurfaceVariant,
+                  ),
               textAlign: TextAlign.center,
             ),
           ],

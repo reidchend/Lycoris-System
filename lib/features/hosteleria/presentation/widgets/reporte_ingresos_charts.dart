@@ -369,7 +369,7 @@ class TopHuespedesTable extends StatelessWidget {
                 Icon(Icons.emoji_events, size: 18, color: scheme.primary),
                 const SizedBox(width: 8),
                 Text(
-                  'Top ${limite} huéspedes por gasto',
+                  'Top $limite huéspedes por gasto',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     color: scheme.onSurface,
@@ -436,7 +436,8 @@ class _FilaTopHuesped extends StatelessWidget {
                 ),
                 Text(
                   '${dato.estancias} estancias',
-                  style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+                  style:
+                      TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -533,7 +534,8 @@ class _FilaIngresoGrupo extends StatelessWidget {
                 ),
                 Text(
                   '${dato.estancias} estancias',
-                  style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+                  style:
+                      TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
                 ),
               ],
             ),

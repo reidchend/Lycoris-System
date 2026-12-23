@@ -47,8 +47,8 @@ class _HuespedesDiariosReportScreenState
             itemBuilder: (context) => [
               const PopupMenuItem(
                 value: null,
-                child: Text('Rangos rápidos'),
                 enabled: false,
+                child: Text('Rangos rápidos'),
               ),
               PopupMenuItem(
                 value: ReporteRango.semanaActual(),
@@ -185,7 +185,8 @@ class _HuespedesDiariosReportScreenState
                     OutlinedButton.icon(
                       onPressed: () async {
                         await Clipboard.setData(
-                          ClipboardData(text: 'Error cargando reporte: $e\n$st'),
+                          ClipboardData(
+                              text: 'Error cargando reporte: $e\n$st'),
                         );
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -212,11 +213,10 @@ class _HuespedesDiariosReportScreenState
   Widget _buildBody(List<HuespedDiario> huespedes) {
     final scheme = Theme.of(context).colorScheme;
     final ocupadas = huespedes.where((h) => h.estado == 'ocupada').length;
-    final reservadas =
-        huespedes.where((h) => h.estado == 'reservada').length;
+    final reservadas = huespedes.where((h) => h.estado == 'reservada').length;
     final anticipadas = huespedes.where((h) => h.entradaAnticipada).length;
-    final totalCobrado = huespedes
-        .fold<double>(0, (s, h) => s + h.totalCobradoTurno);
+    final totalCobrado =
+        huespedes.fold<double>(0, (s, h) => s + h.totalCobradoTurno);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -383,8 +383,7 @@ class _HuespedesDiariosReportScreenState
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: _estadoColor(h, context)
-                          .withValues(alpha: 0.12),
+                      color: _estadoColor(h, context).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
@@ -413,8 +412,7 @@ class _HuespedesDiariosReportScreenState
                     ),
                     decoration: BoxDecoration(
                       color: h.entradaAnticipada
-                          ? appColor(context, 'info')
-                              .withValues(alpha: 0.12)
+                          ? appColor(context, 'info').withValues(alpha: 0.12)
                           : null,
                       borderRadius: BorderRadius.circular(999),
                     ),
@@ -563,9 +561,7 @@ class _HuespedesDiariosReportScreenState
                   context,
                   icon: Icons.logout,
                   label: 'Entrega real',
-                  valor: h.horaSalida != null
-                      ? _fmtTime(h.horaSalida!)
-                      : '-',
+                  valor: h.horaSalida != null ? _fmtTime(h.horaSalida!) : '-',
                   color: appColor(context, 'info'),
                 ),
                 const SizedBox(width: 8),
@@ -593,8 +589,8 @@ class _HuespedesDiariosReportScreenState
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: appColor(context, 'info')
-                            .withValues(alpha: 0.12),
+                        color:
+                            appColor(context, 'info').withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
@@ -652,32 +648,30 @@ class _HuespedesDiariosReportScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (h.huespedNotas != null && h.huespedNotas!.isNotEmpty)
-                    ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        'Nota huésped: ${h.huespedNotas}',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                  if (h.huespedNotas != null && h.huespedNotas!.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'Nota huésped: ${h.huespedNotas}',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: scheme.onSurfaceVariant,
                       ),
-                    ],
-                  if (h.reservaNotas != null && h.reservaNotas!.isNotEmpty)
-                    ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        'Nota reserva: ${h.reservaNotas}',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                  if (h.reservaNotas != null && h.reservaNotas!.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Nota reserva: ${h.reservaNotas}',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: scheme.onSurfaceVariant,
                       ),
-                    ],
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -818,7 +812,8 @@ class _HuespedesDiariosReportScreenState
     final rango = ref.read(hostelReporteRangoProvider);
     await Printing.layoutPdf(
       onLayout: (format) async => _generarPDF(huespedes, format, rango),
-      name: 'huespedes_diarios_${_fmtFile(rango.desde)}_${_fmtFile(rango.hasta)}.pdf',
+      name:
+          'huespedes_diarios_${_fmtFile(rango.desde)}_${_fmtFile(rango.hasta)}.pdf',
     );
   }
 
@@ -862,34 +857,36 @@ class _HuespedesDiariosReportScreenState
               'Notas Huésped',
               'Notas Reserva',
             ],
-            data: huespedes.map((h) => [
-              _fmtDate(h.fechaInicio),
-              _fmtDate(h.fechaFin),
-              h.horaEntrada != null ? _fmtTime(h.horaEntrada!) : '',
-              _fmtTime(h.salidaOperativa),
-              h.horaSalida != null ? _fmtTime(h.horaSalida!) : '',
-              h.entradaLabel,
-              h.nombreCompleto,
-              h.documento,
-              h.huespedTelefono ?? '',
-              h.huespedNacionalidad ?? '',
-              h.habitacionNumero,
-              h.habitacionTipo,
-              h.modalidadLabel,
-              h.estadoLabel,
-              h.acompanantes.map((a) => a.nombreCompleto).join(', '),
-              h.vehiculos.map((v) => v.placa).join(', '),
-              h.grupoNombre ?? '',
-              h.huespedNotas ?? '',
-              h.reservaNotas ?? '',
-            ]).toList(),
+            data: huespedes
+                .map((h) => [
+                      _fmtDate(h.fechaInicio),
+                      _fmtDate(h.fechaFin),
+                      h.horaEntrada != null ? _fmtTime(h.horaEntrada!) : '',
+                      _fmtTime(h.salidaOperativa),
+                      h.horaSalida != null ? _fmtTime(h.horaSalida!) : '',
+                      h.entradaLabel,
+                      h.nombreCompleto,
+                      h.documento,
+                      h.huespedTelefono ?? '',
+                      h.huespedNacionalidad ?? '',
+                      h.habitacionNumero,
+                      h.habitacionTipo,
+                      h.modalidadLabel,
+                      h.estadoLabel,
+                      h.acompanantes.map((a) => a.nombreCompleto).join(', '),
+                      h.vehiculos.map((v) => v.placa).join(', '),
+                      h.grupoNombre ?? '',
+                      h.huespedNotas ?? '',
+                      h.reservaNotas ?? '',
+                    ])
+                .toList(),
             headerStyle: pw.TextStyle(
               fontWeight: pw.FontWeight.bold,
               fontSize: 7,
               color: PdfColors.white,
             ),
             headerDecoration: const pw.BoxDecoration(color: PdfColors.teal800),
-            cellStyle: pw.TextStyle(fontSize: 6),
+            cellStyle: const pw.TextStyle(fontSize: 6),
             cellAlignment: pw.Alignment.centerLeft,
             columnWidths: {
               0: const pw.FixedColumnWidth(45),

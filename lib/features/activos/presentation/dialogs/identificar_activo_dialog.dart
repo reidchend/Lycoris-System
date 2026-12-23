@@ -41,7 +41,6 @@ Future<ActivoIdentificado?> identificarActivoConFoto(
     await ia.guardarClave(clave);
   }
   final apiKey = clave;
-  if (apiKey == null) return null;
   final modelo = await ia.leerModelo();
 
   Uint8List? foto;
@@ -272,7 +271,8 @@ class _IdentificarDialogState extends State<_IdentificarDialog> {
                 const SizedBox(height: 8),
                 Text(
                   _error!,
-                  style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+                  style:
+                      TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
                 ),
               ] else if (_resultado != null)
                 _Resultado(datos: _resultado!),

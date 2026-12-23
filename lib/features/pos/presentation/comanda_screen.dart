@@ -565,8 +565,8 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Anular comanda'),
-        content:
-            const Text('¿Anular esta comanda? Esta acción no se puede deshacer.'),
+        content: const Text(
+            '¿Anular esta comanda? Esta acción no se puede deshacer.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -792,7 +792,8 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
         try {
           await repo.eliminarVentaYMovimientos(ventaId);
         } catch (rollbackErr) {
-          debugPrint('[comanda] rollback failed for venta $ventaId: $rollbackErr');
+          debugPrint(
+              '[comanda] rollback failed for venta $ventaId: $rollbackErr');
           if (mounted) {
             mostrarSnackCopiable(
               context,
@@ -805,7 +806,9 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
         }
       }
       if (!mounted) return;
-      final msg = ex is Exception ? (ex.toString().replaceFirst('Exception: ', '')) : '$ex';
+      final msg = ex is Exception
+          ? (ex.toString().replaceFirst('Exception: ', ''))
+          : '$ex';
       mostrarSnackCopiable(context, 'Error al cobrar: $msg', error: true);
     } finally {
       if (mounted) setState(() => _cobrando = false);
@@ -818,7 +821,8 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
   Future<void> _dejarCuentaPendiente() async {
     if (_cobrando || !mounted) return;
     if (widget.habitacion == null) {
-      _snack('Esta opción solo está disponible para habitaciones.', error: true);
+      _snack('Esta opción solo está disponible para habitaciones.',
+          error: true);
       return;
     }
     final habId = widget.habitacion!.id;
@@ -1183,7 +1187,7 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
         ));
       }
       if (contornos.isNotEmpty) {
-        resultado.add(_CategoriaRapida(
+        resultado.add(const _CategoriaRapida(
           seccion: _Seccion.contornos,
           id: -1,
           nombre: 'CONTORNOS',
@@ -1233,7 +1237,8 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
                           shape: BoxShape.circle,
                         ),
                       ),
-                      title: Text(c.nombre, style: const TextStyle(fontSize: 14)),
+                      title:
+                          Text(c.nombre, style: const TextStyle(fontSize: 14)),
                       onTap: () {
                         Navigator.pop(ctx);
                         _navegarARapida(c);
@@ -1323,7 +1328,10 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
             color: '#4CAF50',
             subtitulo: '\$${p.precioVenta.toStringAsFixed(2)}',
             onTap: () => _agregarItem(
-                id: p.id, nombre: p.nombre, precio: p.precioVenta, tipo: 'producto'),
+                id: p.id,
+                nombre: p.nombre,
+                precio: p.precioVenta,
+                tipo: 'producto'),
           ),
       ],
     ];
@@ -1335,7 +1343,8 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
     });
   }
 
-  Future<void> _cargarProductos(int categoriaId, String color, String nombre) async {
+  Future<void> _cargarProductos(
+      int categoriaId, String color, String nombre) async {
     final repo = ref.read(posRepoProvider)!;
     final prods = await repo.getProductosPos(categoriaId: categoriaId);
     final entries = [
@@ -1345,7 +1354,10 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
           color: color,
           subtitulo: '\$${p.precioVenta.toStringAsFixed(2)}',
           onTap: () => _agregarItem(
-              id: p.id, nombre: p.nombre, precio: p.precioVenta, tipo: 'producto'),
+              id: p.id,
+              nombre: p.nombre,
+              precio: p.precioVenta,
+              tipo: 'producto'),
         ),
     ];
     _ir(_Seccion.productos);
@@ -1410,7 +1422,10 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
           color: '#26A69A',
           subtitulo: '\$${c.precioVenta.toStringAsFixed(2)}',
           onTap: () => _agregarItem(
-              id: c.id, nombre: c.nombre, precio: c.precioVenta, tipo: 'contorno'),
+              id: c.id,
+              nombre: c.nombre,
+              precio: c.precioVenta,
+              tipo: 'contorno'),
         ),
     ];
     _ir(_Seccion.contornos);
@@ -1517,7 +1532,8 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
 
   void _cambiarCantidad(int idx, int delta) {
     if (idx < 0 || idx >= _items.length) return;
-    setState(() => _items[idx].cantidad = (_items[idx].cantidad + delta).clamp(1, 9999));
+    setState(() =>
+        _items[idx].cantidad = (_items[idx].cantidad + delta).clamp(1, 9999));
   }
 
   void _eliminarItem(int idx) {
@@ -1737,153 +1753,153 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
     });
     _listKey.currentState?.insertItem(idx + 1);
   }
-    /// Mueve una cantidad de un ítem a otro cliente.
-    /// Abre el diálogo de selección de cliente y cantidad para trasladar.
-    Future<void> _moverItemACliente(int idx) async {
-      if (idx < 0 || idx >= _items.length) return;
-      final item = _items[idx];
-      // Clientes disponibles excluyendo el cliente actual del ítem
-      final clientesDestino = _clientesList.where((c) => c != item.cuenta).toList();
-      if (clientesDestino.isEmpty) return;
-      final nombres = {
-        for (final c in clientesDestino)
-          if (_nombreCliente(c) != null) c: _nombreCliente(c)!,
-      };
-      final res = await showCuentaItemDialog(
-        context,
-        item: item,
-        clientes: clientesDestino,
-        nombres: nombres,
-      );
-      if (res == null || !mounted) return;
-      final clienteOriginal = item.cuenta;
-      final totalOriginal = item.cantidad;
-      if (res.cantidad >= totalOriginal) {
-        // Mover todo el ítem al nuevo cliente
-        setState(() {
-          item.cuenta = res.cliente;
-          _clientes.add(res.cliente);
-          _pruneClientes();
-        });
-        return;
-      }
-      if (clienteOriginal == res.cliente) return;
-      // Trasladar solo una parte: reducir el original y crear uno nuevo con el nuevo cliente
-      final resto = ComandaItem(
-        id: item.id,
-        tipo: item.tipo,
-        nombre: item.nombre,
-        precio: item.precio,
-        cantidad: totalOriginal - res.cantidad,
-        contornos: item.contornos,
-        cuenta: clienteOriginal,
-      );
+
+  /// Mueve una cantidad de un ítem a otro cliente.
+  /// Abre el diálogo de selección de cliente y cantidad para trasladar.
+  Future<void> _moverItemACliente(int idx) async {
+    if (idx < 0 || idx >= _items.length) return;
+    final item = _items[idx];
+    // Clientes disponibles excluyendo el cliente actual del ítem
+    final clientesDestino =
+        _clientesList.where((c) => c != item.cuenta).toList();
+    if (clientesDestino.isEmpty) return;
+    final nombres = {
+      for (final c in clientesDestino)
+        if (_nombreCliente(c) != null) c: _nombreCliente(c)!,
+    };
+    final res = await showCuentaItemDialog(
+      context,
+      item: item,
+      clientes: clientesDestino,
+      nombres: nombres,
+    );
+    if (res == null || !mounted) return;
+    final clienteOriginal = item.cuenta;
+    final totalOriginal = item.cantidad;
+    if (res.cantidad >= totalOriginal) {
+      // Mover todo el ítem al nuevo cliente
       setState(() {
-        item.cantidad = res.cantidad;
         item.cuenta = res.cliente;
         _clientes.add(res.cliente);
-        _items.insert(idx + 1, resto);
         _pruneClientes();
       });
-      _listKey.currentState?.insertItem(idx + 1);
+      return;
+    }
+    if (clienteOriginal == res.cliente) return;
+    // Trasladar solo una parte: reducir el original y crear uno nuevo con el nuevo cliente
+    final resto = ComandaItem(
+      id: item.id,
+      tipo: item.tipo,
+      nombre: item.nombre,
+      precio: item.precio,
+      cantidad: totalOriginal - res.cantidad,
+      contornos: item.contornos,
+      cuenta: clienteOriginal,
+    );
+    setState(() {
+      item.cantidad = res.cantidad;
+      item.cuenta = res.cliente;
+      _clientes.add(res.cliente);
+      _items.insert(idx + 1, resto);
+      _pruneClientes();
+    });
+    _listKey.currentState?.insertItem(idx + 1);
+  }
+
+  /// Mueve una cantidad de un ítem a otro cliente desde el arrastre.
+  /// Recibe el índice del ítem y el cliente destino.
+  Future<void> _trasladarItemArrastre(int idx, int clienteDestino) async {
+    if (idx < 0 || idx >= _items.length) return;
+    final item = _items[idx];
+    final clienteOriginal = item.cuenta;
+    final totalOriginal = item.cantidad;
+    if (clienteOriginal == clienteDestino) return;
+
+    // Si el ítem tiene más de una cantidad, preguntar cuánto trasladar
+    int cantidadATrasladar = totalOriginal;
+    if (totalOriginal > 1) {
+      final res = await showDialog<int>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Trasladar cantidad'),
+          content: SizedBox(
+            width: 300,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('¿Cuánta cantidad trasladar?',
+                    style: TextStyle(fontSize: 13)),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: cantidadATrasladar > 1
+                          ? () => setState(() => cantidadATrasladar--)
+                          : null,
+                      icon: const Icon(Icons.remove_circle_outline),
+                    ),
+                    Text('$cantidadATrasladar',
+                        style: const TextStyle(
+                            fontSize: 20, fontWeight: FontWeight.bold)),
+                    IconButton(
+                      onPressed: cantidadATrasladar < totalOriginal
+                          ? () => setState(() => cantidadATrasladar++)
+                          : null,
+                      icon: const Icon(Icons.add_circle_outline),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, cantidadATrasladar),
+              child: const Text('Trasladar'),
+            ),
+          ],
+        ),
+      );
+      if (res == null || !mounted) return;
+      cantidadATrasladar = res;
     }
 
-
-    /// Mueve una cantidad de un ítem a otro cliente desde el arrastre.
-    /// Recibe el índice del ítem y el cliente destino.
-    Future<void> _trasladarItemArrastre(int idx, int clienteDestino) async {
-      if (idx < 0 || idx >= _items.length) return;
-      final item = _items[idx];
-      final clienteOriginal = item.cuenta;
-      final totalOriginal = item.cantidad;
-      if (clienteOriginal == clienteDestino) return;
-
-      // Si el ítem tiene más de una cantidad, preguntar cuánto trasladar
-      int cantidadATrasladar = totalOriginal;
-      if (totalOriginal > 1) {
-        final res = await showDialog<int>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Trasladar cantidad'),
-            content: SizedBox(
-              width: 300,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('¿Cuánta cantidad trasladar?',
-                      style: const TextStyle(fontSize: 13)),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      IconButton(
-                        onPressed: cantidadATrasladar > 1
-                            ? () => setState(() => cantidadATrasladar--)
-                            : null,
-                        icon: const Icon(Icons.remove_circle_outline),
-                      ),
-                      Text('$cantidadATrasladar',
-                          style: const TextStyle(fontSize: 20,
-                              fontWeight: FontWeight.bold)),
-                      IconButton(
-                        onPressed: cantidadATrasladar < totalOriginal
-                            ? () => setState(() => cantidadATrasladar++)
-                            : null,
-                        icon: const Icon(Icons.add_circle_outline),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancelar'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, cantidadATrasladar),
-                child: const Text('Trasladar'),
-              ),
-            ],
-          ),
-        );
-        if (res == null || !mounted) return;
-        cantidadATrasladar = res;
-      }
-
-      if (cantidadATrasladar >= totalOriginal) {
-        // Mover todo el ítem al nuevo cliente
-        setState(() {
-          item.cuenta = clienteDestino;
-          _clientes.add(clienteDestino);
-          _pruneClientes();
-        });
-        return;
-      }
-
-      // Trasladar solo una parte
-      final resto = ComandaItem(
-        id: item.id,
-        tipo: item.tipo,
-        nombre: item.nombre,
-        precio: item.precio,
-        cantidad: totalOriginal - cantidadATrasladar,
-        contornos: item.contornos,
-        cuenta: clienteOriginal,
-      );
+    if (cantidadATrasladar >= totalOriginal) {
+      // Mover todo el ítem al nuevo cliente
       setState(() {
-        item.cantidad = cantidadATrasladar;
         item.cuenta = clienteDestino;
         _clientes.add(clienteDestino);
-        _items.insert(idx + 1, resto);
         _pruneClientes();
       });
-      _listKey.currentState?.insertItem(idx + 1);
+      return;
     }
 
+    // Trasladar solo una parte
+    final resto = ComandaItem(
+      id: item.id,
+      tipo: item.tipo,
+      nombre: item.nombre,
+      precio: item.precio,
+      cantidad: totalOriginal - cantidadATrasladar,
+      contornos: item.contornos,
+      cuenta: clienteOriginal,
+    );
+    setState(() {
+      item.cantidad = cantidadATrasladar;
+      item.cuenta = clienteDestino;
+      _clientes.add(clienteDestino);
+      _items.insert(idx + 1, resto);
+      _pruneClientes();
+    });
+    _listKey.currentState?.insertItem(idx + 1);
+  }
 
-/// Guarda la comanda sin salir de la pantalla (para operar sobre una comanda
+  /// Guarda la comanda sin salir de la pantalla (para operar sobre una comanda
   /// todavía no persistida). Devuelve el id o `null` si falla.
   Future<int?> _persistirSilencioso() async {
     if (_items.isEmpty) return _comandaId;
@@ -1954,7 +1970,8 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
   Future<void> _fusionarComanda() async {
     final id = _comandaId ?? await _persistirSilencioso();
     if (id == null || id <= 0 || !mounted) return;
-    await fusionarComandaFlow(context, ref, comandaId: id, etiqueta: _ubicacion);
+    await fusionarComandaFlow(context, ref,
+        comandaId: id, etiqueta: _ubicacion);
     if (!mounted) return;
     await _recargarComanda(id);
   }
@@ -2065,8 +2082,7 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
               ),
               const SizedBox(width: 8),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: const Color(0xFF4CAF50).withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(10),
@@ -2101,8 +2117,8 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
             onNuevo: _nuevoCliente,
             onRenombrar: _renombrarCliente,
             onEliminar: _eliminarCliente,
-            onItemDropped: (itemData, clienteDestino) =>
-                _trasladarItemArrastre(itemData['index'] as int, clienteDestino),
+            onItemDropped: (itemData, clienteDestino) => _trasladarItemArrastre(
+                itemData['index'] as int, clienteDestino),
           ),
         Expanded(
           child: Column(
@@ -2122,15 +2138,14 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
                       : _filtroCliente == null
                           ? AnimatedList.separated(
                               key: _listKey,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
                               initialItemCount: _items.length,
                               separatorBuilder: (_, __, ___) =>
                                   const SizedBox(height: 4),
                               removedSeparatorBuilder: (_, __, ___) =>
                                   const SizedBox(height: 4),
-                              itemBuilder: (context, i, anim) =>
-                                  SizeTransition(
+                              itemBuilder: (context, i, anim) => SizeTransition(
                                 sizeFactor: anim,
                                 child: FadeTransition(
                                     opacity: anim,
@@ -2143,8 +2158,8 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
               if (_cuentasPendientes.isNotEmpty) ...[
                 const Divider(height: 1),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   child: Row(
                     children: [
                       const Icon(Icons.error_outline,
@@ -2156,9 +2171,8 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -2234,9 +2248,7 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
                     ),
                   ),
                   Text(
-                    _tasa > 0
-                        ? 'Bs ${formatearBs(_total * _tasa)}'
-                        : 'Bs --',
+                    _tasa > 0 ? 'Bs ${formatearBs(_total * _tasa)}' : 'Bs --',
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
@@ -2328,7 +2340,8 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
           padding: const EdgeInsets.fromLTRB(4, 6, 12, 6),
           decoration: BoxDecoration(
             color: acento.withValues(alpha: 0.08),
-            border: Border(bottom: BorderSide(color: acento.withValues(alpha: 0.25))),
+            border: Border(
+                bottom: BorderSide(color: acento.withValues(alpha: 0.25))),
           ),
           child: Row(
             children: [
@@ -2394,8 +2407,7 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
                   children: [
                     for (var i = 0; i < _catalogo.length; i++)
                       PopIn(
-                        delay:
-                            Duration(milliseconds: (i > 11 ? 11 : i) * 25),
+                        delay: Duration(milliseconds: (i > 11 ? 11 : i) * 25),
                         child: CatalogoCard(
                           nombre: _catalogo[i].nombre,
                           color: _catalogo[i].color,
@@ -2437,7 +2449,8 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
           SizedBox(
             height: PosResponsive.botonAltura(context),
             child: OutlinedButton.icon(
-              onPressed: (_comandaId == null || ocupado) ? null : _eliminarComanda,
+              onPressed:
+                  (_comandaId == null || ocupado) ? null : _eliminarComanda,
               icon: _eliminando
                   ? const SizedBox(
                       width: 16,
@@ -2451,7 +2464,8 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
           SizedBox(
             height: PosResponsive.botonAltura(context),
             child: OutlinedButton.icon(
-              onPressed: (_comandaId != null && !ocupado) ? _imprimirComanda : null,
+              onPressed:
+                  (_comandaId != null && !ocupado) ? _imprimirComanda : null,
               icon: _imprimiendo
                   ? const SizedBox(
                       width: 16,
@@ -2490,9 +2504,10 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF00695C), // teal oscuro
                   ),
-                  onPressed: (tieneItems && !ocupado && widget.habitacion != null)
-                      ? _dejarCuentaPendiente
-                      : null,
+                  onPressed:
+                      (tieneItems && !ocupado && widget.habitacion != null)
+                          ? _dejarCuentaPendiente
+                          : null,
                   icon: _cobrando // reutiliza el mismo estado de loading
                       ? const SizedBox(
                           width: 16,
@@ -2536,10 +2551,9 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFF4CAF50),
                 ),
-                onPressed:
-                    (widget.sesion.puedeCobrar && tieneItems && !ocupado)
-                        ? _cobrar
-                        : null,
+                onPressed: (widget.sesion.puedeCobrar && tieneItems && !ocupado)
+                    ? _cobrar
+                    : null,
                 icon: _cobrando
                     ? const SizedBox(
                         width: 16,
@@ -2629,7 +2643,7 @@ class _CuentaPendienteEnListaTile extends StatelessWidget {
               ? cuenta.huespedNombre
               : esDeComandaPos
                   ? 'Comanda #${cuenta.comandaId}'
-              : 'Cuenta pendiente',
+                  : 'Cuenta pendiente',
           style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
         ),
         trailing: Column(

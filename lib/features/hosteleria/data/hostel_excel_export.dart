@@ -10,7 +10,7 @@ import 'hostel_reporte_repository.dart';
 // Helper para crear ExcelColor desde color hex string
 ExcelColor _hexToExcelColor(String hex) {
   final color = ui.Color(int.parse(hex.replaceFirst('#', '0xFF')));
-  return ExcelColor.fromInt(color.value);
+  return ExcelColor.fromInt(color.toARGB32());
 }
 
 /// Exporta el reporte de huéspedes diarios a un archivo Excel.
@@ -78,7 +78,8 @@ Future<String> exportarHuespedesDiariosExcel({
   ];
 
   for (var i = 0; i < headers.length; i++) {
-    final cell = sheet.cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 2));
+    final cell =
+        sheet.cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 2));
     cell.value = TextCellValue(headers[i]);
     cell.cellStyle = headerStyle;
   }
@@ -111,7 +112,8 @@ Future<String> exportarHuespedesDiariosExcel({
     ];
 
     for (var col = 0; col < values.length; col++) {
-      final cell = sheet.cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: r));
+      final cell =
+          sheet.cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: r));
       cell.value = TextCellValue(values[col]);
       cell.cellStyle = col <= 1 ? dateStyle : dataStyle;
     }
@@ -157,7 +159,8 @@ Future<String> exportarGenericoExcel({
   );
 
   // Título
-  sheet.merge(CellIndex.indexByString('A1'), CellIndex.indexByString('${_colLetter(encabezados.length - 1)}1'));
+  sheet.merge(CellIndex.indexByString('A1'),
+      CellIndex.indexByString('${_colLetter(encabezados.length - 1)}1'));
   sheet.cell(CellIndex.indexByString('A1')).value = TextCellValue(titulo);
   sheet.cell(CellIndex.indexByString('A1')).cellStyle = CellStyle(
     bold: true,
@@ -167,7 +170,8 @@ Future<String> exportarGenericoExcel({
 
   // Encabezados
   for (var i = 0; i < encabezados.length; i++) {
-    final cell = sheet.cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 2));
+    final cell =
+        sheet.cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 2));
     cell.value = TextCellValue(encabezados[i]);
     cell.cellStyle = headerStyle;
   }
@@ -176,7 +180,8 @@ Future<String> exportarGenericoExcel({
   for (var row = 0; row < filas.length; row++) {
     final r = row + 3;
     for (var col = 0; col < filas[row].length; col++) {
-      final cell = sheet.cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: r));
+      final cell =
+          sheet.cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: r));
       cell.value = TextCellValue(filas[row][col]);
       cell.cellStyle = dataStyle;
     }

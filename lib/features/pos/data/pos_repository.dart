@@ -8,7 +8,6 @@ import '../../../core/models/categoria.dart';
 import '../../../core/models/pos_cierre_models.dart';
 import '../../../core/models/pos_models.dart';
 import '../../../core/models/producto.dart';
-import 'pos_comanda_models.dart';
 import 'pos_turno_models.dart';
 import 'pos_ventas_repository.dart';
 
@@ -80,9 +79,8 @@ class PosRepository {
       'FROM pos_ventas WHERE sesion_id = \$1 AND estado = \$2',
       params: [sesion.id, 'vigente'],
     );
-    final ventas = resumen.isEmpty
-        ? 0
-        : ((resumen.first['ventas'] as num?) ?? 0).toInt();
+    final ventas =
+        resumen.isEmpty ? 0 : ((resumen.first['ventas'] as num?) ?? 0).toInt();
     final total = resumen.isEmpty
         ? 0.0
         : ((resumen.first['total'] as num?) ?? 0).toDouble();
@@ -289,8 +287,8 @@ class PosRepository {
   }
 
   /// Turnos cerrados paginados con el resumen de ventas de cada uno.
-Future<List<TurnoCerradoResumen>>
-    getSesiones({int limit = 50, int? beforeId}) async {
+  Future<List<TurnoCerradoResumen>> getSesiones(
+      {int limit = 50, int? beforeId}) async {
     var query = _db.client.from('pos_sesiones').select();
     if (beforeId != null) query = query.lt('id', beforeId);
     final sesiones = await query.order('id', ascending: false).limit(limit);
@@ -434,16 +432,14 @@ Future<List<TurnoCerradoResumen>>
   Future<List<PosMesa>> getMesas({bool soloActivos = false}) async {
     var query = _db.client.from('pos_mesas').select();
     if (soloActivos) query = query.eq('activo', 1);
-    final rows = await query.order('zona').order('numero') as List<Map<String, dynamic>>;
+    final rows =
+        await query.order('zona').order('numero') as List<Map<String, dynamic>>;
     return rows.map(PosMesa.fromMap).toList();
   }
 
   Future<PosMesa?> getMesaById(int mesaId) async {
-    final rows = await _db.client
-        .from('pos_mesas')
-        .select()
-        .eq('id', mesaId)
-        .limit(1);
+    final rows =
+        await _db.client.from('pos_mesas').select().eq('id', mesaId).limit(1);
     return rows.isEmpty ? null : PosMesa.fromMap(rows.first);
   }
 
@@ -459,11 +455,8 @@ Future<List<TurnoCerradoResumen>>
 
   Future<void> actualizarMesa(int mesaId,
       {String? numero, String? nombre, String? zona, bool? activo}) async {
-    final rows = await _db.client
-        .from('pos_mesas')
-        .select()
-        .eq('id', mesaId)
-        .limit(1);
+    final rows =
+        await _db.client.from('pos_mesas').select().eq('id', mesaId).limit(1);
     if (rows.isEmpty) return;
     final actual = rows.first;
     await _db.updateById('pos_mesas', mesaId, {
@@ -518,12 +511,13 @@ Future<List<TurnoCerradoResumen>>
   }
 
   Future<void> actualizarHabitacion(int habId,
-      {String? numero, String? piso, String? tipo, int? tipoId, bool? activo}) async {
-    final rows = await _db.client
-        .from('habitaciones')
-        .select()
-        .eq('id', habId)
-        .limit(1);
+      {String? numero,
+      String? piso,
+      String? tipo,
+      int? tipoId,
+      bool? activo}) async {
+    final rows =
+        await _db.client.from('habitaciones').select().eq('id', habId).limit(1);
     if (rows.isEmpty) return;
     final actual = rows.first;
     await _db.updateById('habitaciones', habId, {
@@ -673,10 +667,7 @@ Future<List<TurnoCerradoResumen>>
     int? posCategoriaPadreId,
     int? platoCategoriaPadreId,
   }) async {
-    var query = _db.client
-        .from('platos_categorias')
-        .select()
-        .eq('activo', 1);
+    var query = _db.client.from('platos_categorias').select().eq('activo', 1);
     if (categoriaPadreId != null) {
       query = query.eq('categoria_padre_id', categoriaPadreId);
     }
@@ -702,8 +693,8 @@ Future<List<TurnoCerradoResumen>>
 
   Future<void> setTasaCambio(double tasa) async {
     await setSetting('tasa_cambio', tasa.toStringAsFixed(4));
-    await setSetting('tasa_cambio_actualizada_en',
-        DateTime.now().toIso8601String());
+    await setSetting(
+        'tasa_cambio_actualizada_en', DateTime.now().toIso8601String());
   }
 
   Future<List<PlatoIngrediente>> getIngredientes(int platoId) async {
@@ -761,11 +752,8 @@ Future<List<TurnoCerradoResumen>>
     List<({int productoId, double cantidad, String unidad})>? ingredientes,
     List<({int contornoId, int maxSeleccionar})>? contornos,
   }) async {
-    final rows = await _db.client
-        .from('platos')
-        .select()
-        .eq('id', platoId)
-        .limit(1);
+    final rows =
+        await _db.client.from('platos').select().eq('id', platoId).limit(1);
     if (rows.isEmpty) return;
     final actual = rows.first;
     await _db.updateById('platos', platoId, {
@@ -856,8 +844,7 @@ Future<List<TurnoCerradoResumen>>
         .inFilter('id', ids);
     final cierres = <int, String>{
       for (final s in sRows)
-        if (s['cerrada_en'] != null)
-          s['id'] as int: s['cerrada_en'] as String,
+        if (s['cerrada_en'] != null) s['id'] as int: s['cerrada_en'] as String,
     };
     var cantidad = 0;
     var total = 0.0;
@@ -891,7 +878,8 @@ Future<List<TurnoCerradoResumen>>
         .select('nombre')
         .eq('id', s['usuario_id'] as int)
         .limit(1);
-    final usuarioNombre = uRows.isNotEmpty ? uRows.first['nombre'] as String : 'Desconocido';
+    final usuarioNombre =
+        uRows.isNotEmpty ? uRows.first['nombre'] as String : 'Desconocido';
     final aperturistaId = s['usuario_id'] as int;
 
     // 1.b Participantes del turno compartido con sus ventas por usuario.
@@ -962,18 +950,21 @@ Future<List<TurnoCerradoResumen>>
     );
 
     // 4. Reporte detallado: desglose por ingrediente
-    final desglosesRaw = await ventasRepo.desgloseIngredientesDeSesion(sesionId);
-    final desgloses = desglosesRaw.map((d) => DesgloseIngrediente(
-      ingrediente: d['ingrediente'] as String,
-      totalConsumido: (d['total_consumido'] as num?)?.toDouble() ?? 0,
-      stockFinal: (d['stock_final'] as num?)?.toDouble() ?? 0,
-      usos: (d['usos'] as List)
-          .map((u) => UsoIngrediente(
-                plato: u['plato'] as String,
-                cantidad: (u['cantidad'] as num?)?.toDouble() ?? 0,
-              ))
-          .toList(),
-    )).toList();
+    final desglosesRaw =
+        await ventasRepo.desgloseIngredientesDeSesion(sesionId);
+    final desgloses = desglosesRaw
+        .map((d) => DesgloseIngrediente(
+              ingrediente: d['ingrediente'] as String,
+              totalConsumido: (d['total_consumido'] as num?)?.toDouble() ?? 0,
+              stockFinal: (d['stock_final'] as num?)?.toDouble() ?? 0,
+              usos: (d['usos'] as List)
+                  .map((u) => UsoIngrediente(
+                        plato: u['plato'] as String,
+                        cantidad: (u['cantidad'] as num?)?.toDouble() ?? 0,
+                      ))
+                  .toList(),
+            ))
+        .toList();
     final reporteDetallado = ReporteDetallado(desgloses: desgloses);
 
     // 5. Construir CierreCaja

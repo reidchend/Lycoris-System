@@ -15,6 +15,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'hostel_db_backend.dart';
 import 'hostel_sqlite_migration.dart';
 import 'hostel_sqlite_schema.dart';
+import 'hostel_sqlite_schema_pg_copy.dart';
 
 /// Traduce placeholders de PostgreSQL (`$1`, `$2`, …) a `?` de SQLite.
 ///
@@ -78,6 +79,12 @@ class SqliteDbBackend implements HostelDbBackend {
     // Las bases creadas antes de existir el catálogo no tienen todas las
     // columnas; CREATE TABLE IF NOT EXISTS no las agregaba.
     await migrarEsquemaSqlite(_db!);
+
+    // Replicar la estructura de todas las tablas de PostgreSQL (vac\u00edas)
+    // en la BD local de depuraci\u00f3n, sin tocar la base real.
+    for (final stmt in hosteleriaSqliteSchemaPgCopy) {
+      await _db!.execute(stmt);
+    }
   }
 
   Database get db {

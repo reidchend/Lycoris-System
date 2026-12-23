@@ -20,13 +20,12 @@ Future<double?> showPrecioServicioDialog(
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('${nombreServicio}'),
+          Text(nombreServicio),
           const SizedBox(height: 12),
           TextField(
             controller: ctrl,
             autofocus: true,
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(
               labelText: 'Monto (\$)',
               prefixText: '\$ ',

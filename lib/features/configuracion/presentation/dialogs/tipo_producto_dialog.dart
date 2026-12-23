@@ -43,7 +43,7 @@ Future<String?> showTipoProductoDialog(
               children: [
                 if (!esNuevo) ...[
                   Text(
-                    'Al renombrar, ${tipo!.enUso} producto(s) que usan '
+                    'Al renombrar, ${tipo.enUso} producto(s) que usan '
                     '"${tipo.nombre}" pasan al nombre nuevo.',
                     style: TextStyle(
                         fontSize: 13,

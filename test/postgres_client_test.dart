@@ -20,14 +20,14 @@ void main() {
 
   /// El listener del servidor se registra una sola vez: el stream de
   /// [HttpServer] es de suscripción única, así que registrarlo dos veces tira.
-  var _gistServido = false;
+  var gistServido = false;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
     gist = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     urlPublicada = '';
-    _gistServido = false;
+    gistServido = false;
   });
 
   tearDown(() => gist.close(force: true));
@@ -38,8 +38,8 @@ void main() {
   /// el handler queda registrado y pasa a servir la nueva.
   DescubridorServidor publicando(String url) {
     urlPublicada = url;
-    if (!_gistServido) {
-      _gistServido = true;
+    if (!gistServido) {
+      gistServido = true;
       unawaited(gist.forEach((request) async {
         await request.drain<void>();
         request.response
@@ -48,8 +48,8 @@ void main() {
           ..write(jsonEncode({
             'files': {
               'api_url.json': {
-                'content':
-                    jsonEncode({'url': urlPublicada, 'puerto': 8501, 'rapido': true}),
+                'content': jsonEncode(
+                    {'url': urlPublicada, 'puerto': 8501, 'rapido': true}),
               },
             },
           }));

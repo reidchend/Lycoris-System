@@ -153,7 +153,7 @@ class _AsignarGrupoDialogState extends State<_AsignarGrupoDialog> {
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<int?>(
-                    value: _seleccion,
+                    initialValue: _seleccion,
                     decoration: const InputDecoration(
                       labelText: 'Grupo',
                       border: OutlineInputBorder(),

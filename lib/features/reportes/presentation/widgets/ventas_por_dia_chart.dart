@@ -44,7 +44,7 @@ class VentasPorDiaChart extends StatelessWidget {
     final hasta = fechas.last;
     var truncado = false;
     if (hasta.difference(desde).inDays >= _topeDias) {
-      desde = hasta.subtract(Duration(days: _topeDias - 1));
+      desde = hasta.subtract(const Duration(days: _topeDias - 1));
       truncado = true;
     }
 

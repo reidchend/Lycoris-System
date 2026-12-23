@@ -212,8 +212,7 @@ class _ValidacionDialogState extends ConsumerState<_ValidacionDialog> {
     final prov = (factura['proveedor'] as String?)?.trim();
     final provTexto =
         (prov == null || prov.isEmpty) ? 'Varios (sin proveedor)' : prov;
-    final fecha =
-        DateTime.tryParse(factura['fecha_factura']?.toString() ?? '');
+    final fecha = DateTime.tryParse(factura['fecha_factura']?.toString() ?? '');
     final fechaTexto = fecha == null ? '—' : _fmtFecha(fecha);
 
     return showDialog<bool>(
@@ -252,9 +251,8 @@ class _ValidacionDialogState extends ConsumerState<_ValidacionDialog> {
     setState(() => _validando = true);
     try {
       final esNuevo = _proveedor == '__nuevo__';
-      final proveedor = esNuevo
-          ? _nuevoProveedorCtrl.text.trim()
-          : (_proveedor ?? 'Varios');
+      final proveedor =
+          esNuevo ? _nuevoProveedorCtrl.text.trim() : (_proveedor ?? 'Varios');
       final rif = esNuevo ? _nuevoRifCtrl.text.trim() : '';
 
       final factura = _conPrefijo(_facturaCtrl.text.trim());
@@ -375,8 +373,8 @@ class _ValidacionDialogState extends ConsumerState<_ValidacionDialog> {
               const SizedBox(height: 2),
               Text(
                 'Se validarán ${widget.selectedEntradas.length} entrada(s)',
-                style: const TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.bold),
+                style:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
               _seccionDoc(scheme, isMobile: isMobile),
@@ -446,7 +444,8 @@ class _ValidacionDialogState extends ConsumerState<_ValidacionDialog> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text('Datos del Documento',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                    style:
+                        TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -487,9 +486,8 @@ class _ValidacionDialogState extends ConsumerState<_ValidacionDialog> {
                 ButtonSegment(value: 'Entrada', label: Text('Entrada')),
               ],
               selected: {_tipoDocumento},
-              onSelectionChanged: _validando
-                  ? null
-                  : (sel) => _onTipoDocumento(sel.first),
+              onSelectionChanged:
+                  _validando ? null : (sel) => _onTipoDocumento(sel.first),
             ),
           const SizedBox(height: 10),
           TextField(
@@ -535,9 +533,8 @@ class _ValidacionDialogState extends ConsumerState<_ValidacionDialog> {
                       child: Text('+ Agregar nuevo'),
                     ),
                   ],
-                  onChanged: _validando
-                      ? null
-                      : (v) => setState(() => _proveedor = v),
+                  onChanged:
+                      _validando ? null : (v) => setState(() => _proveedor = v),
                 ),
               );
             },
@@ -586,8 +583,8 @@ class _ValidacionDialogState extends ConsumerState<_ValidacionDialog> {
               Expanded(
                 child: Text(
                   'Fecha: ${_fmtFecha(_fecha)}',
-                  style: TextStyle(
-                      fontSize: 12, color: scheme.onSurfaceVariant),
+                  style:
+                      TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
                 ),
               ),
             ],
@@ -598,16 +595,15 @@ class _ValidacionDialogState extends ConsumerState<_ValidacionDialog> {
   }
 
   Widget _tipoChip(String label) {
-    final selected = _tipoDocumento ==
-        (label == 'N. Entrega' ? 'Nota de Entrega' : label);
+    final selected =
+        _tipoDocumento == (label == 'N. Entrega' ? 'Nota de Entrega' : label);
     return ChoiceChip(
-      label: Text(label, style: TextStyle(fontSize: 12)),
+      label: Text(label, style: const TextStyle(fontSize: 12)),
       selected: selected,
       onSelected: _validando
           ? null
           : (_) {
-              final tipo =
-                  label == 'N. Entrega' ? 'Nota de Entrega' : label;
+              final tipo = label == 'N. Entrega' ? 'Nota de Entrega' : label;
               _onTipoDocumento(tipo);
             },
     );
@@ -716,11 +712,14 @@ class _ValidacionDialogState extends ConsumerState<_ValidacionDialog> {
       if (parsed == null) return;
       if (mounted) {
         setState(() {
-          if (parsed['tipo_documento'] != null && _prefijos.containsKey(parsed['tipo_documento'])) {
+          if (parsed['tipo_documento'] != null &&
+              _prefijos.containsKey(parsed['tipo_documento'])) {
             _tipoDocumento = parsed['tipo_documento']!;
           }
-          if (parsed['nro_factura'] != null && parsed['nro_factura']!.isNotEmpty) {
-            _facturaCtrl.text = '${_prefijos[_tipoDocumento] ?? 'F-'}${parsed['nro_factura']}';
+          if (parsed['nro_factura'] != null &&
+              parsed['nro_factura']!.isNotEmpty) {
+            _facturaCtrl.text =
+                '${_prefijos[_tipoDocumento] ?? 'F-'}${parsed['nro_factura']}';
           }
           if (parsed['fecha'] != null && parsed['fecha']!.isNotEmpty) {
             final parts = parsed['fecha']!.split('/');
@@ -744,13 +743,17 @@ class _ValidacionDialogState extends ConsumerState<_ValidacionDialog> {
           await _resolverProveedor(provNombre);
         }
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('OCR (Portapapeles): Doc ${parsed['nro_factura']} - ${parsed['proveedor']}')),
+          SnackBar(
+              content: Text(
+                  'OCR (Portapapeles): Doc ${parsed['nro_factura']} - ${parsed['proveedor']}')),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error OCR portapapeles: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Error OCR portapapeles: $e'),
+              backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -779,7 +782,8 @@ class _ValidacionDialogState extends ConsumerState<_ValidacionDialog> {
       if (parsed == null) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('No se pudo extraer texto de la imagen (OCR).')),
+            const SnackBar(
+                content: Text('No se pudo extraer texto de la imagen (OCR).')),
           );
         }
         return;
@@ -787,11 +791,14 @@ class _ValidacionDialogState extends ConsumerState<_ValidacionDialog> {
 
       if (mounted) {
         setState(() {
-          if (parsed['tipo_documento'] != null && _prefijos.containsKey(parsed['tipo_documento'])) {
+          if (parsed['tipo_documento'] != null &&
+              _prefijos.containsKey(parsed['tipo_documento'])) {
             _tipoDocumento = parsed['tipo_documento']!;
           }
-          if (parsed['nro_factura'] != null && parsed['nro_factura']!.isNotEmpty) {
-            _facturaCtrl.text = '${_prefijos[_tipoDocumento] ?? 'F-'}${parsed['nro_factura']}';
+          if (parsed['nro_factura'] != null &&
+              parsed['nro_factura']!.isNotEmpty) {
+            _facturaCtrl.text =
+                '${_prefijos[_tipoDocumento] ?? 'F-'}${parsed['nro_factura']}';
           }
           if (parsed['fecha'] != null && parsed['fecha']!.isNotEmpty) {
             final parts = parsed['fecha']!.split('/');
@@ -815,13 +822,16 @@ class _ValidacionDialogState extends ConsumerState<_ValidacionDialog> {
           await _resolverProveedor(provNombre);
         }
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('OCR exitoso: Doc ${parsed['nro_factura']} - ${parsed['proveedor']}')),
+          SnackBar(
+              content: Text(
+                  'OCR exitoso: Doc ${parsed['nro_factura']} - ${parsed['proveedor']}')),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error en OCR: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Error en OCR: $e'), backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -837,10 +847,11 @@ class _ValidacionDialogState extends ConsumerState<_ValidacionDialog> {
       if (bytes == null) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('$_clipBuildTag No se encontró imagen en el portapapeles.\n'
+            const SnackBar(
+              content: const Text(
+                  '$_clipBuildTag No se encontró imagen en el portapapeles.\n'
                   'Copie con la Herramienta de Recortes y luego haga click en Pegar.'),
-              duration: const Duration(seconds: 4),
+              duration: Duration(seconds: 4),
             ),
           );
         }
@@ -851,7 +862,8 @@ class _ValidacionDialogState extends ConsumerState<_ValidacionDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: SelectableText('$_clipBuildTag ${e.message ?? 'Error al leer portapapeles'}'),
+            content: SelectableText(
+                '$_clipBuildTag ${e.message ?? 'Error al leer portapapeles'}'),
             backgroundColor: Colors.red,
             duration: const Duration(seconds: 6),
           ),
@@ -861,7 +873,8 @@ class _ValidacionDialogState extends ConsumerState<_ValidacionDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: SelectableText('$_clipBuildTag Canal no disponible: ${e.message}\n'
+            content: SelectableText(
+                '$_clipBuildTag Canal no disponible: ${e.message}\n'
                 'Reinstale la aplicación.'),
             backgroundColor: Colors.orange,
             duration: const Duration(seconds: 6),

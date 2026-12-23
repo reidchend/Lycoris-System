@@ -1,11 +1,11 @@
 import 'dart:convert';
 
-import '../../../core/data/postgres_service.dart';
+import '../../hosteleria/data/hostel_db_backend.dart';
 import 'menu_web_models.dart';
 
 class MenuWebRepository {
   MenuWebRepository(this._db);
-  final PostgresService _db;
+  final HostelDbBackend _db;
 
   Future<List<MenuPedidoWeb>> getPedidos({String? estado, int limit = 100}) async {
     final params = <dynamic>[];
@@ -33,16 +33,17 @@ class MenuWebRepository {
 
   Future<int> contarNuevos() async {
     final rows = await _db.executeSql(
-      "SELECT COUNT(*)::int AS c FROM menu_pedidos_web WHERE estado = 'nuevo'",
+      "SELECT COUNT(*) AS c FROM menu_pedidos_web WHERE estado = 'nuevo'",
     );
     if (rows.isEmpty) return 0;
     final v = rows.first['c'];
     return (v as num?)?.toInt() ?? 0;
   }
 
-  Future<void> marcarEstado(int id, {String? estado, String? pagoEstado, int? comandaId}) async {
-    final sets = <String>['updated_at = now()'];
-    final params = <dynamic>[];
+  Future<void> marcarEstado(int id,
+      {String? estado, String? pagoEstado, int? comandaId}) async {
+    final sets = <String>['updated_at = \$1'];
+    final params = <dynamic>[DateTime.now().toIso8601String()];
     if (estado != null) { params.add(estado); sets.add('estado = \$${params.length}'); }
     if (pagoEstado != null) { params.add(pagoEstado); sets.add('pago_estado = \$${params.length}'); }
     if (comandaId != null) { params.add(comandaId); sets.add('comanda_id = \$${params.length}'); }

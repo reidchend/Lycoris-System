@@ -92,8 +92,7 @@ class ProductosPanelState extends ConsumerState<ProductosPanel> {
   /// - Si hay lotes, ofrece vincular a uno existente o crear uno nuevo.
   /// - Si no hay, va directo al modal con "lote nuevo".
   Future<void> _showMovimientoDialogConValidacion(Producto p) async {
-    final esProduccion =
-        p.tipo.toLowerCase().contains('producci');
+    final esProduccion = p.tipo.toLowerCase().contains('producci');
     if (!esProduccion) {
       await showMovimientoDialog(context, ref, p);
       return;
@@ -144,18 +143,16 @@ class ProductosPanelState extends ConsumerState<ProductosPanel> {
 
     final pendientes = await prodRepo.getProduccionesPorEstado('pendiente');
     if (!mounted) return;
-    final recetaId = recetaSeleccionada?.id;
-    final lotes =
-        pendientes.where((p) => p.recetaId == recetaId).toList();
+    final recetaId = recetaSeleccionada.id;
+    final lotes = pendientes.where((p) => p.recetaId == recetaId).toList();
 
     int? produccionIdInicial;
     if (lotes.isNotEmpty) {
-      produccionIdInicial =
-          await showSeleccionarLoteProduccionDialog(
-            context: context,
-            ref: ref,
-            receta: recetaSeleccionada,
-          );
+      produccionIdInicial = await showSeleccionarLoteProduccionDialog(
+        context: context,
+        ref: ref,
+        receta: recetaSeleccionada,
+      );
       if (!mounted) return;
     }
 

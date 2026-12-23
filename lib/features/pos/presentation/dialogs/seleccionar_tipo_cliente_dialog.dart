@@ -85,7 +85,7 @@ class _SeleccionarTipoClienteDialogState
 
   TipoClienteSeleccion? _resultado() {
     if (_tipo == 'particular') {
-      return TipoClienteSeleccion(tipo: 'particular', habitaciones: null);
+      return const TipoClienteSeleccion(tipo: 'particular', habitaciones: null);
     }
     if (_tipo == 'huesped' && _habitacionesSeleccionadas.isNotEmpty) {
       return TipoClienteSeleccion(

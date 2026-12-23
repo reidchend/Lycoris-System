@@ -2,6 +2,8 @@
 ///
 /// Permite usar tanto [PosVentasRepository] (PostgreSQL, producción) como
 /// [PosSqliteRepository] (SQLite local, pruebas) de forma intercambiable.
+library;
+
 import '../../../core/models/pos_models.dart';
 
 abstract class PosVentaRepositoryBase {
@@ -115,11 +117,11 @@ class PosVentaRepositoryUnified implements PosVentaRepositoryBase {
   Future<void> reabrirComanda(int comandaId) => _base.reabrirComanda(comandaId);
 
   @override
-  Future<void> eliminarComanda(int comandaId) => _base.eliminarComanda(comandaId);
+  Future<void> eliminarComanda(int comandaId) =>
+      _base.eliminarComanda(comandaId);
 
   @override
-  Future<List<PosComanda>> getComandasAbiertas() =>
-      _base.getComandasAbiertas();
+  Future<List<PosComanda>> getComandasAbiertas() => _base.getComandasAbiertas();
 
   @override
   Future<int> siguienteCorrelativo() => _base.siguienteCorrelativo();

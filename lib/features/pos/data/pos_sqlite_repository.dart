@@ -26,6 +26,7 @@ class PosSqliteRepository implements PosVentaRepositoryBase {
   // -------------------------------------------------------------------
 
   /// Abre un turno de caja nuevo. Devuelve el ID de la sesión.
+  @override
   Future<int> abrirTurno({
     required int usuarioId,
     double cajaInicial = 0,
@@ -43,6 +44,7 @@ class PosSqliteRepository implements PosVentaRepositoryBase {
   }
 
   /// Obtiene el turno abierto actual (o null si no hay ninguno).
+  @override
   Future<PosSesion?> getTurnoAbierto() async {
     final filas = await _db.executeSql(
       'SELECT * FROM pos_sesiones WHERE cerrada_en IS NULL ORDER BY abierta_en DESC LIMIT 1',
@@ -53,6 +55,7 @@ class PosSqliteRepository implements PosVentaRepositoryBase {
   }
 
   /// Verifica si hay un turno abierto.
+  @override
   Future<bool> sesionAbierta() async {
     final filas = await _db.executeSql(
       'SELECT COUNT(*) AS cnt FROM pos_sesiones WHERE cerrada_en IS NULL',
@@ -66,6 +69,7 @@ class PosSqliteRepository implements PosVentaRepositoryBase {
   // -------------------------------------------------------------------
 
   /// Lista todas las mesas activas.
+  @override
   Future<List<PosMesa>> getMesas({bool soloActivos = true}) async {
     final sql = soloActivos
         ? 'SELECT * FROM pos_mesas WHERE activo = 1 ORDER BY numero'
@@ -75,6 +79,7 @@ class PosSqliteRepository implements PosVentaRepositoryBase {
   }
 
   /// Lista todas las habitaciones activas.
+  @override
   Future<List<Habitacion>> getHabitaciones({bool soloActivas = true}) async {
     final sql = '''
       SELECT h.id, h.numero, h.piso, h.tipo, h.tipo_id, h.activo, h.creado_en,
@@ -95,6 +100,7 @@ class PosSqliteRepository implements PosVentaRepositoryBase {
   // -------------------------------------------------------------------
 
   /// Guarda (crea o actualiza) una comanda abierta. Devuelve el ID.
+  @override
   Future<int> guardarComanda({
     required int sesionId,
     required List<Map<String, dynamic>> items,
@@ -137,6 +143,7 @@ class PosSqliteRepository implements PosVentaRepositoryBase {
   }
 
   /// Obtiene la comanda abierta de una mesa o habitación (la más reciente).
+  @override
   Future<PosComanda?> getComandaAbierta({
     int? mesaId,
     int? habitacionId,
@@ -168,6 +175,7 @@ class PosSqliteRepository implements PosVentaRepositoryBase {
   }
 
   /// Cierra una comanda (cambia estado a 'cerrada').
+  @override
   Future<void> cerrarComanda(int comandaId) async {
     final ahora = DateTime.now().toIso8601String();
     await _db.updateById('pos_comandas', comandaId, {
@@ -177,6 +185,7 @@ class PosSqliteRepository implements PosVentaRepositoryBase {
   }
 
   /// Reabre una comanda cerrada (cambia estado a 'abierta').
+  @override
   Future<void> reabrirComanda(int comandaId) async {
     final ahora = DateTime.now().toIso8601String();
     await _db.updateById('pos_comandas', comandaId, {
@@ -186,11 +195,13 @@ class PosSqliteRepository implements PosVentaRepositoryBase {
   }
 
   /// Elimina una comanda.
+  @override
   Future<void> eliminarComanda(int comandaId) async {
     await _db.deleteById('pos_comandas', comandaId);
   }
 
   /// Lista todas las comandas abiertas.
+  @override
   Future<List<PosComanda>> getComandasAbiertas() async {
     final filas = await _db.executeSql(
       'SELECT * FROM pos_comandas WHERE estado = ? ORDER BY updated_at DESC',
@@ -204,6 +215,7 @@ class PosSqliteRepository implements PosVentaRepositoryBase {
   // -------------------------------------------------------------------
 
   /// Obtiene el siguiente correlativo para una venta.
+  @override
   Future<int> siguienteCorrelativo() async {
     final filas = await _db.executeSql(
       'SELECT MAX(correlativo) AS max FROM pos_ventas',
@@ -214,6 +226,7 @@ class PosSqliteRepository implements PosVentaRepositoryBase {
   }
 
   /// Registra una venta vigente. Devuelve el ID de la venta.
+  @override
   Future<int> registrarVenta({
     required int correlativo,
     required double total,
@@ -247,6 +260,7 @@ class PosSqliteRepository implements PosVentaRepositoryBase {
   }
 
   /// Aplica movimientos de inventario para una venta.
+  @override
   Future<void> aplicarMovimientosVenta({
     required int ventaId,
     required List<Map<String, dynamic>> movimientos,

@@ -15,7 +15,7 @@ class SesionEspia implements SqlSession {
   @override
   Future<SqlResult> execute(String sql, {List<Object?>? parameters}) async {
     this.sql = sql;
-    this.params = parameters;
+    params = parameters;
     llamadas++;
     return resultado;
   }
@@ -27,7 +27,7 @@ class SesionEspia implements SqlSession {
 
 void main() {
   late SesionEspia sesion;
-  final ok = SqlResult(rows: const [], affectedRows: 1);
+  const ok = SqlResult(rows: const [], affectedRows: 1);
 
   setUp(() => sesion = SesionEspia(ok));
 

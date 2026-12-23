@@ -55,13 +55,15 @@ void main() {
     );
 
     final contenedor = tester.widget<Container>(
-      find.descendant(
-        of: find.byType(HabitacionTile),
-        matching: find.byType(Container),
-      ).first,
+      find
+          .descendant(
+            of: find.byType(HabitacionTile),
+            matching: find.byType(Container),
+          )
+          .first,
     );
     final border = (contenedor.decoration as BoxDecoration).border as Border;
-    return border.bottom!.color!;
+    return border.bottom.color;
   }
 
   testWidgets('la deuda pendiente usa el borde inferior del color de deuda',

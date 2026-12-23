@@ -17,7 +17,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final ahora = DateTime.now();
-    final habitacion = const Habitacion(
+    const habitacion = Habitacion(
       id: 1,
       numero: '03',
       piso: 'PB',
@@ -71,7 +71,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final ahora = DateTime.now();
-    final habitacion = const Habitacion(
+    const habitacion = Habitacion(
       id: 2,
       numero: '05',
       piso: '1',

@@ -21,7 +21,8 @@ class HosteleriaReportesScreen extends ConsumerStatefulWidget {
       _HosteleriaReportesScreenState();
 }
 
-class _HosteleriaReportesScreenState extends ConsumerState<HosteleriaReportesScreen> {
+class _HosteleriaReportesScreenState
+    extends ConsumerState<HosteleriaReportesScreen> {
   Timer? _timerAutoRefresh;
 
   @override
@@ -114,8 +115,8 @@ class _HosteleriaReportesScreenState extends ConsumerState<HosteleriaReportesScr
             itemBuilder: (context) => [
               const PopupMenuItem(
                 value: null,
-                child: Text('Rangos rápidos'),
                 enabled: false,
+                child: Text('Rangos rápidos'),
               ),
               PopupMenuItem(
                 value: ReporteRango.semanaActual(),
@@ -148,7 +149,8 @@ class _HosteleriaReportesScreenState extends ConsumerState<HosteleriaReportesScr
               child: Center(
                 child: Text(
                   _labelRango(rango),
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w500),
                 ),
               ),
             ),
@@ -176,7 +178,8 @@ class _HosteleriaReportesScreenState extends ConsumerState<HosteleriaReportesScr
               error: (e, _) => Padding(
                 padding: const EdgeInsets.all(16),
                 child: SelectableText('Error cargando KPIs: $e',
-                    style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error)),
               ),
               data: (k) => KpiRow(children: [
                 KpiCard(
@@ -212,12 +215,12 @@ class _HosteleriaReportesScreenState extends ConsumerState<HosteleriaReportesScr
                   esMoneda: true,
                   icono: Icons.analytics,
                   color: const Color(0xFFE91E63),
-                  subtitulo: '${k.totalHabitaciones} hab. × ${k.diasPeriodo} días',
+                  subtitulo:
+                      '${k.totalHabitaciones} hab. × ${k.diasPeriodo} días',
                 ),
               ]),
             ),
             const SizedBox(height: 24),
-
             SeccionTituloReporte(
               titulo: 'Ocupación',
               icono: Icons.bed,
@@ -253,8 +256,7 @@ class _HosteleriaReportesScreenState extends ConsumerState<HosteleriaReportesScr
               mes: ocupacionMes,
             ),
             const SizedBox(height: 24),
-
-            SeccionTituloReporte(
+            const SeccionTituloReporte(
               titulo: 'Ingresos diarios',
               icono: Icons.show_chart,
             ),
@@ -265,8 +267,7 @@ class _HosteleriaReportesScreenState extends ConsumerState<HosteleriaReportesScr
               data: (d) => IngresosPorDiaChart(datos: d),
             ),
             const SizedBox(height: 24),
-
-            SeccionTituloReporte(
+            const SeccionTituloReporte(
               titulo: 'Ingresos por tipo de habitación',
               icono: Icons.category,
             ),
@@ -283,8 +284,7 @@ class _HosteleriaReportesScreenState extends ConsumerState<HosteleriaReportesScr
               ),
             ),
             const SizedBox(height: 24),
-
-            SeccionTituloReporte(
+            const SeccionTituloReporte(
               titulo: 'Ingresos por modalidad',
               icono: Icons.access_time,
             ),
@@ -295,8 +295,7 @@ class _HosteleriaReportesScreenState extends ConsumerState<HosteleriaReportesScr
               data: (d) => IngresosModalidadList(datos: d),
             ),
             const SizedBox(height: 24),
-
-            SeccionTituloReporte(
+            const SeccionTituloReporte(
               titulo: 'Top huéspedes',
               icono: Icons.emoji_events,
             ),
@@ -307,8 +306,7 @@ class _HosteleriaReportesScreenState extends ConsumerState<HosteleriaReportesScr
               data: (d) => TopHuespedesTable(datos: d),
             ),
             const SizedBox(height: 24),
-
-            SeccionTituloReporte(
+            const SeccionTituloReporte(
               titulo: 'Ingresos por grupo / empresa',
               icono: Icons.groups,
             ),
@@ -319,8 +317,7 @@ class _HosteleriaReportesScreenState extends ConsumerState<HosteleriaReportesScr
               data: (d) => IngresosPorGrupoTable(datos: d),
             ),
             const SizedBox(height: 24),
-
-            SeccionTituloReporte(
+            const SeccionTituloReporte(
               titulo: 'Exportar',
               icono: Icons.download,
             ),
@@ -429,8 +426,8 @@ class OcupacionSemanaList extends StatelessWidget {
               children: [
                 Icon(Icons.calendar_view_week, size: 18, color: scheme.primary),
                 const SizedBox(width: 8),
-                Text('Ocupación semanal (promedio)',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
+                const Text('Ocupación semanal (promedio)',
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
               ],
             ),
           ),
@@ -542,8 +539,8 @@ class OcupacionMesList extends StatelessWidget {
               children: [
                 Icon(Icons.calendar_month, size: 18, color: scheme.primary),
                 const SizedBox(width: 8),
-                Text('Ocupación mensual (promedio)',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
+                const Text('Ocupación mensual (promedio)',
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
               ],
             ),
           ),
@@ -583,7 +580,8 @@ class OcupacionMesList extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         LinearProgressIndicator(
-                          value: (datos[i].promedioOcupacion / 100).clamp(0.0, 1.0),
+                          value: (datos[i].promedioOcupacion / 100)
+                              .clamp(0.0, 1.0),
                           minHeight: 6,
                           borderRadius: BorderRadius.circular(3),
                           backgroundColor: scheme.surfaceContainerHighest,
@@ -630,8 +628,8 @@ class IngresosModalidadList extends StatelessWidget {
               children: [
                 Icon(Icons.access_time, size: 18, color: scheme.primary),
                 const SizedBox(width: 8),
-                Text('Ingresos por modalidad',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
+                const Text('Ingresos por modalidad',
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
               ],
             ),
           ),
@@ -656,7 +654,8 @@ class IngresosModalidadList extends StatelessWidget {
                       children: [
                         Text(
                           datos[i].modalidad.label,
-                          style: TextStyle(fontSize: 13, color: scheme.onSurface),
+                          style:
+                              TextStyle(fontSize: 13, color: scheme.onSurface),
                         ),
                         Text(
                           '${datos[i].estancias} estancias',

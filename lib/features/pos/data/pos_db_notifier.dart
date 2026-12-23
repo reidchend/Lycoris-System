@@ -8,12 +8,13 @@
 /// - **Release (producción):** PostgreSQL compartido con Hostelería.
 /// - **Debug (pruebas):** SQLite local compartido con Hostelería
 ///   (`lycoris_hosteleria.db`) para no tocar la base real.
+library;
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/data/postgres_providers.dart';
 import '../../../core/data/postgres_service.dart';
 import '../../../core/network/postgres_client.dart';
 import '../../../features/hosteleria/data/hostel_db_backend.dart';
@@ -50,10 +51,10 @@ class PosDbStateNotifier extends StateNotifier<HostelDbBackend?> {
 
     // Pruebas (debug): usar el mismo SQLite que Hostelería
     // (lycoris_hosteleria.db) para compartir datos entre ambos módulos.
+    // `initHosteleriaSqlite` llama a `SqliteDbBackend.initFFI()` y ejecuta
+    // el esquema completo (incluida la copia de tablas de PostgreSQL).
     try {
-      final backend = SqliteDbBackend(await getHostelDbPath());
-      await backend.open();
-      state = backend;
+      state = await initHosteleriaSqlite(origenPostgres: null);
       return;
     } catch (_) {}
 

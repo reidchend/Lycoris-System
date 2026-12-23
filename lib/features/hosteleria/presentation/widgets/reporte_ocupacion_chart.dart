@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_theme.dart';
 import '../../data/hostel_reporte_repository.dart';
 
 /// Gráfico de barras simple de ocupación por día.
@@ -23,7 +22,8 @@ class OcupacionBarChart extends StatelessWidget {
       );
     }
 
-    final maxPct = datos.map((d) => d.porcentaje).reduce((a, b) => a > b ? a : b);
+    final maxPct =
+        datos.map((d) => d.porcentaje).reduce((a, b) => a > b ? a : b);
     final escala = maxPct > 0 ? maxPct : 100.0;
 
     return SizedBox(
@@ -204,7 +204,8 @@ class _FilaOcupacionDia extends StatelessWidget {
                   children: [
                     Text(
                       '${dato.ocupadas}/${dato.totalHabitaciones}',
-                      style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+                      style: TextStyle(
+                          fontSize: 11, color: scheme.onSurfaceVariant),
                     ),
                     const SizedBox(width: 8),
                     Text(

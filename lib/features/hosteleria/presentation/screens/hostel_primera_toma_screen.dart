@@ -495,7 +495,7 @@ class _SaldoControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final opciones = TipoSaldoApertura.values;
+    const opciones = TipoSaldoApertura.values;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
