@@ -381,13 +381,16 @@
       : esc((nombre || '?').slice(0, 1).toUpperCase());
     let panel = '';
     if (abierta) {
+      const productos = directos.length ? `
+        ${hijos.length ? `<div class="acc-products-title">Productos de ${esc(nombre)}</div>` : ''}
+        <div class="acc-grid">${directos.map(cardHTML).join('')}</div>` : '';
       const cuerpo = [
-        directos.length ? `<div class="acc-grid">${directos.map(cardHTML).join('')}</div>` : '',
         hijos.length ? `<div class="acc-children">${hijos.map(h => nodoAcordeonHTML({
           key: 'sub:' + h.id, cat, nodoId: h.id, nombre: h.nombre,
           descripcion: h.descripcion || 'Subcategoría', imagen: h.imagen,
           etiqueta: 'subcategoría', prof: prof + 1,
         })).join('')}</div>` : '',
+        productos,
         (!directos.length && !hijos.length) ? '<div class="acc-empty">No hay productos en esta selección.</div>' : '',
       ].join('');
       panel = `<div class="acc-panel">

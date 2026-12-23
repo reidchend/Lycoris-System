@@ -90,6 +90,8 @@
     .acc-children .acc-count{font-size:11px;padding:4px 8px}
     .acc-children .acc-panel{padding:0 14px 12px}
     .acc-children .acc-grid{gap:12px;padding-top:10px}
+    .acc-products-title{font-family:var(--font-d);font-size:14px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 0;padding-top:12px;border-top:1px solid #F2ECE1}
+    .acc-products-title + .acc-grid{padding-top:10px}
     .acc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:12px 0 2px}
     @media(max-width:1000px){.acc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:640px){.acc-grid{grid-template-columns:1fr}}
@@ -568,7 +570,7 @@
     const p = location.pathname;
     const base = p.endsWith('/') ? p.slice(0, -1)
       : (p.endsWith('/index.html') ? p.slice(0, -('/index.html'.length)) : p);
-    import(`${base}/app.js?v=8`);
+    import(`${base}/app.js?v=9`);
   </script>
 </body>
 </html>
