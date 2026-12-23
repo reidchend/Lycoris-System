@@ -107,11 +107,7 @@
     .card-media{position:relative;aspect-ratio:16/10;background:linear-gradient(135deg,#E9E1D2 0%,#D8CCB8 100%);overflow:hidden}
     .card-media img{width:100%;height:100%;object-fit:cover;transition:transform .45s ease}
     .card:hover .card-media img{transform:scale(1.04)}
-    .card-media .ph{width:100%;height:100%;display:flex;align-items:flex-end;justify-content:space-between;padding:16px;background:
-      radial-gradient(ellipse at 70% 30%,rgba(196,115,42,.25),transparent 55%),
-      linear-gradient(160deg,#DDD1BC 0%,#CFC0A5 45%,#B9A98E 100%);color:#5C5347}
-    .ph-badge{font-family:var(--font-d);font-size:34px;line-height:1;opacity:.35;font-weight:600}
-    .ph-kind{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:rgba(255,255,255,.55);padding:6px 10px;border-radius:999px}
+    .card-sin-imagen .card-body{padding-top:16px}
     .card-media .overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(26,14,13,.5) 0%,transparent 55%);pointer-events:none}
     .card-media .meta-float{position:absolute;left:14px;bottom:10px;color:#fff;font-size:12px;font-weight:500;text-shadow:0 1px 6px rgba(0,0,0,.25)}
     .card-body{padding:18px;display:flex;flex-direction:column;gap:10px;flex:1}
@@ -570,7 +566,7 @@
     const p = location.pathname;
     const base = p.endsWith('/') ? p.slice(0, -1)
       : (p.endsWith('/index.html') ? p.slice(0, -('/index.html'.length)) : p);
-    import(`${base}/app.js?v=9`);
+    import(`${base}/app.js?v=10`);
   </script>
 </body>
 </html>

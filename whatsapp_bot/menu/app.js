@@ -127,26 +127,10 @@
     return /^(https?:\/\/|\/)/i.test(s) ? s : null;
   }
 
-  function heroImageFor(item) {
-    const propia = safeImg(item.imagen_url) || safeImg(item.imagen);
-    if (propia) return propia;
-    const name = (item.nombre || '').toLowerCase();
-    if (/cafe|café|latte|capu/.test(name)) return 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=80';
-    if (/jugo|batido|smoothie|limon|naranja/.test(name)) return 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=900&q=80';
-    if (/cerveza|vino|ron|whisk|coctel|cocktail|spritz/.test(name)) return 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?auto=format&fit=crop&w=900&q=80';
-    if (/pizza/.test(name)) return 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=900&q=80';
-    if (/hamburg/.test(name)) return 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=900&q=80';
-    if (/pasta|spag|lasa/.test(name)) return 'https://images.unsplash.com/photo-1473093295043-cdd812d0e601?auto=format&fit=crop&w=900&q=80';
-    if (/ensalada|salad/.test(name)) return 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=900&q=80';
-    if (/postre|torta|cake|helado|dulce/.test(name)) return 'https://images.unsplash.com/photo-1563729784474-d77dbb933a9e?auto=format&fit=crop&w=900&q=80';
-    if (/desayuno|arepa|huevo|empan/.test(name)) return 'https://images.unsplash.com/photo-1533089860892-a7c6f0a88666?auto=format&fit=crop&w=900&q=80';
-    if (/pollo|carne|lomito|parrilla|steak/.test(name)) return 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=900&q=80';
-    if (/sopa/.test(name)) return 'https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=900&q=80';
-    if (item.tipo === 'plato') return 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=900&q=80';
-    return null;
+  /// Solo imagen propia del plato/producto; si no tiene, se muestra texto.
+  function imagenDeItem(item) {
+    return safeImg(item.imagen_url) || safeImg(item.imagen);
   }
-
-  function phKind(it) { return it.tipo === 'plato' ? 'Cocina' : (it.unidad_medida || 'Producto'); }
   function subPadrePosId(sub) { return sub.pos_categoria_padre_id || sub.categoria_padre_id || null; }
 
   function catsDisponibles() {
@@ -328,21 +312,18 @@
   }
 
   function cardHTML(it) {
-    const img = heroImageFor(it);
-    const media = img
-      ? `<img src="${esc(img)}" alt="${esc(it.nombre)}" loading="lazy" referrerpolicy="no-referrer">`
-      : `<div class="ph"><span class="ph-badge">${esc((it.nombre||'?').slice(0,1).toUpperCase())}</span><span class="ph-kind">${esc(phKind(it))}</span></div>`;
+    const img = imagenDeItem(it);
     const meta = it.tipo === 'plato'
       ? (it.lleva_contornos ? 'Personalizable · elige contornos' : 'Plato de cocina')
       : (it.unidad_medida || 'Producto');
     const tasa = S.config?.tasa_bcv;
     return `
-      <article class="card" data-open="${it.tipo}:${it.id}">
-        <div class="card-media">
-          ${media}
+      <article class="card ${img ? '' : 'card-sin-imagen'}" data-open="${it.tipo}:${it.id}">
+        ${img ? `<div class="card-media">
+          <img src="${esc(img)}" alt="${esc(it.nombre)}" loading="lazy" referrerpolicy="no-referrer">
           <div class="overlay"></div>
           <div class="meta-float">${esc(meta)}</div>
-        </div>
+        </div>` : ''}
         <div class="card-body">
           <h3 class="card-name">${esc(it.nombre)}</h3>
           <p class="card-desc">${esc(it.descripcion || (it.tipo==='plato' ? 'Preparado al momento con ingredientes frescos.' : 'Disponible para tu pedido.'))}</p>
