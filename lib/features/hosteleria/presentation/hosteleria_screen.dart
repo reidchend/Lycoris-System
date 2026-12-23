@@ -7,6 +7,7 @@ import '../../../core/models/hosteleria_models.dart';
 import '../../../core/models/pos_models.dart';
 import '../data/hostel_reporte_cierre_texto.dart';
 import '../data/hostel_libro_huespedes.dart';
+import '../data/hostel_reporte_providers.dart';
 import '../data/hostel_session.dart';
 import '../data/hostel_whatsapp_avisos.dart';
 import '../data/hostel_db_notifier.dart';

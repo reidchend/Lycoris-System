@@ -37,10 +37,10 @@ String hostelLibroHuespedesTexto(
   // Ordenar por habitación y hora de ingreso
   final ordenados = List.of(huespedesDiarios)
     ..sort((a, b) {
-      final cmpHab = a.habitacionNumero.compareTo(b.habitacionNumero);
+      final cmpHab = (a.habitacionNumero ?? '').compareTo(b.habitacionNumero ?? '');
       if (cmpHab != 0) return cmpHab;
       final aIng = a.horaEntrada ?? a.fechaIngreso;
-      final bIng = b.horaEntrada ?? b.fechaInicio;
+      final bIng = b.horaEntrada ?? b.fechaIngreso;
       return aIng.compareTo(bIng);
     });
 
@@ -51,7 +51,7 @@ String hostelLibroHuespedesTexto(
     sb.writeln('│ FILA ${fila.toString().padLeft(3)} │ HUESPED: ${r.huespedNombreCompleto.padRight(58)} │');
     sb.writeln('├──────────────────────────────────────────────────────────────────────────────┤');
     sb.writeln('│ TIPO DOC: ${(r.huespedTipoDocumento ?? 'N/A').padRight(10)} │ N° DOC: ${(r.huespedNumeroDocumento ?? 'N/A').padRight(37)} │');
-    sb.writeln('│ HAB.: ${r.habitacionNumero.padRight(8)} │ ING. ${r.fechaIngresoFormatted.padRight(9)} ${r.horaEntradaFormatted.padRight(7)} │');
+    sb.writeln('│ HAB.: ${(r.habitacionNumero ?? '').padRight(8)} │ ING. ${r.fechaIngresoFormatted.padRight(9)} ${r.horaEntradaFormatted.padRight(7)} │');
     sb.writeln('│ SAL. ${r.fechaSalidaFormatted.padRight(9)} ${r.horaSalidaFormatted.padRight(7)} │ PER: ${r.personas.toString().padRight(18)} │');
     if (r.grupoNombre != null && r.grupoNombre!.isNotEmpty) {
       sb.writeln('│ GRUPO: ${r.grupoNombre!.padRight(46)} │');
@@ -66,7 +66,7 @@ String hostelLibroHuespedesTexto(
       sb.writeln('│ FILA ${fila.toString().padLeft(3)} │ ACOMPAÑANTE: ${a.nombreCompleto.padRight(49)} │');
       sb.writeln('├──────────────────────────────────────────────────────────────────────────────┤');
       sb.writeln('│ TIPO DOC: ${(a.tipoDocumento ?? 'N/A').padRight(10)} │ N° DOC: ${(a.numeroDocumento ?? 'N/A').padRight(37)} │');
-      sb.writeln('│ HAB.: ${r.habitacionNumero.padRight(8)} │ ING. SAME AS TITULAR │');
+      sb.writeln('│ HAB.: ${(r.habitacionNumero ?? '').padRight(8)} │ ING. SAME AS TITULAR │');
       sb.writeln('└──────────────────────────────────────────────────────────────────────────────┘');
       sb.writeln('');
       fila++;
@@ -105,9 +105,6 @@ extension HostelReservaConDetallesExt on HostelReservaConDetalles {
       .where((s) => s != null && s!.trim().isNotEmpty)
       .join(' ');
 
-  String get huespedTipoDocumento => this.huespedTipoDocumento;
-  String get huespedNumeroDocumento => this.huespedNumeroDocumento;
-
   String get fechaIngresoFormatted =>
       '${fechaIngreso.day.toString().padLeft(2, '0')}/${fechaIngreso.month.toString().padLeft(2, '0')}/${fechaIngreso.year}';
 
@@ -141,7 +138,7 @@ class HostelReservaConDetalles extends HostelReserva {
     super.horaLimite,
     required super.huespedNombre,
     required super.habitacionNumero,
-    required super.huespedApellido,
+    this.huespedApellido,
     this.huespedTipoDocumento,
     this.huespedNumeroDocumento,
     super.grupoNombre,
@@ -149,6 +146,7 @@ class HostelReservaConDetalles extends HostelReserva {
     required this.acompanantes,
   });
 
+  final String? huespedApellido;
   final String? huespedTipoDocumento;
   final String? huespedNumeroDocumento;
   final int personas; // Total titular + acompañantes
@@ -165,7 +163,7 @@ class HostelReservaConDetalles extends HostelReserva {
       huespedId: m['huesped_id'] as int,
       fechaIngreso: DateTime.parse(m['fecha_inicio'] as String),
       fechaSalida: DateTime.parse(m['fecha_fin'] as String),
-      estado: m['estado'] as String? ?? '',
+      estado: m['estado'] != null ? HostelReservaEstado.fromDb(m['estado'] as String) : HostelReservaEstado.reservada,
       horaEntrada: m['hora_entrada'] == null ? null : DateTime.parse(m['hora_entrada'] as String),
       horaSalida: m['hora_salida'] == null ? null : DateTime.parse(m['hora_salida'] as String),
       modalidad: ModalidadEstancia.fromDb(m['modalidad'] as String? ?? 'noche'),

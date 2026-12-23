@@ -35,7 +35,7 @@ class _HuespedesLibroScreenState extends ConsumerState<HuespedesLibroScreen> {
     setState(() => _estaCargando = false);
   }
 
-  Future<void> _enviarAlWhatsApp(List<HostelReservaConDetalles> huéspedes) async {
+  Future<void> _enviarAlWhatsApp(List<HostelReservaConDetalles> huespedes) async {
     final avisos = ref.read(hostelWhatsappAvisosProvider);
     if (avisos == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -44,7 +44,7 @@ class _HuespedesLibroScreenState extends ConsumerState<HuespedesLibroScreen> {
       return;
     }
 
-    final texto = hostelLibroHuespedesTexto(huéspedes, _fechaSeleccionada);
+    final texto = hostelLibroHuespedesTexto(huespedes, _fechaSeleccionada);
     final ok = await avisos.enviarReporteDiario(texto);
 
     if (!context.mounted) return;
@@ -79,7 +79,7 @@ class _HuespedesLibroScreenState extends ConsumerState<HuespedesLibroScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final huéspedesAsync = ref.watch(hostelLibroHuespedesProvider(_fechaSeleccionada));
+    final huespedesAsync = ref.watch(hostelLibroHuespedesProvider(_fechaSeleccionada));
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -98,7 +98,7 @@ class _HuespedesLibroScreenState extends ConsumerState<HuespedesLibroScreen> {
           ),
         ],
       ),
-      body: huéspedesAsync.when(
+      body: huespedesAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
           child: SelectableText(
@@ -106,9 +106,9 @@ class _HuespedesLibroScreenState extends ConsumerState<HuespedesLibroScreen> {
             style: TextStyle(color: scheme.error),
           ),
         ),
-        data: (huéspedes) {
-          final texto = hostelLibroHuespedesTexto(huéspedes, _fechaSeleccionada);
-          final estaVacio = huéspedes.isEmpty;
+        data: (huespedes) {
+          final texto = hostelLibroHuespedesTexto(huespedes, _fechaSeleccionada);
+          final estaVacio = huespedes.isEmpty;
 
           return Column(
             children: [
@@ -123,9 +123,9 @@ class _HuespedesLibroScreenState extends ConsumerState<HuespedesLibroScreen> {
                     const Spacer(),
                     if (!estaVacio)
                       FilledButton.icon(
-                        icon: const Icon(Icons.whatsapp),
+                        icon: const Icon(Icons.message),
                         label: const Text('Enviar al WhatsApp'),
-                        onPressed: () => _enviarAlWhatsApp(huéspedes),
+                        onPressed: () => _enviarAlWhatsApp(huespedes),
                       ),
                   ],
                 ),

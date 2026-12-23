@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'hostel_db_notifier.dart';
+import 'hostel_libro_huespedes.dart';
 import 'hostel_reporte_repository.dart';
 import 'hostel_turno_models.dart';
 

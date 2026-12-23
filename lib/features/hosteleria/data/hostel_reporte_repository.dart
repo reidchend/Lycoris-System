@@ -645,7 +645,7 @@ class HostelReporteRepository {
         montoFavor: (r['monto_favor'] as num?)?.toDouble() ?? 0,
         // La moneda se deriva del catálogo; `hosteleria_pagos` no guarda
         // columnas `moneda` ni `monto_original`.
-        moneda: MetodoPago.porCodigo(metodo).moneda,
+        moneda: metodo,
         referencia: r['referencia'] as String?,
         reservaId: (r['reserva_id'] as num?)?.toInt(),
         habitacionNumero: r['habitacion_numero'] as String?,
@@ -748,7 +748,7 @@ class HostelReporteRepository {
       }
     }
 
-    return rows.map((r) {
+      return rows.map((r) {
       final reservaId = r['reserva_id'] as int;
       final personas =
           1 + (acompanantesPorReserva[reservaId]?.length ?? 0);
@@ -756,10 +756,10 @@ class HostelReporteRepository {
           acompanantes: acompanantesPorReserva[reservaId] ?? const []);
     }).toList()
       ..sort((a, b) {
-        final cmpHab = a.habitacionNumero.compareTo(b.habitacionNumero);
+        final cmpHab = (a.habitacionNumero ?? '').compareTo(b.habitacionNumero ?? '');
         if (cmpHab != 0) return cmpHab;
         final aIng = a.horaEntrada ?? a.fechaIngreso;
-        final bIng = b.horaEntrada ?? b.fechaInicio;
+        final bIng = b.horaEntrada ?? b.fechaIngreso;
         return aIng.compareTo(bIng);
       });
   }

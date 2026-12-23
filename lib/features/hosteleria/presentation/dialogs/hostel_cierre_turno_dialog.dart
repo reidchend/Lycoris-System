@@ -131,7 +131,7 @@ class _HostelCierreTurnoDialogState extends State<_HostelCierreTurnoDialog> {
                 title: const Text('Enviar libro de huéspedes (INMV)'),
                 subtitle: const Text('Libro Oficial de Registro de Entrada y Salida'),
                 value: _enviarLibro,
-                onChanged: (v) => setState(() => _enviarLibro = v),
+                onChanged: (v) => setState(() => _enviarLibro = v ?? false),
                 controlAffinity: ListTileControlAffinity.leading,
               ),
             const SizedBox(height: 16),
