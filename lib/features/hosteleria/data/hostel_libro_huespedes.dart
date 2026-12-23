@@ -158,11 +158,13 @@ class HostelReservaConDetalles extends HostelReserva {
     List<AcompanteDetalle> acompanantes = const [],
   }) {
     return HostelReservaConDetalles(
-      id: m['id'] as int,
-      habitacionId: m['habitacion_id'] as int,
-      huespedId: m['huesped_id'] as int,
-      fechaIngreso: DateTime.parse(m['fecha_inicio'] as String),
-      fechaSalida: DateTime.parse(m['fecha_fin'] as String),
+      id: (m['id'] as int?) ?? (m['reserva_id'] as int?) ?? 0,
+      habitacionId: (m['habitacion_id'] as int?) ??
+          int.tryParse(m['habitacion_numero'] as String? ?? '') ??
+          0,
+      huespedId: (m['huesped_id'] as int?) ?? (m['id'] as int?) ?? 0,
+      fechaIngreso: DateTime.parse(m['fecha_inicio'] as String? ?? DateTime.now().toIso8601String()),
+      fechaSalida: DateTime.parse(m['fecha_fin'] as String? ?? DateTime.now().toIso8601String()),
       estado: m['estado'] != null ? HostelReservaEstado.fromDb(m['estado'] as String) : HostelReservaEstado.reservada,
       horaEntrada: m['hora_entrada'] == null ? null : DateTime.parse(m['hora_entrada'] as String),
       horaSalida: m['hora_salida'] == null ? null : DateTime.parse(m['hora_salida'] as String),
