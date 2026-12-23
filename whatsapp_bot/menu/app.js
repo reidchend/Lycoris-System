@@ -351,7 +351,21 @@
     }));
   }
 
-  function nodoAcordeonHTML({ key, cat, nodoId, nombre, descripcion, imagen, etiqueta, prof }) {
+  function estiloThumb(color) {
+    const c = typeof color === 'string' ? color.trim() : '';
+    if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(c)) return '';
+    const hex = c.length === 4
+      ? '#' + [...c.slice(1)].map(x => x + x).join('')
+      : c;
+    const r = parseInt(hex.slice(1, 3), 16) / 255;
+    const g = parseInt(hex.slice(3, 5), 16) / 255;
+    const b = parseInt(hex.slice(5, 7), 16) / 255;
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const fg = lum > 0.62 ? '#2B2118' : '#FFFFFF';
+    return ` style="background:${esc(hex)};color:${fg}"`;
+  }
+
+  function nodoAcordeonHTML({ key, cat, nodoId, nombre, descripcion, imagen, color, etiqueta, prof }) {
     const abierta = S.abiertas.has(key);
     const directos = itemsDirectosDe(nodoId);
     const hijos = prof >= 5 ? [] : hijosDeNodo(cat, nodoId);
@@ -360,6 +374,7 @@
     const thumb = img
       ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
       : esc((nombre || '?').slice(0, 1).toUpperCase());
+    const thumbStyle = estiloThumb(color);
     let panel = '';
     if (abierta) {
       const productos = directos.length ? `
@@ -368,7 +383,7 @@
       const cuerpo = [
         hijos.length ? `<div class="acc-children">${hijos.map(h => nodoAcordeonHTML({
           key: 'sub:' + h.id, cat, nodoId: h.id, nombre: h.nombre,
-          descripcion: h.descripcion || 'Subcategoría', imagen: h.imagen,
+          descripcion: h.descripcion || 'Subcategoría', imagen: h.imagen, color: h.color,
           etiqueta: 'subcategoría', prof: prof + 1,
         })).join('')}</div>` : '',
         productos,
@@ -384,7 +399,7 @@
     return `
       <section class="acc-group ${abierta ? 'open' : ''}" data-acc-group="${esc(key)}">
         <button class="acc-head" data-acc-toggle="${esc(key)}" aria-expanded="${abierta}">
-          <span class="acc-thumb">${thumb}</span>
+          <span class="acc-thumb"${thumbStyle}>${thumb}</span>
           <span class="acc-info">
             <span class="acc-name">${esc(nombre)}</span>
             <span class="acc-desc">${esc(descripcion || 'Platos y productos disponibles')}</span>
@@ -419,7 +434,7 @@
       nodoId: cat._kind === 'plato_raiz' ? cat._subId : cat.id,
       nombre: cat.nombre,
       descripcion: cat.descripcion || 'Platos y productos disponibles',
-      imagen: cat.imagen, etiqueta: 'categoría', prof: 0,
+      imagen: cat.imagen, color: cat.color, etiqueta: 'categoría', prof: 0,
     })).join('');
     window.scrollTo(0, y);
     el.querySelectorAll('[data-acc-toggle]').forEach(b => b.addEventListener('click', () => {
