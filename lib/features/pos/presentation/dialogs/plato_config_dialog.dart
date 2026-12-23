@@ -1,14 +1,19 @@
+import 'dart:io' show File;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/models/pos_models.dart';
 import '../../../../core/models/producto.dart' as domain;
 import '../../../../core/utils/modal_sizing.dart';
 import '../../../../core/utils/roles_tipo_producto.dart';
+import '../../../../features/inventario/data/inventario_providers.dart';
+import '../../../../whatsapp/data/whatsapp_providers.dart';
 import '../../../configuracion/data/configuracion_providers.dart'
     show configuracionRepoProvider;
-import '../../../../features/inventario/data/inventario_providers.dart';
 import '../../data/pos_providers.dart';
+import '../widgets/plato_imagen_field.dart';
 import '../widgets/producto_selector_field.dart';
 
 /// Alta/edición de plato con ingredientes dinámicos (port de
@@ -59,11 +64,14 @@ class _PlatoConfigDialog extends ConsumerStatefulWidget {
 class _PlatoConfigDialogState extends ConsumerState<_PlatoConfigDialog> {
   final _nombreCtrl = TextEditingController();
   final _precioCtrl = TextEditingController();
+  final _imagenUrlCtrl = TextEditingController();
   final _ingRows = <_IngRow>[];
   int? _categoriaId;
   bool _esContorno = false;
   bool _llevaContornos = false;
   String _tipo = 'plato'; // 'plato' | 'servicio'
+  File? _imagenFile; // Preview local mientras se sube la imagen
+  bool _subiendoImagen = false;
   bool _cargando = true;
   bool _guardando = false;
 
@@ -78,6 +86,7 @@ class _PlatoConfigDialogState extends ConsumerState<_PlatoConfigDialog> {
     final p = widget.plato;
     _nombreCtrl.text = p?.nombre ?? '';
     _precioCtrl.text = p == null ? '' : p.precioVenta.toStringAsFixed(2);
+    _imagenUrlCtrl.text = p?.imagenUrl ?? '';
     _categoriaId = p?.categoriaId;
     _esContorno = p?.esContorno ?? false;
     _llevaContornos = p?.llevaContornos ?? false;
@@ -135,6 +144,7 @@ class _PlatoConfigDialogState extends ConsumerState<_PlatoConfigDialog> {
   void dispose() {
     _nombreCtrl.dispose();
     _precioCtrl.dispose();
+    _imagenUrlCtrl.dispose();
     for (final r in _ingRows) {
       r.dispose();
     }
@@ -161,6 +171,51 @@ class _PlatoConfigDialogState extends ConsumerState<_PlatoConfigDialog> {
     return nombres.join(' > ');
   }
 
+  /// Selecciona una imagen de la galería, la sube al servidor del bot y
+  /// guarda la URL devuelta en el campo de imagen del plato.
+  Future<void> _pickImagen() async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 800,
+      maxHeight: 800,
+      imageQuality: 85,
+    );
+    if (picked == null || !mounted) return;
+
+    final file = File(picked.path);
+    setState(() {
+      _imagenFile = file;
+      _subiendoImagen = true;
+    });
+    try {
+      final waRepo = ref.read(whatsappRepoProvider);
+      if (waRepo == null) {
+        throw Exception('No hay conexión con el servidor del bot.');
+      }
+      final url = await waRepo.subirImagenPlato(
+        nombreArchivo: picked.name,
+        bytes: await file.readAsBytes(),
+      );
+      if (!mounted) return;
+      setState(() => _imagenUrlCtrl.text = url);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _imagenFile = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo subir la imagen: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _subiendoImagen = false);
+    }
+  }
+
+  void _limpiarImagen() {
+    setState(() {
+      _imagenUrlCtrl.clear();
+      _imagenFile = null;
+    });
+  }
+
   Future<void> _guardar() async {
     final nombre = _nombreCtrl.text.trim();
     if (nombre.isEmpty) {
@@ -175,6 +230,9 @@ class _PlatoConfigDialogState extends ConsumerState<_PlatoConfigDialog> {
       );
       return;
     }
+    final imagenUrl = _imagenUrlCtrl.text.trim().isEmpty
+        ? null
+        : _imagenUrlCtrl.text.trim();
     final ingredientes = <({int productoId, double cantidad, String unidad})>[];
     for (final r in _ingRows) {
       final pid = r.productoId;
@@ -201,6 +259,7 @@ class _PlatoConfigDialogState extends ConsumerState<_PlatoConfigDialog> {
           esContorno: _esContorno,
           llevaContornos: _llevaContornos,
           tipo: _tipo,
+          imagenUrl: imagenUrl,
           ingredientes: ingredientes,
         );
       } else {
@@ -211,6 +270,7 @@ class _PlatoConfigDialogState extends ConsumerState<_PlatoConfigDialog> {
           esContorno: _esContorno,
           llevaContornos: _llevaContornos,
           tipo: _tipo,
+          imagenUrl: imagenUrl,
           ingredientes: ingredientes,
         );
       }
@@ -410,6 +470,14 @@ class _PlatoConfigDialogState extends ConsumerState<_PlatoConfigDialog> {
                     ),
                     const Divider(height: 24),
                     _ingredientesSection(),
+                    const Divider(height: 24),
+                    PlatoImagenField(
+                      controller: _imagenUrlCtrl,
+                      imagenLocal: _imagenFile,
+                      subiendo: _subiendoImagen,
+                      onPick: _pickImagen,
+                      onClear: _limpiarImagen,
+                    ),
                   ],
                 ),
               ),
@@ -420,7 +488,9 @@ class _PlatoConfigDialogState extends ConsumerState<_PlatoConfigDialog> {
           child: const Text('Cancelar'),
         ),
         FilledButton(
-          onPressed: _guardando || _cargando ? null : _guardar,
+          onPressed: _guardando || _cargando || _subiendoImagen
+              ? null
+              : _guardar,
           child: Text(_guardando ? 'Guardando…' : 'Guardar'),
         ),
       ],

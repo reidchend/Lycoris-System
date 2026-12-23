@@ -44,6 +44,8 @@
       if (id === 'all') { S.catId = 'all'; S.catKind = 'all'; S.subId = null; }
       else if (b.dataset.navKind === 'plato_raiz') { S.catId = id; S.catKind = 'plato_raiz'; S.subId = b.dataset.navSub ? Number(b.dataset.navSub) : Number(String(id).replace('sc:','')); }
       else { S.catId = Number(id); S.catKind = 'pos'; S.subId = b.dataset.navSub ? Number(b.dataset.navSub) : null; }
+      S.vistaInicial = false;
+      S.busquedaDesdeInicio = false;
       renderCats(); renderGrid(); closeNavSheet();
       $('menuAnchor').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }));
@@ -62,7 +64,7 @@
   const S = {
     config: null, catalogo: null, mesas: [], habitaciones: [],
     catId: 'all', catKind: 'all', subId: null, cart: [], metodo: 'pv_caja', pagoMovilIdx: 0,
-    pedidoId: null, poll: null, search: '',
+    pedidoId: null, poll: null, search: '', vistaInicial: true, busquedaDesdeInicio: false,
   };
 
   const BASE = (() => {
@@ -104,8 +106,15 @@
   }
   window.addEventListener('resize', syncBar);
 
+  function safeImg(u) {
+    if (!u) return null;
+    const s = String(u).trim();
+    return /^(https?:\/\/|\/)/i.test(s) ? s : null;
+  }
+
   function heroImageFor(item) {
-    if (item.imagen) return item.imagen;
+    const propia = safeImg(item.imagen_url) || safeImg(item.imagen);
+    if (propia) return propia;
     const name = (item.nombre || '').toLowerCase();
     if (/cafe|café|latte|capu/.test(name)) return 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=80';
     if (/jugo|batido|smoothie|limon|naranja/.test(name)) return 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=900&q=80';
@@ -191,18 +200,22 @@
 
   function renderCats() {
     const el = $('cats');
+    el.classList.remove('hidden');
     const cats = catsDisponibles();
     const all = [{id:'all', nombre:'Todo', _kind:'all'}, ...cats];
-    el.innerHTML = all.map(c => {
+    el.innerHTML = `<button class="cat" id="btnVolverCats">← Categorías</button>` + all.map(c => {
       const active = S.catId === c.id;
       return `<button class="cat ${active?'active':''}" data-id="${esc(String(c.id))}" data-kind="${c._kind||'pos'}">${esc(c.nombre)}</button>`;
     }).join('');
-    el.querySelectorAll('.cat').forEach(b => b.addEventListener('click', () => {
+    $('btnVolverCats').addEventListener('click', renderCategoriasInicial);
+    el.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => {
       const kind = b.dataset.kind;
       const raw = b.dataset.id;
       if (raw === 'all') { S.catId = 'all'; S.subId = null; S.catKind = 'all'; }
       else if (kind === 'plato_raiz') { S.catId = raw; S.subId = Number(raw.replace('sc:','')); S.catKind = 'plato_raiz'; }
       else { S.catId = Number(raw); S.subId = null; S.catKind = 'pos'; }
+      S.vistaInicial = false;
+      S.busquedaDesdeInicio = false;
       renderCats(); renderGrid();
     }));
     renderSubCats();
@@ -276,6 +289,59 @@
       renderSubCats(); renderGrid();
     }));
   }
+  function opcionesDeCategoria(cat) {
+    const c = S.catalogo; if (!c) return 0;
+    if (cat._kind === 'plato_raiz') return countSubArbol(cat._subId);
+    let n = c.productos.filter(p => p.categoria_id === cat.id).length;
+    for (const sub of subsDeCategoriaPos(cat.id)) {
+      n += countSubArbol(sub.id) + c.productos.filter(p => p.categoria_id === sub.id).length;
+    }
+    n += platosMenu().filter(p => p.categoria_id === cat.id).length;
+    return n;
+  }
+
+  function renderCategoriasInicial() {
+    // Vista inicial: tarjetas de categorías; al pulsar una se expande para
+    // mostrar sus subcategorías y platos/productos.
+    S.vistaInicial = true;
+    S.busquedaDesdeInicio = false;
+    const cats = catsDisponibles();
+    $('cats').classList.add('hidden');
+    $('subcats').classList.add('hidden');
+    $('emptyCat').classList.add('hidden');
+    const el = $('grid');
+    if (!cats.length) {
+      el.innerHTML = '<div class="empty" style="grid-column:1/-1"><h3>No hay categorías disponibles</h3><p>Contacte al administrador para configurar el menú.</p></div>';
+      return;
+    }
+    el.innerHTML = cats.map(cat => {
+      const img = safeImg(cat.imagen);
+      const media = img
+        ? `<img src="${esc(img)}" alt="${esc(cat.nombre)}" loading="lazy" referrerpolicy="no-referrer">`
+        : `<div class="ph"><span class="ph-badge">${esc((cat.nombre||'?').slice(0,1).toUpperCase())}</span><span class="ph-kind">Categoría</span></div>`;
+      const n = opcionesDeCategoria(cat);
+      return `
+        <article class="card" data-cat-id="${esc(String(cat.id))}" data-cat-kind="${esc(cat._kind||'pos')}">
+          <div class="card-media">${media}<div class="overlay"></div><div class="meta-float">${n} opciones</div></div>
+          <div class="card-body">
+            <h3 class="card-name">${esc(cat.nombre)}</h3>
+            <p class="card-desc">${esc(cat.descripcion || 'Platos y productos disponibles')}</p>
+          </div>
+        </article>`;
+    }).join('');
+    el.querySelectorAll('[data-cat-id]').forEach(card => card.addEventListener('click', () => {
+      const raw = card.dataset.catId;
+      if (card.dataset.catKind === 'plato_raiz') {
+        S.catId = raw; S.catKind = 'plato_raiz'; S.subId = Number(String(raw).replace('sc:', ''));
+      } else {
+        S.catId = Number(raw); S.catKind = 'pos'; S.subId = null;
+      }
+      S.vistaInicial = false;
+      renderCats(); renderGrid();
+      $('menuAnchor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+  }
+
   function renderGrid() {
     const items = itemsDeVista();
     $('emptyCat').classList.toggle('hidden', items.length !== 0);
@@ -664,7 +730,19 @@
       S._lastTotal = cartTotal();
       placeOrder();
     });
-    $('searchInput').addEventListener('input', (e) => { S.search = e.target.value || ''; renderGrid(); });
+    $('searchInput').addEventListener('input', (e) => {
+      S.search = e.target.value || '';
+      if (S.search && S.vistaInicial) {
+        S.busquedaDesdeInicio = true;
+        S.vistaInicial = false;
+        S.catId = 'all'; S.catKind = 'all'; S.subId = null;
+        renderCats();
+      } else if (!S.search && S.busquedaDesdeInicio) {
+        renderCategoriasInicial();
+        return;
+      }
+      renderGrid();
+    });
     $('fabNav').addEventListener('click', openNavSheet);
     document.querySelectorAll('#modeBox .mode-btn').forEach(b => b.addEventListener('click', () => setOrigen(b.dataset.mode)));
 
@@ -684,7 +762,7 @@
       }
       const count = (cat.productos||[]).length + (cat.platos||[]).length;
       $('menuSub').textContent = `${count} opciones disponibles. Elige una categoría o busca tu favorito.`;
-      renderCats(); renderGrid();
+      renderCategoriasInicial();
     } catch (e) {
       $('grid').innerHTML = `<div class="empty" style="grid-column:1/-1"><h3>No se pudo cargar el menú</h3><p>${esc(e.message||'Error de conexión.')}</p></div>`;
     }

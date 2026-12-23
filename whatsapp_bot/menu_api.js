@@ -6,6 +6,8 @@
  * No confía en precios del cliente: recalcula total desde BD.
  */
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 
 const METODOS = new Set(['pago_movil', 'binance', 'pv_caja']);
 const ORIGENES = new Set(['mesa', 'habitacion', 'pickup']);
@@ -120,7 +122,7 @@ async function getCatalogo(pool) {
   }));
 
   const platos = (await pool.query(
-    `SELECT id, nombre, categoria_id, precio_venta, es_contorno, lleva_contornos
+    `SELECT id, nombre, categoria_id, precio_venta, es_contorno, lleva_contornos, imagen_url
        FROM platos
       WHERE activo = 1
       ORDER BY nombre`
@@ -150,6 +152,7 @@ async function getCatalogo(pool) {
       precio: Number(p.precio_venta) || 0,
       lleva_contornos: !!p.lleva_contornos,
       es_contorno: !!p.es_contorno,
+      imagen_url: p.imagen_url,
     };
     if (p.es_contorno || contornoSet.has(Number(p.id))) contornosOut.push(base);
     if (!p.es_contorno) platosOut.push(base);
@@ -460,6 +463,38 @@ async function adminActualizarPedido(pool, id, body) {
   return r.rows[0];
 }
 
+const MAX_IMAGEN_BYTES = 8 * 1024 * 1024;
+const CARPETA_UPLOADS = path.join(__dirname, 'menu', 'uploads');
+
+/// Guarda una imagen de plato recibida en base64 y devuelve la URL relativa
+/// que se persiste en `platos.imagen_url`. La extensión se detecta por magic
+/// bytes: no se confía en el nombre que envía el cliente.
+function guardarImagenPlato(body) {
+  const b64 = String(body?.imagen_base64 || '')
+    .replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '')
+    .replace(/\s+/g, '');
+  if (!b64) throw Object.assign(new Error('Falta imagen_base64.'), { status: 400 });
+  if (b64.length > Math.ceil(MAX_IMAGEN_BYTES * 4 / 3) + 16) {
+    throw Object.assign(new Error('La imagen supera el límite de 8 MB.'), { status: 413 });
+  }
+  const buf = Buffer.from(b64, 'base64');
+  if (buf.length === 0 || buf.length > MAX_IMAGEN_BYTES ||
+      buf.toString('base64').replace(/=+$/, '') !== b64.replace(/=+$/, '')) {
+    throw Object.assign(new Error('Imagen base64 inválida.'), { status: 400 });
+  }
+  let ext = null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) ext = 'jpg';
+  else if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) ext = 'png';
+  else if (buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') ext = 'webp';
+  else if (buf.subarray(0, 3).toString('ascii') === 'GIF') ext = 'gif';
+  if (!ext) throw Object.assign(new Error('Formato de imagen no soportado (use JPG, PNG, WEBP o GIF).'), { status: 400 });
+
+  fs.mkdirSync(CARPETA_UPLOADS, { recursive: true });
+  const nombre = `plato_${Date.now()}_${crypto.randomBytes(6).toString('hex')}.${ext}`;
+  fs.writeFileSync(path.join(CARPETA_UPLOADS, nombre), buf);
+  return `/menu/uploads/${nombre}`;
+}
+
 function crearRouter({ pool, notificar, authToken }) {
   const express = require('express');
   const router = express.Router();
@@ -528,6 +563,15 @@ function crearRouter({ pool, notificar, authToken }) {
   });
 
   // --- Admin (protegido por x-auth-token en server.js / middleware externo) ---
+  router.post('/api/admin/imagen', (req, res) => {
+    try {
+      const url = guardarImagenPlato(req.body || {});
+      res.status(201).json({ ok: true, url });
+    } catch (e) {
+      res.status(e.status || 500).json({ ok: false, error: e.message });
+    }
+  });
+
   router.get('/api/admin/pedidos', async (req, res) => {
     try {
       const estado = normText(req.query.estado, 30) || null;

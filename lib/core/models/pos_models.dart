@@ -252,6 +252,7 @@ class PosPlato {
     this.esContorno = false,
     this.llevaContornos = false,
     this.tipo = 'plato', // 'plato' | 'servicio'
+    this.imagenUrl,
     this.createdAt,
     this.updatedAt,
   });
@@ -266,6 +267,9 @@ class PosPlato {
   /// Tipo de elemento: `'plato'` (precio fijo del catalogo) o `'servicio'`
   /// (precio editable al agregarlo a la comanda, ej. delivery).
   final String tipo;
+  /// URL de la imagen del plato (para el menú web).
+  /// Puede ser una ruta local (modo pruebas) o un URL remoto.
+  final String? imagenUrl;
   final String? createdAt;
   final String? updatedAt;
 
@@ -280,6 +284,7 @@ class PosPlato {
         esContorno: (m['es_contorno'] as int?) == 1,
         llevaContornos: (m['lleva_contornos'] as int?) == 1,
         tipo: (m['tipo'] as String?) ?? 'plato',
+        imagenUrl: m['imagen_url'] as String?,
         createdAt: m['created_at'] as String?,
         updatedAt: m['updated_at'] as String?,
       );
@@ -293,6 +298,7 @@ class PosPlato {
         'es_contorno': esContorno ? 1 : 0,
         'lleva_contornos': llevaContornos ? 1 : 0,
         'tipo': tipo,
+        'imagen_url': imagenUrl,
         'created_at': createdAt,
       };
 }

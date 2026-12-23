@@ -378,7 +378,8 @@ final List<String> hosteleriaSqliteSchemaPgCopy = [
   "lleva_contornos" INTEGER DEFAULT 0,
   "created_at" TEXT,
   "updated_at" TEXT,
-  "tipo" TEXT NOT NULL DEFAULT 'plato'
+  "tipo" TEXT NOT NULL DEFAULT 'plato',
+  "imagen_url" TEXT
 );''',
   r'''CREATE TABLE IF NOT EXISTS platos_categorias (
   "id" INTEGER PRIMARY KEY AUTOINCREMENT,

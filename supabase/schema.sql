@@ -424,6 +424,7 @@ CREATE TABLE IF NOT EXISTS platos (
     activo        INTEGER DEFAULT 1,
     es_contorno   INTEGER DEFAULT 0,
     lleva_contornos INTEGER DEFAULT 0,
+    imagen_url    TEXT,
     created_at    TEXT,
     updated_at    TEXT
 );

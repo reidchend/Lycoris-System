@@ -423,6 +423,38 @@ class WhatsappRepository {
     return false;
   }
 
+  /// Sube una imagen de plato al servidor del bot y devuelve la URL relativa
+  /// que se persiste en `platos.imagen_url` y renderiza el menú web.
+  /// Lanza una excepción con el motivo si el servidor la rechaza.
+  Future<String> subirImagenPlato({
+    required String nombreArchivo,
+    required List<int> bytes,
+  }) async {
+    final url = await botUrl;
+    if (url.isEmpty) {
+      throw Exception('No se pudo obtener la URL del servidor del bot.');
+    }
+    final resp = await http
+        .post(
+          Uri.parse('$url/menu/api/admin/imagen'),
+          headers: {..._headers, 'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'nombre': nombreArchivo,
+            'imagen_base64': base64Encode(bytes),
+          }),
+        )
+        .timeout(const Duration(seconds: 60));
+    if (resp.statusCode != 200 && resp.statusCode != 201) {
+      throw Exception(_errorDeRespuesta(resp));
+    }
+    final data = jsonDecode(resp.body);
+    final imageUrl = data is Map ? data['url'] : null;
+    if (imageUrl is! String || imageUrl.isEmpty) {
+      throw Exception('El servidor no devolvió la URL de la imagen.');
+    }
+    return imageUrl;
+  }
+
   bool _reintentando = false;
 
   Future<int> reintentarTodos({int limit = 20}) async {

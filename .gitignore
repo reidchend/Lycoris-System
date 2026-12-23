@@ -107,4 +107,6 @@ tool/respaldos/
 # misma credencial: la regla de arriba, anclada, no las cubre.
 /whatsapp_bot/*/auth/
 /whatsapp_bot/cloudflared.exe
+# Imágenes de platos subidas desde el POS (datos de runtime, no código).
+/whatsapp_bot/menu/uploads/
 # config.json SI se versiona (tiene grupos y puertos, no secretos).

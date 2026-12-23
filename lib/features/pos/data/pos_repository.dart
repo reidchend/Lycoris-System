@@ -720,6 +720,7 @@ class PosRepository {
     bool esContorno = false,
     bool llevaContornos = false,
     String tipo = 'plato', // 'plato' | 'servicio'
+    String? imagenUrl,
     List<({int productoId, double cantidad, String unidad})>? ingredientes,
     List<({int contornoId, int maxSeleccionar})>? contornos,
   }) async {
@@ -732,6 +733,7 @@ class PosRepository {
       'es_contorno': esContorno,
       'lleva_contornos': llevaContornos,
       'tipo': tipo,
+      'imagen_url': imagenUrl,
       'created_at': now,
       'updated_at': now,
     });
@@ -749,6 +751,7 @@ class PosRepository {
     bool? esContorno,
     bool? llevaContornos,
     String? tipo, // 'plato' | 'servicio'
+    String? imagenUrl,
     List<({int productoId, double cantidad, String unidad})>? ingredientes,
     List<({int contornoId, int maxSeleccionar})>? contornos,
   }) async {
@@ -764,6 +767,7 @@ class PosRepository {
       if (esContorno != null) 'es_contorno': esContorno,
       if (llevaContornos != null) 'lleva_contornos': llevaContornos,
       if (tipo != null) 'tipo': tipo,
+      'imagen_url': imagenUrl,
       'updated_at': DateTime.now().toIso8601String(),
     });
     if (ingredientes != null || contornos != null) {
