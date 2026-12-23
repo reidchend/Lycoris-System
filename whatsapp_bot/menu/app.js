@@ -491,13 +491,27 @@
     $('mTitle').textContent = it.nombre;
     $('mDesc').textContent = it.descripcion || (tipo === 'plato' ? 'Preparado al momento.' : 'Disponible para tu pedido.');
     $('mOver').textContent = tipo === 'plato' ? 'Plato de cocina' : 'Producto';
-    const img = heroImageFor(it);
+    const img = imagenDeItem(it);
     const mImg = $('mImg');
     if (img) { mImg.src = img; mImg.style.display = 'block'; } else { mImg.removeAttribute('src'); mImg.style.display = 'none'; }
     $('mPrice').textContent = fmtUsd(it.precio);
     $('mBody').innerHTML = conts.length ? '' : `<div class="muted" style="font-size:13px">Se agregará a tu pedido.</div>`;
+    // Selector de cantidad
+    const qtyRow = $('mQtyRow');
+    const qtyInput = $('mQtyInput');
+    const qtyMinus = $('mQtyMinus');
+    const qtyPlus = $('mQtyPlus');
+    qtyInput.value = 1;
+    qtyRow.style.display = 'flex';
+    qtyMinus.onclick = () => { const v = Math.max(1, (Number(qtyInput.value)||1) - 1); qtyInput.value = v; };
+    qtyPlus.onclick = () => { const v = Math.min(99, (Number(qtyInput.value)||1) + 1); qtyInput.value = v; };
+    qtyInput.onchange = () => { const v = Math.max(1, Math.min(99, Number(qtyInput.value)||1)); qtyInput.value = v; };
     $('mAdd').textContent = 'Agregar al pedido';
-    $('mAdd').onclick = () => { addToCart({ ...it, tipo, contornos: [] }); closeModal(); };
+    $('mAdd').onclick = () => {
+      const cantidad = Math.max(1, Math.min(99, Number(qtyInput.value)||1));
+      addToCart({ ...it, tipo, contornos: [], cantidad });
+      closeModal();
+    };
     $('modal').classList.remove('hidden');
   }
 
@@ -505,7 +519,7 @@
     $('mTitle').textContent = plato.nombre;
     $('mDesc').textContent = plato.descripcion || 'Elige los contornos para acompañar tu plato.';
     $('mOver').textContent = 'Personaliza tu plato';
-    const img = heroImageFor(plato);
+    const img = imagenDeItem(plato);
     const mImg = $('mImg');
     if (img) { mImg.src = img; mImg.style.display = 'block'; } else { mImg.removeAttribute('src'); mImg.style.display = 'none'; }
     $('mPrice').textContent = fmtUsd(plato.precio);
@@ -518,6 +532,16 @@
           <span>${esc(c.nombre)}</span>
           <input type="number" min="0" max="${Math.max(1,Number(c.max_seleccionar)||1)}" value="0" data-cid="${c.id}">
         </div>`).join('')}`;
+    // Selector de cantidad para el plato con contornos
+    const qtyRow = $('mQtyRow');
+    const qtyInput = $('mQtyInput');
+    const qtyMinus = $('mQtyMinus');
+    const qtyPlus = $('mQtyPlus');
+    qtyInput.value = 1;
+    qtyRow.style.display = 'flex';
+    qtyMinus.onclick = () => { const v = Math.max(1, (Number(qtyInput.value)||1) - 1); qtyInput.value = v; };
+    qtyPlus.onclick = () => { const v = Math.min(99, (Number(qtyInput.value)||1) + 1); qtyInput.value = v; };
+    qtyInput.onchange = () => { const v = Math.max(1, Math.min(99, Number(qtyInput.value)||1)); qtyInput.value = v; };
     $('mAdd').textContent = 'Agregar al pedido';
     $('mAdd').onclick = () => {
       let usados = 0; const elegidos = [];
@@ -531,7 +555,8 @@
         usados += take;
       });
       if (!elegidos.length) { alert('Selecciona al menos un contorno.'); return; }
-      addToCart({ ...plato, tipo:'plato', contornos: elegidos });
+      const cantidad = Math.max(1, Math.min(99, Number(qtyInput.value)||1));
+      addToCart({ ...plato, tipo:'plato', contornos: elegidos, cantidad });
       closeModal();
     };
     $('modal').classList.remove('hidden');
@@ -540,8 +565,9 @@
 
   function addToCart(it) {
     const k = keyOf(it);
+    const qty = Number(it.cantidad) || 1;
     const ex = S.cart.find(x => x._k === k);
-    if (ex) ex.cantidad += 1; else S.cart.push({ _k:k, tipo:it.tipo, id:it.id, nombre:it.nombre, precio:Number(it.precio)||0, cantidad:1, contornos: it.contornos||[], descripcion: it.descripcion||'' });
+    if (ex) ex.cantidad += qty; else S.cart.push({ _k:k, tipo:it.tipo, id:it.id, nombre:it.nombre, precio:Number(it.precio)||0, cantidad:qty, contornos: it.contornos||[], descripcion: it.descripcion||'' });
     syncBar(); renderCart();
   }
 

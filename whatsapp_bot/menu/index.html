@@ -142,6 +142,12 @@
     .qbtn{width:32px;height:32px;border-radius:9px;border:0;background:transparent;color:var(--ink);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}
     .qbtn:hover{background:var(--subtle)}
     .qty strong{width:28px;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}
+    .qty-row{display:flex;align-items:center;gap:8px}
+    .qty-selector{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+    .qty-btn{width:40px;height:40px;border:0;background:var(--subtle);color:var(--ink);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s}
+    .qty-btn:hover{background:var(--line)}
+    .qty-selector input{width:64px;height:40px;border:0;background:transparent;text-align:center;font-size:16px;font-weight:700;color:var(--ink);outline:none;-moz-appearance:textfield}
+    .qty-selector input::-webkit-outer-spin-button,.qty-selector input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
     .cart-line-price{text-align:right;min-width:90px}
     .cart-line-price .p{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
     .cart-line-price .rm{margin-top:8px;background:none;border:0;color:var(--muted);font-size:12px;cursor:pointer;padding:4px}
@@ -551,6 +557,14 @@
       <div class="sheet-body">
         <p class="sheet-desc" id="mDesc"></p>
         <div id="mBody"></div>
+        <div id="mQtyRow" class="qty-row" style="display:none;margin-top:12px">
+          <label style="font-size:13px;font-weight:600;color:var(--ink);margin-right:12px">Cantidad</label>
+          <div class="qty-selector">
+            <button type="button" class="qty-btn" id="mQtyMinus" aria-label="Restar">−</button>
+            <input type="number" id="mQtyInput" value="1" min="1" max="99" style="width:64px;text-align:center;border:0;background:transparent;font-size:16px;font-weight:700;color:var(--ink)" aria-label="Cantidad">
+            <button type="button" class="qty-btn" id="mQtyPlus" aria-label="Sumar">+</button>
+          </div>
+        </div>
       </div>
       <div class="sheet-foot">
         <div>
@@ -566,7 +580,7 @@
     const p = location.pathname;
     const base = p.endsWith('/') ? p.slice(0, -1)
       : (p.endsWith('/index.html') ? p.slice(0, -('/index.html'.length)) : p);
-    import(`${base}/app.js?v=11`);
+    import(`${base}/app.js?v=13`);
   </script>
 </body>
 </html>
