@@ -51,6 +51,8 @@ String hostelLibroHuespedesTexto(
     sb.writeln('│ FILA ${fila.toString().padLeft(3)} │ HUESPED: ${r.huespedNombreCompleto.padRight(58)} │');
     sb.writeln('├──────────────────────────────────────────────────────────────────────────────┤');
     sb.writeln('│ TIPO DOC: ${(r.huespedTipoDocumento ?? 'N/A').padRight(10)} │ N° DOC: ${(r.huespedNumeroDocumento ?? 'N/A').padRight(37)} │');
+    sb.writeln('║ NACIONALIDAD: ${(r.nacionalidad ?? 'N/A').padRight(14)} │ PROCEDENCIA: ${(r.procedencia ?? 'N/A').padRight(14)}${' ' * 17}║');
+    sb.writeln('║ DESTINO: ${(r.destino ?? 'N/A').padRight(66)}║');
     sb.writeln('│ HAB.: ${(r.habitacionNumero ?? '').padRight(8)} │ ING. ${r.fechaIngresoFormatted.padRight(9)} ${r.horaEntradaFormatted.padRight(7)} │');
     sb.writeln('│ SAL. ${r.fechaSalidaFormatted.padRight(9)} ${r.horaSalidaFormatted.padRight(7)} │ PER: ${r.personas.toString().padRight(18)} │');
     if (r.grupoNombre != null && r.grupoNombre!.isNotEmpty) {
@@ -66,6 +68,8 @@ String hostelLibroHuespedesTexto(
       sb.writeln('│ FILA ${fila.toString().padLeft(3)} │ ACOMPAÑANTE: ${a.nombreCompleto.padRight(49)} │');
       sb.writeln('├──────────────────────────────────────────────────────────────────────────────┤');
       sb.writeln('│ TIPO DOC: ${(a.tipoDocumento ?? 'N/A').padRight(10)} │ N° DOC: ${(a.numeroDocumento ?? 'N/A').padRight(37)} │');
+      sb.writeln('║ NACIONALIDAD: ${'N/A'.padRight(14)} │ PROCEDENCIA: ${'N/A'.padRight(14)}${' ' * 17}║');
+      sb.writeln('║ DESTINO: ${'N/A'.padRight(66)}║');
       sb.writeln('│ HAB.: ${(r.habitacionNumero ?? '').padRight(8)} │ ING. SAME AS TITULAR │');
       sb.writeln('└──────────────────────────────────────────────────────────────────────────────┘');
       sb.writeln('');
@@ -138,6 +142,9 @@ class HostelReservaConDetalles extends HostelReserva {
     super.horaLimite,
     required super.huespedNombre,
     required super.habitacionNumero,
+    this.nacionalidad,
+    this.procedencia,
+    this.destino,
     this.huespedApellido,
     this.huespedTipoDocumento,
     this.huespedNumeroDocumento,
@@ -149,6 +156,9 @@ class HostelReservaConDetalles extends HostelReserva {
   final String? huespedApellido;
   final String? huespedTipoDocumento;
   final String? huespedNumeroDocumento;
+  final String? nacionalidad;
+  final String? procedencia;
+  final String? destino;
   final int personas; // Total titular + acompañantes
   final List<AcompanteDetalle> acompanantes;
 
@@ -177,6 +187,9 @@ class HostelReservaConDetalles extends HostelReserva {
       huespedTipoDocumento: m['tipo_documento'] as String?,
       huespedNumeroDocumento: m['numero_documento'] as String?,
       grupoNombre: m['grupo_nombre'] as String?,
+      nacionalidad: m['nacionalidad'] as String?,
+      procedencia: m['procedencia'] as String?,
+      destino: m['destino'] as String?,
       personas: (m['personas'] as num?)?.toInt() ?? 1,
       acompanantes: acompanantes,
     );
