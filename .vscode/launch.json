@@ -31,6 +31,7 @@
       "request": "launch",
       "program": "lib/main_hosteleria.dart",
       "deviceId": "linux",
+      "env": { "GDK_BACKEND": "x11" },
       "console": "terminal"
     },
     {
@@ -39,6 +40,7 @@
       "request": "launch",
       "program": "lib/main_pos.dart",
       "deviceId": "linux",
+      "env": { "GDK_BACKEND": "x11" },
       "console": "terminal"
     },
     {
@@ -47,6 +49,7 @@
       "request": "launch",
       "program": "lib/main.dart",
       "deviceId": "linux",
+      "env": { "GDK_BACKEND": "x11" },
       "console": "terminal"
     }
   ]
