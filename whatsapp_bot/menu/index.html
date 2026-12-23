@@ -80,8 +80,16 @@
     .acc-chevron{flex:0 0 auto;width:28px;height:28px;display:flex;align-items:center;justify-content:center;color:var(--accent);transition:transform .2s}
     .acc-group.open .acc-chevron{transform:rotate(180deg)}
     .acc-panel{padding:0 18px 18px;border-top:1px solid #F2ECE1}
-    .acc-subs{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px;margin:0 -2px;scrollbar-width:none}
-    .acc-subs::-webkit-scrollbar{display:none}
+    .acc-children{display:flex;flex-direction:column;gap:10px;margin-top:14px;padding-left:14px;border-left:2px solid var(--line)}
+    .acc-children .acc-group{border-radius:16px}
+    .acc-children .acc-head{padding:11px 14px;gap:10px;background:var(--canvas)}
+    .acc-children .acc-head:hover{background:var(--subtle)}
+    .acc-children .acc-thumb{width:44px;height:36px;flex-basis:44px;font-size:17px}
+    .acc-children .acc-name{font-size:16px}
+    .acc-children .acc-desc{font-size:11.5px}
+    .acc-children .acc-count{font-size:11px;padding:4px 8px}
+    .acc-children .acc-panel{padding:0 14px 12px}
+    .acc-children .acc-grid{gap:12px;padding-top:10px}
     .acc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:12px 0 2px}
     @media(max-width:1000px){.acc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:640px){.acc-grid{grid-template-columns:1fr}}
@@ -275,6 +283,9 @@
       .acc-desc{font-size:11.5px}
       .acc-count{font-size:11px;padding:4px 8px}
       .acc-panel{padding:0 14px 14px}
+      .acc-children{padding-left:8px;gap:8px;margin-top:10px}
+      .acc-children .acc-head{padding:10px 12px}
+      .acc-children .acc-panel{padding:0 10px 10px}
       .acc-grid{gap:12px;padding-top:10px}
       .grid{gap:14px;padding:14px 0 30px}
       .card-body{padding:14px;gap:8px}
@@ -557,7 +568,7 @@
     const p = location.pathname;
     const base = p.endsWith('/') ? p.slice(0, -1)
       : (p.endsWith('/index.html') ? p.slice(0, -('/index.html'.length)) : p);
-    import(`${base}/app.js?v=7`);
+    import(`${base}/app.js?v=8`);
   </script>
 </body>
 </html>

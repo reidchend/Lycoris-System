@@ -46,16 +46,21 @@
       S.vistaInicial = true;
       S.busquedaDesdeInicio = false;
       if (id === 'all') {
-        S.abiertas.clear(); S.subPorCat = {};
+        S.abiertas.clear();
       } else {
         S.abiertas.add(id);
-        if (b.dataset.navSub) S.subPorCat[id] = Number(b.dataset.navSub);
+        if (b.dataset.navSub) {
+          const subKey = 'sub:' + b.dataset.navSub;
+          S.abiertas.add(subKey);
+          S.abiertas.add(id);
+        }
       }
       renderCategoriasInicial();
       closeNavSheet();
+      const targetKey = b.dataset.navSub ? 'sub:' + b.dataset.navSub : id;
       const dest = id === 'all'
         ? $('menuAnchor')
-        : [...$('accordion').querySelectorAll('[data-acc-toggle]')].find(x => x.dataset.accToggle === id);
+        : [...$('accordion').querySelectorAll('[data-acc-toggle]')].find(x => x.dataset.accToggle === targetKey);
       (dest || $('menuAnchor')).scrollIntoView({ behavior: 'smooth', block: 'start' });
     }));
     $('navSheet').classList.remove('hidden');
@@ -74,7 +79,7 @@
     config: null, catalogo: null, mesas: [], habitaciones: [],
     catId: 'all', catKind: 'all', subId: null, cart: [], metodo: 'pv_caja', pagoMovilIdx: 0,
     pedidoId: null, poll: null, search: '', vistaInicial: true, busquedaDesdeInicio: false,
-    abiertas: new Set(), subPorCat: {},
+    abiertas: new Set(),
   };
 
   const BASE = (() => {
@@ -301,44 +306,25 @@
       renderSubCats(); renderGrid();
     }));
   }
-  function subOpcionesDeCategoria(cat) {
-    const raiz = cat._kind === 'plato_raiz' ? subsHijas(cat._subId) : subsDeCategoriaPos(cat.id);
-    const out = [{ id: null, nombre: 'Todos' }];
-    const vistos = new Set();
-    function recorrer(lista, prof) {
-      if (prof > 5) return;
-      for (const s of lista) {
-        if (vistos.has(s.id)) continue;
-        vistos.add(s.id);
-        out.push({ id: s.id, nombre: (prof ? '↳ ' : '') + s.nombre });
-        recorrer(subsHijas(s.id), prof + 1);
-      }
-    }
-    recorrer(raiz, 0);
-    return out;
+  function itemsDirectosDe(id) {
+    const c = S.catalogo; if (!c) return [];
+    return [
+      ...c.productos.filter(p => p.categoria_id === id),
+      ...platosMenu().filter(p => p.categoria_id === id),
+    ];
   }
 
-  function itemsDeCategoria(cat, subId) {
-    const c = S.catalogo; if (!c) return [];
-    const platos = platosMenu();
-    const prodsDe = (id) => c.productos.filter(p => p.categoria_id === id);
-    if (cat._kind === 'plato_raiz') {
-      return platosDeSubArbolFiltrado(subId || cat._subId, platos);
-    }
-    const subcats = subOpcionesDeCategoria(cat).filter(o => o.id !== null).map(o => o.id);
-    if (subId) return [...prodsDe(subId), ...platosDeSubArbolFiltrado(subId, platos)];
-    const prods = subcats.length
-      ? [...prodsDe(cat.id), ...subcats.flatMap(id => prodsDe(id))]
-      : prodsDe(cat.id);
-    let platosOut;
-    if (subcats.length) {
-      const ids = new Set();
-      subcats.forEach(id => platosDeSubArbolFiltrado(id, platos).forEach(p => ids.add(p.id)));
-      platosOut = platos.filter(p => ids.has(p.id));
-    } else {
-      platosOut = platos.filter(p => p.categoria_id === cat.id);
-    }
-    return [...prods, ...platosOut];
+  function hijosDeNodo(cat, id) {
+    if (cat._kind === 'plato_raiz') return subsHijas(id);
+    if (id === cat.id) return subsDeCategoriaPos(id);
+    return subsHijas(id);
+  }
+
+  function totalOpcionesNodo(cat, id, prof = 0) {
+    if (prof > 5) return 0;
+    let n = itemsDirectosDe(id).length;
+    for (const h of hijosDeNodo(cat, id)) n += totalOpcionesNodo(cat, h.id, prof + 1);
+    return n;
   }
 
   function cardHTML(it) {
@@ -384,10 +370,52 @@
     }));
   }
 
+  function nodoAcordeonHTML({ key, cat, nodoId, nombre, descripcion, imagen, etiqueta, prof }) {
+    const abierta = S.abiertas.has(key);
+    const directos = itemsDirectosDe(nodoId);
+    const hijos = prof >= 5 ? [] : hijosDeNodo(cat, nodoId);
+    const total = totalOpcionesNodo(cat, nodoId, prof);
+    const img = prof === 0 ? safeImg(imagen) : null;
+    const thumb = img
+      ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+      : esc((nombre || '?').slice(0, 1).toUpperCase());
+    let panel = '';
+    if (abierta) {
+      const cuerpo = [
+        directos.length ? `<div class="acc-grid">${directos.map(cardHTML).join('')}</div>` : '',
+        hijos.length ? `<div class="acc-children">${hijos.map(h => nodoAcordeonHTML({
+          key: 'sub:' + h.id, cat, nodoId: h.id, nombre: h.nombre,
+          descripcion: h.descripcion || 'Subcategoría', imagen: h.imagen,
+          etiqueta: 'subcategoría', prof: prof + 1,
+        })).join('')}</div>` : '',
+        (!directos.length && !hijos.length) ? '<div class="acc-empty">No hay productos en esta selección.</div>' : '',
+      ].join('');
+      panel = `<div class="acc-panel">
+        ${cuerpo}
+        <div class="acc-close">
+          <button class="pill pill-ghost" data-acc-close="${esc(key)}">↑ Recoger ${etiqueta}</button>
+        </div>
+      </div>`;
+    }
+    return `
+      <section class="acc-group ${abierta ? 'open' : ''}" data-acc-group="${esc(key)}">
+        <button class="acc-head" data-acc-toggle="${esc(key)}" aria-expanded="${abierta}">
+          <span class="acc-thumb">${thumb}</span>
+          <span class="acc-info">
+            <span class="acc-name">${esc(nombre)}</span>
+            <span class="acc-desc">${esc(descripcion || 'Platos y productos disponibles')}</span>
+          </span>
+          <span class="acc-count">${total} ${total === 1 ? 'opción' : 'opciones'}</span>
+          <span class="acc-chevron"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></span>
+        </button>
+        ${panel}
+      </section>`;
+  }
+
   function renderCategoriasInicial() {
-    // Acordeón: una fila por categoría; al pulsarla se despliega hacia abajo
-    // con sus subcategorías y productos, y termina en «Recoger categoría».
-    // Las demás categorías siguen debajo en el mismo flujo de scroll.
+    // Acordeón anidado: categorías y subcategorías comparten la misma lógica.
+    // Cada nivel se despliega hacia abajo, muestra su contenido (productos y
+    // subcategorías hijas) y termina en «Recoger categoría/subcategoría».
     S.vistaInicial = true;
     S.busquedaDesdeInicio = false;
     const cats = catsDisponibles();
@@ -402,68 +430,26 @@
       return;
     }
     const y = window.scrollY;
-    el.innerHTML = cats.map(cat => {
-      const key = String(cat.id);
-      const abierta = S.abiertas.has(key);
-      const subActual = S.subPorCat[key] ?? null;
-      const img = safeImg(cat.imagen);
-      const thumb = img
-        ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
-        : esc((cat.nombre || '?').slice(0, 1).toUpperCase());
-      const n = itemsDeCategoria(cat, subActual).length;
-      const total = itemsDeCategoria(cat, null).length;
-      let panel = '';
-      if (abierta) {
-        const subs = subOpcionesDeCategoria(cat);
-        const items = itemsDeCategoria(cat, subActual);
-        const filtro = subs.length > 1 ? `
-          <div class="acc-subs">
-            ${subs.map(s => `<button class="cat ${subActual === s.id ? 'active' : ''}" data-acc-sub="${esc(key)}" data-sub-id="${s.id === null ? '' : s.id}">${esc(s.nombre)}</button>`).join('')}
-          </div>` : '';
-        panel = `<div class="acc-panel">
-          ${filtro}
-          ${items.length
-            ? `<div class="acc-grid">${items.map(cardHTML).join('')}</div>`
-            : '<div class="acc-empty">No hay productos en esta selección.</div>'}
-          <div class="acc-close">
-            <button class="pill pill-ghost" data-acc-close="${esc(key)}">↑ Recoger categoría</button>
-          </div>
-        </div>`;
-      }
-      return `
-        <section class="acc-group ${abierta ? 'open' : ''}" data-acc-group="${esc(key)}">
-          <button class="acc-head" data-acc-toggle="${esc(key)}" aria-expanded="${abierta}">
-            <span class="acc-thumb">${thumb}</span>
-            <span class="acc-info">
-              <span class="acc-name">${esc(cat.nombre)}</span>
-              <span class="acc-desc">${esc(cat.descripcion || 'Platos y productos disponibles')}</span>
-            </span>
-            <span class="acc-count">${n}${subActual !== null ? '/' + total : ''} opciones</span>
-            <span class="acc-chevron"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></span>
-          </button>
-          ${panel}
-        </section>`;
-    }).join('');
+    el.innerHTML = cats.map(cat => nodoAcordeonHTML({
+      key: String(cat.id), cat,
+      nodoId: cat._kind === 'plato_raiz' ? cat._subId : cat.id,
+      nombre: cat.nombre,
+      descripcion: cat.descripcion || 'Platos y productos disponibles',
+      imagen: cat.imagen, etiqueta: 'categoría', prof: 0,
+    })).join('');
     window.scrollTo(0, y);
     el.querySelectorAll('[data-acc-toggle]').forEach(b => b.addEventListener('click', () => {
       const key = b.dataset.accToggle;
-      if (S.abiertas.has(key)) { S.abiertas.delete(key); delete S.subPorCat[key]; }
+      if (S.abiertas.has(key)) S.abiertas.delete(key);
       else S.abiertas.add(key);
       renderCategoriasInicial();
     }));
     el.querySelectorAll('[data-acc-close]').forEach(b => b.addEventListener('click', () => {
       const key = b.dataset.accClose;
       S.abiertas.delete(key);
-      delete S.subPorCat[key];
       renderCategoriasInicial();
       const head = [...el.querySelectorAll('[data-acc-toggle]')].find(x => x.dataset.accToggle === key);
       if (head) head.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }));
-    el.querySelectorAll('[data-acc-sub]').forEach(b => b.addEventListener('click', () => {
-      const key = b.dataset.accSub;
-      if (b.dataset.subId === '') delete S.subPorCat[key];
-      else S.subPorCat[key] = Number(b.dataset.subId);
-      renderCategoriasInicial();
     }));
     bindCardEventos(el);
   }
