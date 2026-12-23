@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/postgres_providers.dart';
 import '../../../core/data/postgres_service.dart';
 import '../../../core/network/postgres_client.dart';
 import 'hostel_db_backend.dart';
@@ -48,11 +49,21 @@ class HostelDbStateNotifier extends StateNotifier<HostelDbBackend?> {
     }
 
     // ---------------------------------------------------------------
-    // DEBUG: SQLite local obligatorio. Nunca se toca Postgres.
+    // DEBUG: SQLite local obligatorio. Nunca se toca Postgres para
+    // escribir, pero sí se lee para importar datos maestros
+    // (tipos_habitacion, habitaciones, etc.) si hay conexión disponible.
     // ---------------------------------------------------------------
     try {
-      // origenPostgres: null para que no intente importar desde Postgres.
-      final backend = await initHosteleriaSqlite(origenPostgres: null);
+      PostgresService? pg;
+      try {
+        final pool = await _ref.read(postgresPoolProvider.future).timeout(
+          const Duration(seconds: 3),
+        );
+        pg = PostgresService(pool);
+      } catch (_) {
+        pg = null;
+      }
+      final backend = await initHosteleriaSqlite(origenPostgres: pg);
       state = backend;
       return;
     } catch (_) {
