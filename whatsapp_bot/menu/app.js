@@ -290,12 +290,22 @@
       renderSubCats(); renderGrid();
     }));
   }
-  function itemsDirectosDe(id) {
+  function itemsDirectosDe(id, catKind, prof = 0) {
     const c = S.catalogo; if (!c) return [];
-    return [
-      ...c.productos.filter(p => p.categoria_id === id),
-      ...platosMenu().filter(p => p.categoria_id === id),
-    ];
+    if (catKind === 'pos') {
+      if (prof === 0) return c.productos.filter(p => p.categoria_id === id);
+      // Subcategorías bajo categoría POS: pueden tener productos O platos
+      const prods = c.productos.filter(p => p.categoria_id === id);
+      const platos = platosMenu().filter(p => p.categoria_id === id);
+      return prods.length ? prods : platos;
+    }
+    if (catKind === 'plato_raiz') {
+      return platosMenu().filter(p => p.categoria_id === id);
+    }
+    // Fallback: subcategoría sin árbol padre claro
+    const prods = c.productos.filter(p => p.categoria_id === id);
+    const platos = platosMenu().filter(p => p.categoria_id === id);
+    return prods.length ? prods : platos;
   }
 
   function hijosDeNodo(cat, id) {
@@ -306,7 +316,8 @@
 
   function totalOpcionesNodo(cat, id, prof = 0) {
     if (prof > 5) return 0;
-    let n = itemsDirectosDe(id).length;
+    const kind = prof === 0 ? cat._kind : (cat._kind === 'plato_raiz' ? 'plato_raiz' : 'pos');
+    let n = itemsDirectosDe(id, kind, prof).length;
     for (const h of hijosDeNodo(cat, id)) n += totalOpcionesNodo(cat, h.id, prof + 1);
     return n;
   }
@@ -367,7 +378,8 @@
 
   function nodoAcordeonHTML({ key, cat, nodoId, nombre, descripcion, imagen, color, etiqueta, prof }) {
     const abierta = S.abiertas.has(key);
-    const directos = itemsDirectosDe(nodoId);
+    const kind = prof === 0 ? cat._kind : (cat._kind === 'plato_raiz' ? 'plato_raiz' : 'pos');
+    const directos = itemsDirectosDe(nodoId, kind, prof);
     const hijos = prof >= 5 ? [] : hijosDeNodo(cat, nodoId);
     const total = totalOpcionesNodo(cat, nodoId, prof);
     const img = prof === 0 ? safeImg(imagen) : null;
