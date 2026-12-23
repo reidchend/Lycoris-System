@@ -7,8 +7,8 @@ import '../../data/hostel_whatsapp_avisos.dart';
 
 /// Pantalla para visualizar y enviar el Libro Oficial de Registro de Huéspedes (INMV).
 ///
-/// Muestra el libro conforme al formato del Instituto Nacional de Migración (Venezuela)
-/// y permite enviarlo al grupo de WhatsApp de Hostelería.
+/// La visualización en pantalla muestra filas de tabla normales. El documento
+/// literal con formato INMV solo se genera para enviarlo por WhatsApp.
 class HuespedesLibroScreen extends ConsumerStatefulWidget {
   const HuespedesLibroScreen({super.key, this.fecha});
 
@@ -80,7 +80,6 @@ class _HuespedesLibroScreenState extends ConsumerState<HuespedesLibroScreen> {
   @override
   Widget build(BuildContext context) {
     final huespedesAsync = ref.watch(hostelLibroHuespedesProvider(_fechaSeleccionada));
-    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -103,11 +102,10 @@ class _HuespedesLibroScreenState extends ConsumerState<HuespedesLibroScreen> {
         error: (e, _) => Center(
           child: SelectableText(
             'Error: $e',
-            style: TextStyle(color: scheme.error),
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
         ),
         data: (huespedes) {
-          final texto = hostelLibroHuespedesTexto(huespedes, _fechaSeleccionada);
           final estaVacio = huespedes.isEmpty;
 
           return Column(
@@ -132,28 +130,140 @@ class _HuespedesLibroScreenState extends ConsumerState<HuespedesLibroScreen> {
               ),
               const Divider(height: 1),
               Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final ancho = constraints.maxWidth;
-                    final fontSize = ancho > 800 ? 12.0 : 14.0;
-
-                    return SingleChildScrollView(
-                      padding: const EdgeInsets.all(16),
-                      child: SelectableText(
-                        texto,
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: fontSize,
-                          height: 1.3,
-                        ),
-                      ),
-                    );
-                  },
-                ),
+                child: estaVacio
+                    ? const Center(child: Text('Sin registros hoy'))
+                    : _LibroHuespedesTabla(huespedes: huespedes),
               ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Tabla de filas del libro de huéspedes para visualización en pantalla.
+///
+/// El documento literal con bordes de caja (formato INMV) se reserva para el
+/// envío por WhatsApp; aquí se muestran filas normales legibles.
+class _LibroHuespedesTabla extends StatelessWidget {
+  const _LibroHuespedesTabla({required this.huespedes});
+
+  final List<HostelReservaConDetalles> huespedes;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: SingleChildScrollView(
+        child: Table(
+          border: TableBorder.all(color: scheme.outlineVariant),
+          columnWidths: {
+            0: const FixedColumnWidth(42),
+            1: const FixedColumnWidth(150),
+            2: const FixedColumnWidth(112),
+            3: const FixedColumnWidth(64),
+            4: const FixedColumnWidth(128),
+            5: const FixedColumnWidth(128),
+            6: const FixedColumnWidth(56),
+            7: const FixedColumnWidth(140),
+          },
+          children: [
+            TableRow(
+              decoration: BoxDecoration(color: scheme.surfaceContainerHighest),
+              children: [
+                _encabezado('Nro', context),
+                _encabezado('Huésped', context),
+                _encabezado('Documento', context),
+                _encabezado('Hab.', context),
+                _encabezado('Ingreso', context),
+                _encabezado('Salida', context),
+                _encabezado('Pers.', context),
+                _encabezado('Grupo', context),
+              ],
+            ),
+            ..._filasHuespedes(context),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<TableRow> _filasHuespedes(BuildContext context) {
+    final filas = <TableRow>[];
+    for (var i = 0; i < huespedes.length; i++) {
+      final r = huespedes[i];
+      filas.add(
+        TableRow(
+          children: [
+            _celda('${i + 1}', context),
+            _celda(r.huespedNombreCompleto, context),
+            _celda(
+              '${r.huespedTipoDocumento ?? ''} ${r.huespedNumeroDocumento ?? ''}'.trim(),
+              context,
+            ),
+            _celda(r.habitacionNumero ?? '', context),
+            _celda(
+              '${r.fechaIngresoFormatted} ${r.horaEntradaFormatted}',
+              context,
+            ),
+            _celda(
+              '${r.fechaSalidaFormatted} ${r.horaSalidaFormatted}',
+              context,
+            ),
+            _celda(r.personas.toString(), context),
+            _celda(r.grupoNombre ?? '', context),
+          ],
+        ),
+      );
+      for (final a in r.acompanantes) {
+        filas.add(
+          TableRow(
+            children: [
+              _celda('', context),
+              _celda('Acomp.: ${a.nombreCompleto}', context),
+              _celda(
+                '${a.tipoDocumento ?? ''} ${a.numeroDocumento ?? ''}'.trim(),
+                context,
+              ),
+              _celda(r.habitacionNumero ?? '', context),
+              _celda('', context),
+              _celda('', context),
+              _celda('', context),
+              _celda('', context),
+            ],
+          ),
+        );
+      }
+    }
+    return filas;
+  }
+
+  Widget _encabezado(String texto, BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(6),
+      child: Text(
+        texto,
+        style: TextStyle(
+          fontWeight: FontWeight.bold,
+          fontSize: 11,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+  }
+
+  Widget _celda(String texto, BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(6),
+      child: Text(
+        texto,
+        style: const TextStyle(fontSize: 11),
+        overflow: TextOverflow.ellipsis,
+        maxLines: 1,
       ),
     );
   }
