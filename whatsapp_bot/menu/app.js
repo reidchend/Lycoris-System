@@ -41,13 +41,22 @@
     $('navGroups').innerHTML = html;
     $('navGroups').querySelectorAll('[data-nav-id]').forEach(b => b.addEventListener('click', () => {
       const id = b.dataset.navId;
-      if (id === 'all') { S.catId = 'all'; S.catKind = 'all'; S.subId = null; }
-      else if (b.dataset.navKind === 'plato_raiz') { S.catId = id; S.catKind = 'plato_raiz'; S.subId = b.dataset.navSub ? Number(b.dataset.navSub) : Number(String(id).replace('sc:','')); }
-      else { S.catId = Number(id); S.catKind = 'pos'; S.subId = b.dataset.navSub ? Number(b.dataset.navSub) : null; }
-      S.vistaInicial = false;
+      S.search = '';
+      $('searchInput').value = '';
+      S.vistaInicial = true;
       S.busquedaDesdeInicio = false;
-      renderCats(); renderGrid(); closeNavSheet();
-      $('menuAnchor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (id === 'all') {
+        S.abiertas.clear(); S.subPorCat = {};
+      } else {
+        S.abiertas.add(id);
+        if (b.dataset.navSub) S.subPorCat[id] = Number(b.dataset.navSub);
+      }
+      renderCategoriasInicial();
+      closeNavSheet();
+      const dest = id === 'all'
+        ? $('menuAnchor')
+        : [...$('accordion').querySelectorAll('[data-acc-toggle]')].find(x => x.dataset.accToggle === id);
+      (dest || $('menuAnchor')).scrollIntoView({ behavior: 'smooth', block: 'start' });
     }));
     $('navSheet').classList.remove('hidden');
     document.body.style.overflow = 'hidden';
@@ -65,6 +74,7 @@
     config: null, catalogo: null, mesas: [], habitaciones: [],
     catId: 'all', catKind: 'all', subId: null, cart: [], metodo: 'pv_caja', pagoMovilIdx: 0,
     pedidoId: null, poll: null, search: '', vistaInicial: true, busquedaDesdeInicio: false,
+    abiertas: new Set(), subPorCat: {},
   };
 
   const BASE = (() => {
@@ -200,6 +210,8 @@
 
   function renderCats() {
     const el = $('cats');
+    $('accordion').classList.add('hidden');
+    $('grid').classList.remove('hidden');
     el.classList.remove('hidden');
     const cats = catsDisponibles();
     const all = [{id:'all', nombre:'Todo', _kind:'all'}, ...cats];
@@ -289,72 +301,56 @@
       renderSubCats(); renderGrid();
     }));
   }
-  function opcionesDeCategoria(cat) {
-    const c = S.catalogo; if (!c) return 0;
-    if (cat._kind === 'plato_raiz') return countSubArbol(cat._subId);
-    let n = c.productos.filter(p => p.categoria_id === cat.id).length;
-    for (const sub of subsDeCategoriaPos(cat.id)) {
-      n += countSubArbol(sub.id) + c.productos.filter(p => p.categoria_id === sub.id).length;
-    }
-    n += platosMenu().filter(p => p.categoria_id === cat.id).length;
-    return n;
-  }
-
-  function renderCategoriasInicial() {
-    // Vista inicial: tarjetas de categorías; al pulsar una se expande para
-    // mostrar sus subcategorías y platos/productos.
-    S.vistaInicial = true;
-    S.busquedaDesdeInicio = false;
-    const cats = catsDisponibles();
-    $('cats').classList.add('hidden');
-    $('subcats').classList.add('hidden');
-    $('emptyCat').classList.add('hidden');
-    const el = $('grid');
-    if (!cats.length) {
-      el.innerHTML = '<div class="empty" style="grid-column:1/-1"><h3>No hay categorías disponibles</h3><p>Contacte al administrador para configurar el menú.</p></div>';
-      return;
-    }
-    el.innerHTML = cats.map(cat => {
-      const img = safeImg(cat.imagen);
-      const media = img
-        ? `<img src="${esc(img)}" alt="${esc(cat.nombre)}" loading="lazy" referrerpolicy="no-referrer">`
-        : `<div class="ph"><span class="ph-badge">${esc((cat.nombre||'?').slice(0,1).toUpperCase())}</span><span class="ph-kind">Categoría</span></div>`;
-      const n = opcionesDeCategoria(cat);
-      return `
-        <article class="card" data-cat-id="${esc(String(cat.id))}" data-cat-kind="${esc(cat._kind||'pos')}">
-          <div class="card-media">${media}<div class="overlay"></div><div class="meta-float">${n} opciones</div></div>
-          <div class="card-body">
-            <h3 class="card-name">${esc(cat.nombre)}</h3>
-            <p class="card-desc">${esc(cat.descripcion || 'Platos y productos disponibles')}</p>
-          </div>
-        </article>`;
-    }).join('');
-    el.querySelectorAll('[data-cat-id]').forEach(card => card.addEventListener('click', () => {
-      const raw = card.dataset.catId;
-      if (card.dataset.catKind === 'plato_raiz') {
-        S.catId = raw; S.catKind = 'plato_raiz'; S.subId = Number(String(raw).replace('sc:', ''));
-      } else {
-        S.catId = Number(raw); S.catKind = 'pos'; S.subId = null;
+  function subOpcionesDeCategoria(cat) {
+    const raiz = cat._kind === 'plato_raiz' ? subsHijas(cat._subId) : subsDeCategoriaPos(cat.id);
+    const out = [{ id: null, nombre: 'Todos' }];
+    const vistos = new Set();
+    function recorrer(lista, prof) {
+      if (prof > 5) return;
+      for (const s of lista) {
+        if (vistos.has(s.id)) continue;
+        vistos.add(s.id);
+        out.push({ id: s.id, nombre: (prof ? '↳ ' : '') + s.nombre });
+        recorrer(subsHijas(s.id), prof + 1);
       }
-      S.vistaInicial = false;
-      renderCats(); renderGrid();
-      $('menuAnchor').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }));
+    }
+    recorrer(raiz, 0);
+    return out;
   }
 
-  function renderGrid() {
-    const items = itemsDeVista();
-    $('emptyCat').classList.toggle('hidden', items.length !== 0);
-    $('grid').innerHTML = items.map(it => {
-      const img = heroImageFor(it);
-      const media = img
-        ? `<img src="${esc(img)}" alt="${esc(it.nombre)}" loading="lazy" referrerpolicy="no-referrer">`
-        : `<div class="ph"><span class="ph-badge">${esc((it.nombre||'?').slice(0,1).toUpperCase())}</span><span class="ph-kind">${esc(phKind(it))}</span></div>`;
-      const meta = it.tipo === 'plato'
-        ? (it.lleva_contornos ? 'Personalizable · elige contornos' : 'Plato de cocina')
-        : (it.unidad_medida || 'Producto');
-      const tasa = S.config?.tasa_bcv;
-      return `
+  function itemsDeCategoria(cat, subId) {
+    const c = S.catalogo; if (!c) return [];
+    const platos = platosMenu();
+    const prodsDe = (id) => c.productos.filter(p => p.categoria_id === id);
+    if (cat._kind === 'plato_raiz') {
+      return platosDeSubArbolFiltrado(subId || cat._subId, platos);
+    }
+    const subcats = subOpcionesDeCategoria(cat).filter(o => o.id !== null).map(o => o.id);
+    if (subId) return [...prodsDe(subId), ...platosDeSubArbolFiltrado(subId, platos)];
+    const prods = subcats.length
+      ? [...prodsDe(cat.id), ...subcats.flatMap(id => prodsDe(id))]
+      : prodsDe(cat.id);
+    let platosOut;
+    if (subcats.length) {
+      const ids = new Set();
+      subcats.forEach(id => platosDeSubArbolFiltrado(id, platos).forEach(p => ids.add(p.id)));
+      platosOut = platos.filter(p => ids.has(p.id));
+    } else {
+      platosOut = platos.filter(p => p.categoria_id === cat.id);
+    }
+    return [...prods, ...platosOut];
+  }
+
+  function cardHTML(it) {
+    const img = heroImageFor(it);
+    const media = img
+      ? `<img src="${esc(img)}" alt="${esc(it.nombre)}" loading="lazy" referrerpolicy="no-referrer">`
+      : `<div class="ph"><span class="ph-badge">${esc((it.nombre||'?').slice(0,1).toUpperCase())}</span><span class="ph-kind">${esc(phKind(it))}</span></div>`;
+    const meta = it.tipo === 'plato'
+      ? (it.lleva_contornos ? 'Personalizable · elige contornos' : 'Plato de cocina')
+      : (it.unidad_medida || 'Producto');
+    const tasa = S.config?.tasa_bcv;
+    return `
       <article class="card" data-open="${it.tipo}:${it.id}">
         <div class="card-media">
           ${media}
@@ -373,18 +369,112 @@
           </div>
         </div>
       </article>`;
-    }).join('');
+  }
 
-    $('grid').querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', (e) => {
+  function bindCardEventos(container) {
+    container.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', (e) => {
       e.stopPropagation();
       const [tipo, id] = b.dataset.add.split(':');
       onAddClick(tipo, Number(id));
     }));
-    $('grid').querySelectorAll('[data-open]').forEach(card => card.addEventListener('click', (e) => {
+    container.querySelectorAll('[data-open]').forEach(card => card.addEventListener('click', (e) => {
       if (e.target.closest('[data-add]')) return;
       const [tipo, id] = card.dataset.open.split(':');
       onAddClick(tipo, Number(id));
     }));
+  }
+
+  function renderCategoriasInicial() {
+    // Acordeón: una fila por categoría; al pulsarla se despliega hacia abajo
+    // con sus subcategorías y productos, y termina en «Recoger categoría».
+    // Las demás categorías siguen debajo en el mismo flujo de scroll.
+    S.vistaInicial = true;
+    S.busquedaDesdeInicio = false;
+    const cats = catsDisponibles();
+    $('cats').classList.add('hidden');
+    $('subcats').classList.add('hidden');
+    $('grid').classList.add('hidden');
+    $('emptyCat').classList.add('hidden');
+    const el = $('accordion');
+    el.classList.remove('hidden');
+    if (!cats.length) {
+      el.innerHTML = '<div class="empty"><h3>No hay categorías disponibles</h3><p>Contacte al administrador para configurar el menú.</p></div>';
+      return;
+    }
+    const y = window.scrollY;
+    el.innerHTML = cats.map(cat => {
+      const key = String(cat.id);
+      const abierta = S.abiertas.has(key);
+      const subActual = S.subPorCat[key] ?? null;
+      const img = safeImg(cat.imagen);
+      const thumb = img
+        ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+        : esc((cat.nombre || '?').slice(0, 1).toUpperCase());
+      const n = itemsDeCategoria(cat, subActual).length;
+      const total = itemsDeCategoria(cat, null).length;
+      let panel = '';
+      if (abierta) {
+        const subs = subOpcionesDeCategoria(cat);
+        const items = itemsDeCategoria(cat, subActual);
+        const filtro = subs.length > 1 ? `
+          <div class="acc-subs">
+            ${subs.map(s => `<button class="cat ${subActual === s.id ? 'active' : ''}" data-acc-sub="${esc(key)}" data-sub-id="${s.id === null ? '' : s.id}">${esc(s.nombre)}</button>`).join('')}
+          </div>` : '';
+        panel = `<div class="acc-panel">
+          ${filtro}
+          ${items.length
+            ? `<div class="acc-grid">${items.map(cardHTML).join('')}</div>`
+            : '<div class="acc-empty">No hay productos en esta selección.</div>'}
+          <div class="acc-close">
+            <button class="pill pill-ghost" data-acc-close="${esc(key)}">↑ Recoger categoría</button>
+          </div>
+        </div>`;
+      }
+      return `
+        <section class="acc-group ${abierta ? 'open' : ''}" data-acc-group="${esc(key)}">
+          <button class="acc-head" data-acc-toggle="${esc(key)}" aria-expanded="${abierta}">
+            <span class="acc-thumb">${thumb}</span>
+            <span class="acc-info">
+              <span class="acc-name">${esc(cat.nombre)}</span>
+              <span class="acc-desc">${esc(cat.descripcion || 'Platos y productos disponibles')}</span>
+            </span>
+            <span class="acc-count">${n}${subActual !== null ? '/' + total : ''} opciones</span>
+            <span class="acc-chevron"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></span>
+          </button>
+          ${panel}
+        </section>`;
+    }).join('');
+    window.scrollTo(0, y);
+    el.querySelectorAll('[data-acc-toggle]').forEach(b => b.addEventListener('click', () => {
+      const key = b.dataset.accToggle;
+      if (S.abiertas.has(key)) { S.abiertas.delete(key); delete S.subPorCat[key]; }
+      else S.abiertas.add(key);
+      renderCategoriasInicial();
+    }));
+    el.querySelectorAll('[data-acc-close]').forEach(b => b.addEventListener('click', () => {
+      const key = b.dataset.accClose;
+      S.abiertas.delete(key);
+      delete S.subPorCat[key];
+      renderCategoriasInicial();
+      const head = [...el.querySelectorAll('[data-acc-toggle]')].find(x => x.dataset.accToggle === key);
+      if (head) head.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }));
+    el.querySelectorAll('[data-acc-sub]').forEach(b => b.addEventListener('click', () => {
+      const key = b.dataset.accSub;
+      if (b.dataset.subId === '') delete S.subPorCat[key];
+      else S.subPorCat[key] = Number(b.dataset.subId);
+      renderCategoriasInicial();
+    }));
+    bindCardEventos(el);
+  }
+
+  function renderGrid() {
+    $('accordion').classList.add('hidden');
+    $('grid').classList.remove('hidden');
+    const items = itemsDeVista();
+    $('emptyCat').classList.toggle('hidden', items.length !== 0);
+    $('grid').innerHTML = items.map(cardHTML).join('');
+    bindCardEventos($('grid'));
   }
 
   function findItem(tipo, id) {
@@ -732,16 +822,17 @@
     });
     $('searchInput').addEventListener('input', (e) => {
       S.search = e.target.value || '';
-      if (S.search && S.vistaInicial) {
+      if (S.search) {
         S.busquedaDesdeInicio = true;
         S.vistaInicial = false;
         S.catId = 'all'; S.catKind = 'all'; S.subId = null;
         renderCats();
-      } else if (!S.search && S.busquedaDesdeInicio) {
+        renderGrid();
+      } else if (S.busquedaDesdeInicio) {
         renderCategoriasInicial();
-        return;
+      } else if (!S.vistaInicial) {
+        renderGrid();
       }
-      renderGrid();
     });
     $('fabNav').addEventListener('click', openNavSheet);
     document.querySelectorAll('#modeBox .mode-btn').forEach(b => b.addEventListener('click', () => setOrigen(b.dataset.mode)));

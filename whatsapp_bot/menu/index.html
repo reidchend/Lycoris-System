@@ -65,6 +65,29 @@
     .subcats{padding-top:2px}
     .subcats .cat{min-height:36px;padding:7px 14px;font-size:12px}
     .hidden{display:none !important}
+    /* acordeón de categorías */
+    .acc{display:flex;flex-direction:column;gap:12px;padding:18px 0 40px}
+    .acc-group{background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden;transition:border-color .18s,box-shadow .18s}
+    .acc-group.open{border-color:#D0C2AE;box-shadow:0 10px 26px rgba(31,28,24,.06)}
+    .acc-head{width:100%;display:flex;align-items:center;gap:14px;padding:14px 18px;border:0;background:#fff;cursor:pointer;text-align:left;transition:background .15s}
+    .acc-head:hover{background:#FCFAF7}
+    .acc-thumb{width:64px;height:48px;border-radius:12px;overflow:hidden;flex:0 0 64px;background:linear-gradient(135deg,#DDD1BC,#B9A98E);display:flex;align-items:center;justify-content:center;color:#5C5347;font-family:var(--font-d);font-size:24px;font-weight:700}
+    .acc-thumb img{width:100%;height:100%;object-fit:cover}
+    .acc-info{flex:1;min-width:0}
+    .acc-name{font-family:var(--font-d);font-size:19px;line-height:1.2;font-weight:800;color:var(--ink);margin:0}
+    .acc-desc{font-size:12.5px;color:var(--muted);margin:3px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .acc-count{flex:0 0 auto;font-size:12px;font-weight:700;color:var(--muted);background:var(--subtle);padding:5px 10px;border-radius:999px;white-space:nowrap}
+    .acc-chevron{flex:0 0 auto;width:28px;height:28px;display:flex;align-items:center;justify-content:center;color:var(--accent);transition:transform .2s}
+    .acc-group.open .acc-chevron{transform:rotate(180deg)}
+    .acc-panel{padding:0 18px 18px;border-top:1px solid #F2ECE1}
+    .acc-subs{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px;margin:0 -2px;scrollbar-width:none}
+    .acc-subs::-webkit-scrollbar{display:none}
+    .acc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:12px 0 2px}
+    @media(max-width:1000px){.acc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:640px){.acc-grid{grid-template-columns:1fr}}
+    .acc-empty{margin:12px 0 0;padding:18px;text-align:center;color:var(--muted);font-size:13px;background:var(--canvas);border:1px dashed var(--line);border-radius:14px}
+    .acc-close{display:flex;justify-content:center;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+    .acc-close .pill-ghost{min-height:38px;padding:8px 16px;font-size:12.5px}
     /* grid */
     .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:18px 0 40px}
     @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -245,6 +268,14 @@
       .search{min-width:0;flex:1 1 auto}
       .cats{gap:8px;padding:12px 0 4px}
       .cat{padding:8px 14px;min-height:40px}
+      .acc{gap:10px;padding:12px 0 30px}
+      .acc-head{padding:12px 14px;gap:10px}
+      .acc-thumb{width:52px;height:42px;flex-basis:52px;font-size:19px}
+      .acc-name{font-size:17px}
+      .acc-desc{font-size:11.5px}
+      .acc-count{font-size:11px;padding:4px 8px}
+      .acc-panel{padding:0 14px 14px}
+      .acc-grid{gap:12px;padding-top:10px}
       .grid{gap:14px;padding:14px 0 30px}
       .card-body{padding:14px;gap:8px}
       .card-foot{padding-top:10px;gap:8px}
@@ -370,7 +401,8 @@
         <h3>Sin resultados</h3>
         <p>No encontramos productos en esta selección.</p>
       </div>
-      <div class="grid" id="grid"></div>
+      <div class="acc hidden" id="accordion"></div>
+      <div class="grid hidden" id="grid"></div>
       <div class="foot-note" id="footNote">La Posada de Daniel C.A. · Puerto Ordaz · Precios en USD (Bs. según tasa BCV).</div>
     </section>
 
@@ -525,7 +557,7 @@
     const p = location.pathname;
     const base = p.endsWith('/') ? p.slice(0, -1)
       : (p.endsWith('/index.html') ? p.slice(0, -('/index.html'.length)) : p);
-    import(`${base}/app.js?v=6`);
+    import(`${base}/app.js?v=7`);
   </script>
 </body>
 </html>
