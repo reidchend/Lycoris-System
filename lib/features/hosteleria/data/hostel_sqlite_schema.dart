@@ -266,6 +266,8 @@ final List<String> hosteleriaSqliteSchema = [
       huesped_referencia TEXT,
       tipo_saldo TEXT NOT NULL DEFAULT 'ninguno',
       monto_saldo REAL NOT NULL DEFAULT 0,
+      fecha_entrada TEXT,
+      fecha_salida TEXT,
       creado_por INTEGER,
       creado_en TEXT,
       FOREIGN KEY (habitacion_id) REFERENCES habitaciones(id)

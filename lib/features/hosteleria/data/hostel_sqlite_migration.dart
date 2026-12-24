@@ -268,6 +268,16 @@ const List<({String tabla, String columna, String ddl})> _migracionesColumnas =
     columna: 'usuario_id',
     ddl: 'ALTER TABLE hosteleria_pagos ADD COLUMN usuario_id INTEGER',
   ),
+  (
+    tabla: 'hosteleria_apertura_inicial',
+    columna: 'fecha_entrada',
+    ddl: 'ALTER TABLE hosteleria_apertura_inicial ADD COLUMN fecha_entrada TEXT',
+  ),
+  (
+    tabla: 'hosteleria_apertura_inicial',
+    columna: 'fecha_salida',
+    ddl: 'ALTER TABLE hosteleria_apertura_inicial ADD COLUMN fecha_salida TEXT',
+  ),
 ];
 
 /// Crea las tablas/columnas nuevas sin tocar los datos existentes.
@@ -277,6 +287,9 @@ Future<void> migrarEsquemaSqlite(Database db) async {
   }
   for (final migracion in _migracionesColumnas) {
     final info = await db.rawQuery('PRAGMA table_info(${migracion.tabla})');
+    // Si la tabla no existe (BD vieja sin las tablas nuevas), no hay columnas
+    // que agregar; se salta esta migración.
+    if (info.isEmpty) continue;
     final existe = info.any((f) => f['name'] == migracion.columna);
     if (!existe) await db.execute(migracion.ddl);
   }

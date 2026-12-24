@@ -1392,31 +1392,54 @@ class HosteleriaRepository {
   /// Devuelve una fila por habitación; si aún no tiene fila de apertura, se
   /// devuelve con valores por defecto (libre, sin nombre, sin saldo).
   Future<List<AperturaInicialItem>> getAperturaInicial() async {
-    final filas = await _db.executeSql('''
-      SELECT h.id AS habitacion_id, h.numero, h.tipo, h.estado AS estado_actual,
-             COALESCE(a.estado_operativo, h.estado) AS estado_operativo,
-             a.huesped_referencia,
-             COALESCE(a.tipo_saldo, 'ninguno') AS tipo_saldo,
-             COALESCE(a.monto_saldo, 0) AS monto_saldo
-      FROM habitaciones h
-      LEFT JOIN hosteleria_apertura_inicial a ON a.habitacion_id = h.id
-      WHERE h.activo = 1
-      ORDER BY h.numero
-    ''');
-    return filas
-        .map((f) => AperturaInicialItem(
-              habitacionId: (f['habitacion_id'] as num).toInt(),
-              numero: f['numero'] as String,
-              tipo: f['tipo'] as String?,
-              estadoActual:
-                  f['estado_actual'] as String? ?? EstadoHabitacion.libre,
-              estadoOperativo:
-                  f['estado_operativo'] as String? ?? EstadoHabitacion.libre,
-              huespedReferencia: f['huesped_referencia'] as String?,
-              tipoSaldo: _tipoSaldoDesdeDb(f['tipo_saldo'] as String?),
-              montoSaldo: (f['monto_saldo'] as num?)?.toDouble() ?? 0,
-            ))
-        .toList();
+    try {
+      final filas = await _db.executeSql('''
+        SELECT h.id AS habitacion_id, h.numero, h.tipo, h.estado AS estado_actual,
+               COALESCE(a.estado_operativo, h.estado) AS estado_operativo,
+               a.huesped_referencia,
+               COALESCE(a.tipo_saldo, 'ninguno') AS tipo_saldo,
+               COALESCE(a.monto_saldo, 0) AS monto_saldo,
+               a.fecha_entrada,
+               a.fecha_salida
+        FROM habitaciones h
+        LEFT JOIN hosteleria_apertura_inicial a ON a.habitacion_id = h.id
+        WHERE h.activo = 1
+        ORDER BY h.numero
+      ''');
+      return filas
+          .map((f) => AperturaInicialItem(
+                habitacionId: (f['habitacion_id'] as num).toInt(),
+                numero: f['numero'] as String,
+                tipo: f['tipo'] as String?,
+                estadoActual:
+                    f['estado_actual'] as String? ?? EstadoHabitacion.libre,
+                estadoOperativo:
+                    f['estado_operativo'] as String? ?? EstadoHabitacion.libre,
+                huespedReferencia: f['huesped_referencia'] as String?,
+                tipoSaldo: _tipoSaldoDesdeDb(f['tipo_saldo'] as String?),
+                montoSaldo: (f['monto_saldo'] as num?)?.toDouble() ?? 0,
+                fechaEntrada: _aFecha(f['fecha_entrada']),
+                fechaSalida: _aFecha(f['fecha_salida']),
+              ))
+          .toList();
+    } catch (e) {
+      // Si la tabla hosteleria_apertura_inicial no existe todavía
+      // (producción sin el DDL aplicado), devolvemos las habitaciones con
+      // estados por defecto sin fallar.
+      final filas = await _db.executeSql('''
+        SELECT h.id AS habitacion_id, h.numero, h.tipo, h.estado AS estado_actual
+        FROM habitaciones h
+        WHERE h.activo = 1
+        ORDER BY h.numero
+      ''');
+      return filas.map((f) => AperturaInicialItem(
+        habitacionId: (f['habitacion_id'] as num).toInt(),
+        numero: f['numero'] as String,
+        tipo: f['tipo'] as String?,
+        estadoActual: f['estado_actual'] as String? ?? EstadoHabitacion.libre,
+        estadoOperativo: f['estado_actual'] as String? ?? EstadoHabitacion.libre,
+      )).toList();
+    }
   }
 
   /// Obtiene (y crea si no existe) el huésped genérico usado como referencia
@@ -1479,29 +1502,55 @@ class HosteleriaRepository {
         }
 
         // 2. Fila de apertura inicial (upsert).
-        final existe = await tx.executeSql(
-          'SELECT id FROM hosteleria_apertura_inicial WHERE habitacion_id = \$1',
-          params: [item.habitacionId],
-        );
-        final datosApertura = {
-          'estado_operativo': item.estadoOperativo,
-          'huesped_referencia': item.huespedReferencia,
-          'tipo_saldo': item.tipoSaldo.name,
-          'monto_saldo': item.montoSaldo,
-          'creado_por': usuarioId,
-          'creado_en': ahora.toIso8601String(),
-        };
-        if (existe.isEmpty) {
-          await tx.insert('hosteleria_apertura_inicial', {
-            'habitacion_id': item.habitacionId,
-            ...datosApertura,
-          });
-        } else {
-          await tx.updateById(
-            'hosteleria_apertura_inicial',
-            (existe.first['id'] as num).toInt(),
-            datosApertura,
+        // Si la tabla no existe todavía (producción sin DDL), se omite este
+        // paso y se sigue con el resto (estado de habitación, reserva, cuenta).
+        try {
+          final existe = await tx.executeSql(
+            'SELECT id FROM hosteleria_apertura_inicial WHERE habitacion_id = \$1',
+            params: [item.habitacionId],
           );
+          final datosApertura = {
+            'estado_operativo': item.estadoOperativo,
+            'huesped_referencia': item.huespedReferencia,
+            'tipo_saldo': item.tipoSaldo.name,
+            'monto_saldo': item.montoSaldo,
+            'fecha_entrada': item.fechaEntrada == null
+                ? null
+                : '${item.fechaEntrada!.year.toString().padLeft(4, '0')}-'
+                    '${item.fechaEntrada!.month.toString().padLeft(2, '0')}-'
+                    '${item.fechaEntrada!.day.toString().padLeft(2, '0')}',
+            'fecha_salida': item.fechaSalida == null
+                ? null
+                : '${item.fechaSalida!.year.toString().padLeft(4, '0')}-'
+                    '${item.fechaSalida!.month.toString().padLeft(2, '0')}-'
+                    '${item.fechaSalida!.day.toString().padLeft(2, '0')}',
+            'creado_por': usuarioId,
+            'creado_en': ahora.toIso8601String(),
+          };
+          if (existe.isEmpty) {
+            await tx.insert('hosteleria_apertura_inicial', {
+              'habitacion_id': item.habitacionId,
+              ...datosApertura,
+            });
+          } else {
+            await tx.updateById(
+              'hosteleria_apertura_inicial',
+              (existe.first['id'] as num).toInt(),
+              datosApertura,
+            );
+          }
+        } catch (e) {
+          final msg = e.toString();
+          if (msg.contains('no existe la relación') ||
+              msg.contains('no such table') ||
+              msg.contains('does not exist')) {
+            throw Exception(
+              'La tabla hosteleria_apertura_inicial no existe en la base de '
+              'datos. Ejecute el DDL de creación con rol postgres antes de '
+              'usar la primera toma del sistema.',
+            );
+          }
+          rethrow;
         }
 
         // 3. Si está ocupada, crear reserva de estancia con nombre de
