@@ -17,6 +17,7 @@ abstract final class EstadoHabitacion {
   static const opciones = [libre, aseo, mantenimiento];
 
   static String label(String? v) => switch (v) {
+        'ocupada' => 'Ocupada',
         aseo => 'Aseo',
         mantenimiento => 'Mantenimiento',
         _ => 'Libre',
