@@ -78,10 +78,23 @@ Future<void> _importarDatosMaestrosDesdePostgres(
       // Postgres puede tener columnas que la BD local todavía no tiene. Se
       // filtran para que un `activo`/timestamp nuevo no tire toda la importación.
       final columnasDestino = await _columnasDe(sqlite, tabla);
+      // El estado operativo (libre/aseo/mantenimiento) es propio de Hostelería
+      // y se gestiona localmente en SQLite: no se importa desde PostgreSQL para
+      // que un check-out previo en Postgres no deje las habitaciones en "aseo"
+      // al reiniciar la app localmente.
+      final columnasEstado = {
+        'estado',
+        'estado_notas',
+        'estado_actualizado_en'
+      };
       for (final fila in filas) {
         final data = <String, dynamic>{};
         fila.forEach((k, v) {
-          if (v != null && columnasDestino.contains(k)) data[k] = v;
+          if (v != null &&
+              columnasDestino.contains(k) &&
+              !(tabla == 'habitaciones' && columnasEstado.contains(k))) {
+            data[k] = v;
+          }
         });
         if (data.isEmpty) continue;
         await _upsertFila(sqlite, tabla, data);
