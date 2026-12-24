@@ -128,6 +128,7 @@ class _HostelPrimeraTomaScreenState
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     const Text(
                       'Carga inicial de habitaciones',
@@ -148,8 +149,10 @@ class _HostelPrimeraTomaScreenState
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Expanded(
+                    SingleChildScrollView(
                       child: ListView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
                         itemCount: _items.length,
                         itemBuilder: (context, i) => _FilaHabitacion(
                           key: ValueKey(_items[i].habitacionId),
