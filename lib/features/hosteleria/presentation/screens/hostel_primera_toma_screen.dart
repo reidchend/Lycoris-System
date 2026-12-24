@@ -6,6 +6,7 @@
 ///   ocupada),
 /// - nombre de referencia del huésped para las ocupadas (solo referencia, no
 ///   se registra en hosteleria_huespedes),
+/// - fecha de entrada y salida para las ocupadas,
 /// - saldo inicial a favor o deuda por habitación.
 ///
 /// Solo accesible para usuarios administradores.
@@ -37,8 +38,7 @@ class _HostelPrimeraTomaScreenState
   bool _guardando = false;
   String? _error;
 
-  /// Ítems de la primera toma, uno por habitación (índice por posición en la
-  /// lista; la clave de cada fila es el habitacionId).
+  /// Ítems de la primera toma, uno por habitación.
   late List<AperturaInicialItem> _items;
 
   @override
@@ -139,24 +139,24 @@ class _HostelPrimeraTomaScreenState
                   Text(
                     'Marca el estado de cada habitación. Si está ocupada, '
                     'escribe el nombre de referencia del huésped (solo '
-                    'referencia, no se registra en la tabla de huéspedes). '
-                    'Agrega un saldo inicial a favor o deuda si aplica.',
+                    'referencia, no se registra en la tabla de huéspedes), '
+                    'las fechas de entrada/salida y un saldo inicial a favor '
+                    'o deuda si aplica.',
                     style: TextStyle(
                       fontSize: 13,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: 16),
-                  ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: _items.length,
-                    itemBuilder: (context, i) => _FilaHabitacion(
-                      key: ValueKey(_items[i].habitacionId),
-                      item: _items[i],
+                  ..._items.asMap().entries.map((entry) {
+                    final i = entry.key;
+                    final item = entry.value;
+                    return _FilaHabitacion(
+                      key: ValueKey(item.habitacionId),
+                      item: item,
                       onCambio: (siguiente) => _actualizarItem(i, siguiente),
-                    ),
-                  ),
+                    );
+                  }).toList(),
                   const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
@@ -241,6 +241,11 @@ class _HostelPrimeraTomaScreenState
               'La habitación ${item.numero} está ocupada sin nombre de referencia.');
           return;
         }
+        if (item.fechaEntrada == null) {
+          _setError(
+              'La habitación ${item.numero} está ocupada sin fecha de entrada.');
+          return;
+        }
       }
       if (item.tipoSaldo != TipoSaldoApertura.ninguno && item.montoSaldo <= 0) {
         _setError('La habitación ${item.numero} tiene saldo sin monto.');
@@ -295,6 +300,8 @@ class _FilaHabitacion extends StatefulWidget {
 class _FilaHabitacionState extends State<_FilaHabitacion> {
   late final TextEditingController _nombreCtrl;
   late final TextEditingController _montoCtrl;
+  late final TextEditingController _fechaEntradaCtrl;
+  late final TextEditingController _fechaSalidaCtrl;
 
   @override
   void initState() {
@@ -302,6 +309,16 @@ class _FilaHabitacionState extends State<_FilaHabitacion> {
     _nombreCtrl = TextEditingController(text: widget.item.huespedReferencia);
     _montoCtrl = TextEditingController(
       text: widget.item.montoSaldo.toStringAsFixed(0),
+    );
+    _fechaEntradaCtrl = TextEditingController(
+      text: widget.item.fechaEntrada == null
+          ? ''
+          : '${widget.item.fechaEntrada!.day.toString().padLeft(2, '0')}/${widget.item.fechaEntrada!.month.toString().padLeft(2, '0')}/${widget.item.fechaEntrada!.year}',
+    );
+    _fechaSalidaCtrl = TextEditingController(
+      text: widget.item.fechaSalida == null
+          ? ''
+          : '${widget.item.fechaSalida!.day.toString().padLeft(2, '0')}/${widget.item.fechaSalida!.month.toString().padLeft(2, '0')}/${widget.item.fechaSalida!.year}',
     );
   }
 
@@ -315,12 +332,24 @@ class _FilaHabitacionState extends State<_FilaHabitacion> {
     if (widget.item.montoSaldo != oldWidget.item.montoSaldo) {
       _montoCtrl.text = widget.item.montoSaldo.toStringAsFixed(0);
     }
+    if (widget.item.fechaEntrada != oldWidget.item.fechaEntrada) {
+      _fechaEntradaCtrl.text = widget.item.fechaEntrada == null
+          ? ''
+          : '${widget.item.fechaEntrada!.day.toString().padLeft(2, '0')}/${widget.item.fechaEntrada!.month.toString().padLeft(2, '0')}/${widget.item.fechaEntrada!.year}';
+    }
+    if (widget.item.fechaSalida != oldWidget.item.fechaSalida) {
+      _fechaSalidaCtrl.text = widget.item.fechaSalida == null
+          ? ''
+          : '${widget.item.fechaSalida!.day.toString().padLeft(2, '0')}/${widget.item.fechaSalida!.month.toString().padLeft(2, '0')}/${widget.item.fechaSalida!.year}';
+    }
   }
 
   @override
   void dispose() {
     _nombreCtrl.dispose();
     _montoCtrl.dispose();
+    _fechaEntradaCtrl.dispose();
+    _fechaSalidaCtrl.dispose();
     super.dispose();
   }
 
@@ -387,9 +416,13 @@ class _FilaHabitacionState extends State<_FilaHabitacion> {
                       siguiente = siguiente.copyWith(
                         huespedReferencia: null,
                         tipoSaldo: TipoSaldoApertura.ninguno,
+                        fechaEntrada: null,
+                        fechaSalida: null,
                       );
                       _nombreCtrl.clear();
                       _montoCtrl.text = '0';
+                      _fechaEntradaCtrl.clear();
+                      _fechaSalidaCtrl.clear();
                     }
                     widget.onCambio(siguiente);
                   },
@@ -397,44 +430,67 @@ class _FilaHabitacionState extends State<_FilaHabitacion> {
               ],
             ),
             const Divider(height: 24),
-            Row(
-              children: [
-                if (_ocupado) ...[
+            if (_ocupado) ...[
+              // Nombre de referencia
+              TextField(
+                controller: _nombreCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Nombre de referencia del huésped',
+                  hintText: 'Ej. Juan Pérez',
+                  isDense: true,
+                  border: OutlineInputBorder(),
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                ),
+                onChanged: (v) {
+                  widget.onCambio(widget.item.copyWith(
+                    huespedReferencia: v,
+                  ));
+                },
+              ),
+              const SizedBox(height: 12),
+              // Fechas de entrada y salida lado a lado
+              Row(
+                children: [
                   Expanded(
-                    flex: 3,
-                    child: TextField(
-                      controller: _nombreCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Nombre de referencia del huésped',
-                        hintText: 'Ej. Juan Pérez',
-                        isDense: true,
-                        border: OutlineInputBorder(),
-                        contentPadding:
-                            EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                      ),
-                      onChanged: (v) {
+                    child: _FechaField(
+                      label: 'Fecha de entrada',
+                      controller: _fechaEntradaCtrl,
+                      onSeleccionada: (d) {
                         widget.onCambio(widget.item.copyWith(
-                          huespedReferencia: v,
+                          fechaEntrada: d,
                         ));
                       },
+                      context: context,
                     ),
                   ),
                   const SizedBox(width: 12),
-                ],
-                Expanded(
-                  flex: 2,
-                  child: _SaldoControl(
-                    item: widget.item,
-                    montoCtrl: _montoCtrl,
-                    onCambiado: (tipo, monto) {
-                      widget.onCambio(widget.item.copyWith(
-                        tipoSaldo: tipo,
-                        montoSaldo: monto,
-                      ));
-                    },
+                  Expanded(
+                    child: _FechaField(
+                      label: 'Fecha de salida',
+                      controller: _fechaSalidaCtrl,
+                      onSeleccionada: (d) {
+                        widget.onCambio(widget.item.copyWith(
+                          fechaSalida: d,
+                        ));
+                      },
+                      context: context,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
+            // Saldo (siempre visible, pero solo editable si tiene tipo)
+            _SaldoControl(
+              item: widget.item,
+              montoCtrl: _montoCtrl,
+              onCambiado: (tipo, monto) {
+                widget.onCambio(widget.item.copyWith(
+                  tipoSaldo: tipo,
+                  montoSaldo: monto,
+                ));
+              },
             ),
           ],
         ),
@@ -474,6 +530,57 @@ class _EstadoDropdown extends StatelessWidget {
       onChanged: (v) {
         if (v != null) onCambiado(v);
       },
+    );
+  }
+}
+
+/// Campo de fecha con selector de calendario.
+class _FechaField extends StatelessWidget {
+  const _FechaField({
+    required this.label,
+    required this.controller,
+    required this.onSeleccionada,
+    required this.context,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final void Function(DateTime) onSeleccionada;
+  final BuildContext context;
+
+  void _abrirPicker() {
+    final ahora = DateTime.now();
+    showDatePicker(
+      context: context,
+      initialDate: ahora,
+      firstDate: DateTime(ahora.year - 5),
+      lastDate: DateTime(ahora.year + 5),
+    ).then((seleccionada) {
+      if (seleccionada != null && context.mounted) {
+        onSeleccionada(seleccionada);
+        controller.text =
+            '${seleccionada.day.toString().padLeft(2, '0')}/${seleccionada.month.toString().padLeft(2, '0')}/${seleccionada.year}';
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      decoration: InputDecoration(
+        labelText: label,
+        isDense: true,
+        border: const OutlineInputBorder(),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        suffixIcon: IconButton(
+          icon: const Icon(Icons.calendar_today, size: 18),
+          onPressed: _abrirPicker,
+        ),
+      ),
+      readOnly: true,
+      onTap: _abrirPicker,
     );
   }
 }
@@ -541,6 +648,7 @@ class _SaldoControl extends StatelessWidget {
 }
 
 Color _colorEstado(String estado, ColorScheme scheme) => switch (estado) {
+      'ocupada' => const Color(0xFF4CAF50),
       EstadoHabitacion.aseo => const Color(0xFF9C27B0),
       EstadoHabitacion.mantenimiento => scheme.onSurfaceVariant,
       _ => scheme.primary,

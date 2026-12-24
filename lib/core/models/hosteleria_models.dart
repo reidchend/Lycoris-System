@@ -475,6 +475,8 @@ class AperturaInicialItem {
     this.huespedReferencia,
     this.tipoSaldo = TipoSaldoApertura.ninguno,
     this.montoSaldo = 0,
+    this.fechaEntrada,
+    this.fechaSalida,
   });
 
   final int habitacionId;
@@ -494,6 +496,12 @@ class AperturaInicialItem {
 
   final double montoSaldo;
 
+  /// Fecha de entrada (check-in) cuando está ocupada.
+  final DateTime? fechaEntrada;
+
+  /// Fecha de salida (check-out) cuando está ocupada.
+  final DateTime? fechaSalida;
+
   AperturaInicialItem copyWith({
     int? habitacionId,
     String? numero,
@@ -503,6 +511,8 @@ class AperturaInicialItem {
     String? huespedReferencia,
     TipoSaldoApertura? tipoSaldo,
     double? montoSaldo,
+    DateTime? fechaEntrada,
+    DateTime? fechaSalida,
   }) {
     return AperturaInicialItem(
       habitacionId: habitacionId ?? this.habitacionId,
@@ -513,6 +523,8 @@ class AperturaInicialItem {
       huespedReferencia: huespedReferencia ?? this.huespedReferencia,
       tipoSaldo: tipoSaldo ?? this.tipoSaldo,
       montoSaldo: montoSaldo ?? this.montoSaldo,
+      fechaEntrada: fechaEntrada ?? this.fechaEntrada,
+      fechaSalida: fechaSalida ?? this.fechaSalida,
     );
   }
 }

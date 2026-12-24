@@ -1467,10 +1467,6 @@ class HosteleriaRepository {
   ) async {
     final huespedRefId = await getOcrearHuespedReferencia();
     final ahora = DateTime.now();
-    final hoy = '${ahora.year.toString().padLeft(4, '0')}-'
-        '${ahora.month.toString().padLeft(2, '0')}-'
-        '${ahora.day.toString().padLeft(2, '0')}';
-
     await _db.transaction((tx) async {
       for (final item in items) {
         // 1. Estado operativo de la habitación.
@@ -1514,6 +1510,14 @@ class HosteleriaRepository {
         if (item.estadoOperativo == 'ocupada' &&
             item.huespedReferencia != null &&
             item.huespedReferencia!.trim().isNotEmpty) {
+          final fechaEnt = item.fechaEntrada ?? ahora;
+          final fechaSal = item.fechaSalida ?? fechaEnt;
+          final fechaIniSql = '${fechaEnt.year.toString().padLeft(4, '0')}-'
+              '${fechaEnt.month.toString().padLeft(2, '0')}-'
+              '${fechaEnt.day.toString().padLeft(2, '0')}';
+          final fechaFinSql = '${fechaSal.year.toString().padLeft(4, '0')}-'
+              '${fechaSal.month.toString().padLeft(2, '0')}-'
+              '${fechaSal.day.toString().padLeft(2, '0')}';
           final existente = await tx.executeSql(
             'SELECT id FROM hosteleria_reservas WHERE habitacion_id = \$1 '
             'AND estado = \'ocupada\' LIMIT 1',
@@ -1523,8 +1527,8 @@ class HosteleriaRepository {
               ? await tx.insert('hosteleria_reservas', {
                   'habitacion_id': item.habitacionId,
                   'huesped_id': huespedRefId,
-                  'fecha_inicio': hoy,
-                  'fecha_fin': hoy,
+                  'fecha_inicio': fechaIniSql,
+                  'fecha_fin': fechaFinSql,
                   'estado': 'ocupada',
                   'modalidad': 'noche',
                   'notas': 'Primera toma del sistema',
@@ -1534,6 +1538,8 @@ class HosteleriaRepository {
               : (existente.first['id'] as num).toInt();
           reservaId = idReserva;
           await tx.updateById('hosteleria_reservas', idReserva, {
+            'fecha_inicio': fechaIniSql,
+            'fecha_fin': fechaFinSql,
             'updated_at': ahora.toIso8601String(),
           });
         }
