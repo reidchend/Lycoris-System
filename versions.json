@@ -1,11 +1,11 @@
 {
   "inventario": {
-    "version": "2.2.18"
+    "version": "2.2.26"
   },
   "pos": {
-    "version": "2.2.25"
+    "version": "2.2.26"
   },
   "hosteleria": {
-    "version": "2.2.25"
+    "version": "2.2.26"
   }
 }
