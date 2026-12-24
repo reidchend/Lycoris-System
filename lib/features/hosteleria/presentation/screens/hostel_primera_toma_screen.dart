@@ -104,87 +104,81 @@ class _HostelPrimeraTomaScreenState
             return _vistaBloqueada(context, usuario);
           }
 
-          return Column(
-            children: [
-              if (_error != null) ...[
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  color: Theme.of(context)
-                      .colorScheme
-                      .error
-                      .withValues(alpha: 0.12),
-                  child: SelectableText(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-              ],
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      'Carga inicial de habitaciones',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Marca el estado de cada habitación. Si está ocupada, '
-                      'escribe el nombre de referencia del huésped (solo '
-                      'referencia, no se registra en la tabla de huéspedes). '
-                      'Agrega un saldo inicial a favor o deuda si aplica.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    SingleChildScrollView(
-                      child: ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: _items.length,
-                        itemBuilder: (context, i) => _FilaHabitacion(
-                          key: ValueKey(_items[i].habitacionId),
-                          item: _items[i],
-                          onCambio: (siguiente) =>
-                              _actualizarItem(i, siguiente),
+          return SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_error != null) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .error
+                          .withValues(alpha: 0.12),
+                      child: SelectableText(
+                        _error!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                          fontSize: 13,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: _guardando ? null : () => _guardar(context),
-                        icon: _guardando
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.save, size: 18),
-                        label: Text(_guardando
-                            ? 'Guardando...'
-                            : 'Guardar primera toma del sistema'),
-                      ),
-                    ),
+                    const SizedBox(height: 8),
                   ],
-                ),
+                  const Text(
+                    'Carga inicial de habitaciones',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Marca el estado de cada habitación. Si está ocupada, '
+                    'escribe el nombre de referencia del huésped (solo '
+                    'referencia, no se registra en la tabla de huéspedes). '
+                    'Agrega un saldo inicial a favor o deuda si aplica.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  ListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: _items.length,
+                    itemBuilder: (context, i) => _FilaHabitacion(
+                      key: ValueKey(_items[i].habitacionId),
+                      item: _items[i],
+                      onCambio: (siguiente) => _actualizarItem(i, siguiente),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _guardando ? null : () => _guardar(context),
+                      icon: _guardando
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : const Icon(Icons.save, size: 18),
+                      label: Text(_guardando
+                          ? 'Guardando...'
+                          : 'Guardar primera toma del sistema'),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           );
         },
       ),
