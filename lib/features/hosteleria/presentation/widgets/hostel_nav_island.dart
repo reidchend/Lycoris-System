@@ -35,6 +35,7 @@ class HostelNavIsland extends StatelessWidget {
   ({IconData icon, String label}) get _seccionActual => switch (seccion) {
         0 => (icon: Icons.grid_view_rounded, label: 'Habitaciones'),
         1 => (icon: Icons.receipt_long_rounded, label: 'Cuentas'),
+        3 => (icon: Icons.table_view_rounded, label: 'Tabla'),
         _ => (icon: Icons.groups_2_rounded, label: 'Grupos'),
       };
 
@@ -319,6 +320,13 @@ class _PanelAbierto extends StatelessWidget {
                 etiqueta: 'Grupos',
                 seleccionado: seccion == 2,
                 onTap: () => onSeccionChanged(2),
+              ),
+              _BotonIsla(
+                key: const Key('hostel_nav_island_seccion_3'),
+                icono: Icons.table_view_rounded,
+                etiqueta: 'Tabla',
+                seleccionado: seccion == 3,
+                onTap: () => onSeccionChanged(3),
               ),
             ],
           ),
