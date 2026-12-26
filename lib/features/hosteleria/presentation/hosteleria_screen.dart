@@ -23,7 +23,6 @@ import 'dialogs/nueva_reserva_dialog.dart';
 import 'hosteleria_config_screen.dart';
 import 'screens/hostel_primera_toma_screen.dart';
 import 'screens/hostel_turno_resumen_screen.dart';
-import 'screens/hosteleria_tabla_screen.dart';
 import 'widgets/cuentas_panel.dart';
 import 'widgets/grupos_panel.dart';
 import 'widgets/habitacion_grid.dart';
@@ -45,7 +44,7 @@ class HosteleriaScreen extends ConsumerStatefulWidget {
 }
 
 class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
-  /// Pestaña activa (0 = habitaciones, 1 = cuentas, 2 = grupos, 3 = tabla).
+  /// Pestaña activa (0 = habitaciones, 1 = cuentas, 2 = grupos).
   int _seccion = 0;
 
   /// Estado de la isla de navegación (colapsada/expandida).
@@ -426,9 +425,7 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
                       )
                     : _seccion == 1
                         ? const CuentasPanel()
-                        : _seccion == 3
-                            ? const HosteleriaTablaScreen()
-                            : const GruposPanel(),
+                        : const GruposPanel(),
               ),
             ],
           ),
