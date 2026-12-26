@@ -41,7 +41,7 @@ void main() {
         theme: buildAppTheme(mode: ThemeMode.light).theme,
         home: Scaffold(
           body: HabitacionGrid(
-            habitaciones: [habitacion],
+            habitaciones: const [habitacion],
             reservasPorHabitacion: {habitacion.id: reserva},
             deudaPorReserva: {reserva.id: 1234.56},
             onTap: (_) {},
@@ -98,7 +98,7 @@ void main() {
         theme: buildAppTheme(mode: ThemeMode.light).theme,
         home: Scaffold(
           body: HabitacionGrid(
-            habitaciones: [habitacion],
+            habitaciones: const [habitacion],
             reservasPorHabitacion: {habitacion.id: reserva},
             deudaPorReserva: const {},
             onTap: (_) {},

@@ -27,7 +27,7 @@ class SesionEspia implements SqlSession {
 
 void main() {
   late SesionEspia sesion;
-  const ok = SqlResult(rows: const [], affectedRows: 1);
+  const ok = SqlResult(rows: [], affectedRows: 1);
 
   setUp(() => sesion = SesionEspia(ok));
 

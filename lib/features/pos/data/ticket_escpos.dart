@@ -487,8 +487,9 @@ List<String> construirTicketPreview({
   lineas.add(fecha.isEmpty ? _fechaHoraActual() : fecha);
   if (cajero != null && cajero.isNotEmpty) lineas.add('Cajero: $cajero');
   if (mesa != null && mesa.isNotEmpty) lineas.add('Mesa: $mesa');
-  if (habitacion != null && habitacion.isNotEmpty)
+  if (habitacion != null && habitacion.isNotEmpty) {
     lineas.add('Hab.: $habitacion');
+  }
   if (cliente != null && cliente.isNotEmpty) lineas.add('Cliente: $cliente');
   lineas.add('-' * ticketCols);
 

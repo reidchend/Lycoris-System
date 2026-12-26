@@ -219,7 +219,7 @@ class _IaTabState extends State<IaTab> {
                     const SizedBox(height: 12),
                     TextField(
                       controller: _modeloCtrl,
-                      decoration: InputDecoration(
+                      decoration: const InputDecoration(
                         labelText: 'Modelo',
                         helperText: 'Por defecto: ${IaConfig.modeloPorDefecto}',
                       ),

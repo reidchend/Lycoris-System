@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/models/habitacion_models.dart';
 import '../../../core/models/pos_models.dart';
 import '../../../core/utils/formato_moneda.dart';
 import '../../../core/utils/snack_copiable.dart';

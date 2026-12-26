@@ -7,7 +7,6 @@ import 'package:control_entradas_salidas/core/models/receta.dart';
 import 'package:control_entradas_salidas/features/inventario/data/inventario_repository.dart';
 import 'package:control_entradas_salidas/features/inventario/data/inventario_providers.dart';
 import 'package:control_entradas_salidas/features/producciones/data/producciones_providers.dart';
-import 'package:control_entradas_salidas/features/producciones/data/producciones_repository.dart';
 import '../dialogs/movimiento_dialog.dart';
 import '../dialogs/seleccionar_lote_produccion_dialog.dart';
 import 'producto_card.dart';

@@ -848,7 +848,7 @@ class _ValidacionDialogState extends ConsumerState<_ValidacionDialog> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: const Text(
+              content: Text(
                   '$_clipBuildTag No se encontró imagen en el portapapeles.\n'
                   'Copie con la Herramienta de Recortes y luego haga click en Pegar.'),
               duration: Duration(seconds: 4),

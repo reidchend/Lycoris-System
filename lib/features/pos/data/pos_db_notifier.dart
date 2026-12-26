@@ -15,7 +15,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/data/postgres_providers.dart';
 import '../../../core/data/postgres_service.dart';
 import '../../../core/network/postgres_client.dart';
 import '../../../features/hosteleria/data/hostel_db_backend.dart';
@@ -60,8 +59,8 @@ class PosDbStateNotifier extends StateNotifier<HostelDbBackend?> {
       if (!kReleaseMode) {
         try {
           final pool = await _ref.read(postgresPoolProvider.future).timeout(
-            const Duration(seconds: 3),
-          );
+                const Duration(seconds: 3),
+              );
           pg = PostgresService(pool);
         } catch (_) {
           pg = null;

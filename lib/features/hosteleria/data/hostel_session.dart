@@ -212,9 +212,7 @@ class HostelSessionNotifier extends Notifier<HostelSesionActiva?> {
       nombreAperturista ??=
           await repo.getUsuarioNombre(sesion?.usuarioId ?? usuario.id);
     }
-    if (sesionFecha == null) {
-      sesionFecha = DateTime.now();
-    }
+    sesionFecha ??= DateTime.now();
     _ultimoToque = DateTime.now();
     HostelTurnoSesion.activar(sesion: sesionId, usuario: usuario.id);
     state = HostelSesionActiva(

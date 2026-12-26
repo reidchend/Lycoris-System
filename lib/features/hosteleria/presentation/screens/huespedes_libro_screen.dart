@@ -18,7 +18,8 @@ class HuespedesLibroScreen extends ConsumerStatefulWidget {
   final DateTime? fecha;
 
   @override
-  ConsumerState<HuespedesLibroScreen> createState() => _HuespedesLibroScreenState();
+  ConsumerState<HuespedesLibroScreen> createState() =>
+      _HuespedesLibroScreenState();
 }
 
 class _HuespedesLibroScreenState extends ConsumerState<HuespedesLibroScreen> {
@@ -33,11 +34,12 @@ class _HuespedesLibroScreenState extends ConsumerState<HuespedesLibroScreen> {
 
   Future<void> _actualizarLibro() async {
     setState(() => _estaCargando = true);
-    await ref.refresh(hostelLibroHuespedesProvider(_fechaSeleccionada));
+    ref.refresh(hostelLibroHuespedesProvider(_fechaSeleccionada));
     setState(() => _estaCargando = false);
   }
 
-  Future<void> _enviarAlWhatsApp(List<HostelReservaConDetalles> huespedes) async {
+  Future<void> _enviarAlWhatsApp(
+      List<HostelReservaConDetalles> huespedes) async {
     final avisos = ref.read(hostelWhatsappAvisosProvider);
     if (avisos == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -81,7 +83,8 @@ class _HuespedesLibroScreenState extends ConsumerState<HuespedesLibroScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final huespedesAsync = ref.watch(hostelLibroHuespedesProvider(_fechaSeleccionada));
+    final huespedesAsync =
+        ref.watch(hostelLibroHuespedesProvider(_fechaSeleccionada));
 
     return Scaffold(
       appBar: AppBar(
@@ -109,7 +112,8 @@ class _HuespedesLibroScreenState extends ConsumerState<HuespedesLibroScreen> {
         ),
         data: (huespedes) {
           final estaVacio = huespedes.isEmpty;
-          final texto = hostelLibroHuespedesTexto(huespedes, _fechaSeleccionada);
+          final texto =
+              hostelLibroHuespedesTexto(huespedes, _fechaSeleccionada);
 
           return Column(
             children: [
