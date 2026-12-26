@@ -62,8 +62,10 @@ EstadoVisualHabitacion estadoVisualHabitacion(
   }
 
   if (!deudaPendiente || reserva == null) return visual;
+  // La deuda se muestra como etiqueta y monto en la tarjeta; no se duplica
+  // en el label de estado.
   return (
-    label: '${visual.label} · por pagar',
+    label: visual.label,
     color: appColor(context, 'deuda_borde'),
     minutosRestantes: visual.minutosRestantes,
   );

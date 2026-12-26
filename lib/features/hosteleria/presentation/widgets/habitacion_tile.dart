@@ -120,7 +120,6 @@ class _HabitacionTileState extends State<HabitacionTile> {
       widget.reserva,
       deudaPendiente: widget.deudaPendiente != null,
     );
-    final label = visual.label;
     final color = visual.color;
     final restantes = visual.minutosRestantes;
     final info =
@@ -129,7 +128,6 @@ class _HabitacionTileState extends State<HabitacionTile> {
             .join(' · ');
 
     final tieneDeuda = widget.deudaPendiente != null;
-    final tieneFavor = widget.saldoAFavor != null;
     final estadiaVencida = _estadiaVencida();
     final colorDeuda = appColor(context, 'deuda');
     final colorFavor = appColor(context, 'success');
@@ -210,18 +208,19 @@ class _HabitacionTileState extends State<HabitacionTile> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                      // Avatar circular con el número de la habitación.
+                      // Número de la habitación (discreto; el color del borde
+                      // ya comunica el estado operativo).
                       Container(
-                        width: 44,
-                        height: 44,
+                        width: 34,
+                        height: 34,
                         decoration: BoxDecoration(
-                          color: catColor,
+                          color: catColor.withValues(alpha: 0.75),
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              blurRadius: 8,
-                              color: catColor.withValues(alpha: 0.35),
-                              offset: const Offset(0, 3),
+                              blurRadius: 6,
+                              color: catColor.withValues(alpha: 0.30),
+                              offset: const Offset(0, 2),
                             ),
                           ],
                         ),
@@ -229,53 +228,31 @@ class _HabitacionTileState extends State<HabitacionTile> {
                         child: Text(
                           widget.habitacion.numero,
                           style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
                             color: Colors.white,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      // Etiqueta de estado con el color del estado.
-                      Text(
-                        label.toUpperCase(),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: tieneDeuda ? colorDeuda : catColor,
+                      const SizedBox(height: 10),
+                      // Nombre del huésped / estado libre: protagonista de la
+                      // tarjeta (el color del borde ya indica el estado).
+                      Tooltip(
+                        message: _ocupantesTooltip() ?? '',
+                        child: Text(
+                          _personasLabel(),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: widget.reserva != null
+                                ? FontWeight.w700
+                                : FontWeight.w600,
+                            color: tinta,
+                          ),
                         ),
                       ),
-                      if (tieneDeuda) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          'por pagar',
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 8.5,
-                            fontWeight: FontWeight.w600,
-                            color: colorDeuda,
-                          ),
-                        ),
-                      ],
-                      if (restantes != null) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          restantes < 0 ? 'OP vencida' : 'OP · $restantes min',
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w600,
-                            color: restantes < 0 ? scheme.error : catColor,
-                          ),
-                        ),
-                      ],
                       if (info.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         Text(
@@ -384,29 +361,20 @@ class _HabitacionTileState extends State<HabitacionTile> {
                           ],
                         ),
                       ],
-                      if (!hayGrupo) ...[
-                        const SizedBox(height: 8),
-                        Tooltip(
-                          message: _ocupantesTooltip() ?? '',
-                          child: Text(
-                            _personasLabel(),
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: widget.reserva != null
-                                  ? FontWeight.w600
-                                  : null,
-                              color: tinta,
-                            ),
+                      if (restantes != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          restantes < 0 ? 'OP vencida' : 'OP · $restantes min',
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w600,
+                            color: restantes < 0 ? scheme.error : catColor,
                           ),
                         ),
                       ],
-                      // Espacio reservado para la franja inferior del grupo
-                      // para que no tape el contenido (ej. "Sale hoy").
-                      if (hayGrupo)
-                        const SizedBox(height: 32),
                     ],
                   ),
                 ),
