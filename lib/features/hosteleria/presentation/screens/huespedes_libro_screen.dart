@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/hostel_conexion.dart';
+import '../../data/hostel_conexion_estado.dart';
 import '../../data/hostel_libro_huespedes.dart';
 import '../../data/hostel_reporte_providers.dart';
 import '../../data/hostel_whatsapp_avisos.dart';
@@ -103,11 +105,56 @@ class _HuespedesLibroScreenState extends ConsumerState<HuespedesLibroScreen> {
         ],
       ),
       body: huespedesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(height: 12),
+              Text(
+                'Cargando libro de huéspedes…',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
         error: (e, _) => Center(
-          child: SelectableText(
-            'Error: $e',
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.cloud_off,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                const SizedBox(height: 8),
+                SelectableText(
+                  mensajeFalloConexionHosteleria(e).isEmpty
+                      ? 'Error: $e'
+                      : mensajeFalloConexionHosteleria(e),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () async {
+                    await ref
+                        .read(hostelConexionProvider.notifier)
+                        .reintentar();
+                    ref.invalidate(
+                      hostelLibroHuespedesProvider(_fechaSeleccionada),
+                    );
+                  },
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Reintentar'),
+                ),
+              ],
+            ),
           ),
         ),
         data: (huespedes) {

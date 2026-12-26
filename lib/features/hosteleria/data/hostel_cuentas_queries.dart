@@ -241,7 +241,6 @@ class HostelCuentasQueries {
       'monto_original': monto,
       'monto_pendiente': monto,
       'estado': CuentaEstado.pendiente,
-      'origen': 'manual',
       'creado_en': DateTime.now().toIso8601String(),
     });
   }
@@ -260,7 +259,7 @@ class HostelCuentasQueries {
   Future<void> eliminarCuentaManual(int cuentaId) async {
     final filas = await _db.executeSql(
       "SELECT id, estado, monto_pendiente FROM hosteleria_cuentas "
-      "WHERE id = \$1 AND origen = 'manual' LIMIT 1",
+      "WHERE id = \$1 LIMIT 1",
       params: [cuentaId],
     );
     if (filas.isEmpty) return;
@@ -283,7 +282,7 @@ class HostelCuentasQueries {
   Future<void> darDeBajaCuentaSistema(int cuentaId) async {
     final filas = await _db.executeSql(
       "SELECT id, estado, monto_pendiente FROM hosteleria_cuentas "
-      "WHERE id = \$1 AND origen = 'sistema' LIMIT 1",
+      "WHERE id = \$1 LIMIT 1",
       params: [cuentaId],
     );
     if (filas.isEmpty) return;

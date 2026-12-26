@@ -6,12 +6,14 @@ library;
 
 import 'package:control_entradas_salidas/core/data/postgres_service.dart';
 
+import 'hostel_catalogo_cache.dart';
 import 'hostel_db_backend.dart';
 
 class PostgresDbBackend implements HostelDbBackend {
-  PostgresDbBackend(this._pg);
+  PostgresDbBackend(this._pg, {this.catalogoCache});
 
   final PostgresService _pg;
+  final HostelCatalogoCache? catalogoCache;
 
   @override
   Future<List<Map<String, dynamic>>> executeSql(
@@ -63,15 +65,29 @@ class PostgresDbBackend implements HostelDbBackend {
     String? search,
     String? searchColumn,
   }) async {
-    return _pg.fetchAll(
-      table,
-      orderBy: orderBy,
-      ascending: ascending,
-      limit: limit,
-      filters: filters,
-      search: search,
-      searchColumn: searchColumn,
-    );
+    Future<List<Map<String, dynamic>>> cargar() => _pg.fetchAll(
+          table,
+          orderBy: orderBy,
+          ascending: ascending,
+          limit: limit,
+          filters: filters,
+          search: search,
+          searchColumn: searchColumn,
+        );
+    final cache = catalogoCache;
+    if (cache != null &&
+        hostelTablasCacheables.contains(table) &&
+        filters == null &&
+        search == null &&
+        limit == null) {
+      return cache.fetchAll(
+        table,
+        orderBy: orderBy,
+        ascending: ascending,
+        cargar: cargar,
+      );
+    }
+    return cargar();
   }
 
   @override

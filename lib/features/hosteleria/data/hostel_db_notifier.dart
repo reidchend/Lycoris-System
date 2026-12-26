@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/postgres_providers.dart';
 import '../../../core/data/postgres_service.dart';
 import '../../../core/network/postgres_client.dart';
+import 'hostel_catalogo_cache.dart';
+import 'hostel_conexion.dart';
 import 'hostel_db_backend.dart';
 import 'hostel_postgres_backend.dart';
 import 'hostel_sqlite_init.dart';
@@ -28,7 +31,13 @@ class HostelDbStateNotifier extends StateNotifier<HostelDbBackend?> {
 
   final Ref _ref;
 
+  Future<void> reintentar() async {
+    state = null;
+    await _inicializar();
+  }
+
   Future<void> _inicializar() async {
+    _ref.read(hostelConexionProvider.notifier).conectando();
     // ---------------------------------------------------------------
     // PRODUCCIÓN: PostgreSQL obligatorio. Sin fallback silencioso.
     // ---------------------------------------------------------------
@@ -41,9 +50,16 @@ class HostelDbStateNotifier extends StateNotifier<HostelDbBackend?> {
         // No hay conexión a Postgres: [state] queda null y la UI mostrará
         // el mensaje de error de conexión.
         state = null;
+        _ref.read(hostelConexionProvider.notifier).fallo(e);
         return;
       }
-      state = PostgresDbBackend(pg);
+      state = PostgresDbBackend(
+        pg,
+        catalogoCache: HostelCatalogoCache(
+          _ref.read(cacheServiceProvider).valueOrNull,
+        ),
+      );
+      _ref.read(hostelConexionProvider.notifier).conectado();
       return;
     }
 
@@ -64,10 +80,12 @@ class HostelDbStateNotifier extends StateNotifier<HostelDbBackend?> {
       }
       final backend = await initHosteleriaSqlite(origenPostgres: pg);
       state = backend;
+      _ref.read(hostelConexionProvider.notifier).conectado();
       return;
-    } catch (_) {
+    } catch (e) {
       // Si SQLite no se puede crear, queda null y la UI mostrará el error.
       state = null;
+      _ref.read(hostelConexionProvider.notifier).fallo(e);
     }
   }
 }

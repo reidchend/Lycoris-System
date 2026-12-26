@@ -13,10 +13,9 @@ library;
 
 /// Cuánto se espera al Gist antes de dar la consulta por perdida.
 ///
-/// Corto a propósito: la alternativa es que la app arranque mostrando la base
-/// caída y el usuario espere. Doce segundos alcanza de sobra para leer un JSON
-/// chico, y si no alcanza el problema no se arregla esperando más.
-const esperaGist = Duration(seconds: 12);
+/// Corto a propósito: la URL cacheada se prueba antes de consultar el Gist,
+/// así que este tiempo solo se paga cuando la URL guardada ya no responde.
+const esperaGist = Duration(seconds: 4);
 
 enum MotivoDescubrimiento {
   /// No hubo respuesta: sin internet, DNS que no resuelve, proxy del sistema o

@@ -29,6 +29,7 @@ import 'widgets/habitacion_grid.dart';
 import 'widgets/habitaciones_timeline.dart';
 import 'widgets/hostel_nav_island.dart';
 import 'widgets/hostel_rango_nav.dart';
+import 'widgets/hostel_conexion_banner.dart';
 import 'widgets/hostel_top_bar.dart';
 import 'widgets/hostel_vista_selector.dart';
 
@@ -329,6 +330,7 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
                         )
                     : null,
               ),
+              const HostelConexionBanner(),
               Expanded(
                 child: _seccion == 0
                     ? Column(

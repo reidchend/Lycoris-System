@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:postgres/postgres.dart';
 
 import '../config/app_config.dart';
@@ -37,6 +38,7 @@ import 'proxy_url_resolver.dart';
 Future<SqlSession> initializePostgres({
   DescubridorServidor? descubridor,
   bool forzarProxy = false,
+  http.Client? client,
 }) async {
   if (kIsWeb) {
     // En web no hay donde guardar un secreto, así que el token viaja
@@ -45,9 +47,30 @@ Future<SqlSession> initializePostgres({
   }
   final guardada = await DbConfig.load();
   if (guardada != null && guardada.isComplete && guardada.usesProxy) {
-    // La URL no sale de la config: se vuelve a preguntar al Gist, para que un
-    // túnel que cambio de URL no deje a la app hablando con un servidor que ya
-    // no existe. Solo la guardada si el Gist no responde.
+    final urlGuardada = guardada.proxyUrl.trim();
+    if (urlGuardada.isNotEmpty) {
+      final candidata = HttpSqlSession(
+        baseUrl: DbConfig.endpointDe(urlGuardada).toString(),
+        token: guardada.proxyToken,
+        client: client,
+        connectTimeout: const Duration(seconds: 4),
+        readTimeout: const Duration(seconds: 4),
+        maxReintentos: 0,
+      );
+      try {
+        await candidata.execute('SELECT 1');
+        return HttpSqlSession(
+          baseUrl: candidata.baseUrlForTest,
+          token: guardada.proxyToken,
+          client: client,
+          onReintento: (espera, intento, error) =>
+              _onReintentoProxy?.call(espera, intento, error),
+          onLatencia: _onLatenciaProxy,
+        );
+      } catch (_) {}
+    }
+    // La URL guardada no respondió: se vuelve a preguntar al Gist, para que un
+    // túnel que cambio de URL no deje a la app hablando con uno muerto.
     final resuelta = await resolverUrlProxy(
       urlGuardada: guardada.proxyUrl,
       urlManual: guardada.proxyUrlManual,
@@ -75,6 +98,10 @@ Future<SqlSession> initializePostgres({
     return HttpSqlSession(
       baseUrl: DbConfig.endpointDe(base).toString(),
       token: guardada.proxyToken,
+      client: client,
+      onReintento: (espera, intento, error) =>
+          _onReintentoProxy?.call(espera, intento, error),
+      onLatencia: _onLatenciaProxy,
     );
   }
   final url = await resolveDatabaseUrl();
@@ -126,6 +153,17 @@ String _normalizeUrl(String url) {
   final params = Map<String, String>.from(result.queryParameters);
   params['max_connection_count'] ??= '4';
   return result.replace(queryParameters: params).toString();
+}
+
+void Function(Duration espera, int intento, Object error)? _onReintentoProxy;
+void Function(Duration latencia)? _onLatenciaProxy;
+
+void observarProxySql({
+  void Function(Duration espera, int intento, Object error)? onReintento,
+  void Function(Duration latencia)? onLatencia,
+}) {
+  _onReintentoProxy = onReintento;
+  _onLatenciaProxy = onLatencia;
 }
 
 /// Sesión SQL de la plataforma (null si no fue inicializado).

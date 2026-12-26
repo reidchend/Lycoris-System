@@ -3,12 +3,13 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'http_sql_retry.dart';
 import 'sql_session.dart';
 
-/// Sesión SQL para Flutter web.
+/// Sesión SQL para Flutter web y para el proxy HTTPS del servidor.
 ///
-/// Ejecuta las queries contra el proxy `/proxy-sql` del servidor (tool/server.py),
-/// que habla con PostgreSQL server-side. El driver nativo usa `dart:io` (sockets),
+/// Ejecuta las queries contra el proxy `/proxy-sql` (`tool/server.py`), que
+/// habla con PostgreSQL server-side. El driver nativo usa `dart:io` (sockets),
 /// que no existe en web, por eso las sentencias viajan por HTTP.
 ///
 /// Transacciones: una sesión raíz (sin [txId]) hace `begin`, obtiene un txid y
@@ -20,6 +21,11 @@ class HttpSqlSession implements SqlSession {
     this.token,
     this.txId,
     http.Client? client,
+    this.connectTimeout = const Duration(seconds: 6),
+    this.readTimeout = const Duration(seconds: 15),
+    this.maxReintentos = 2,
+    this.onReintento,
+    this.onLatencia,
   })  : _baseUrl = baseUrl ?? Uri.base.resolve('/proxy-sql').toString(),
         _client = client ?? http.Client();
 
@@ -36,6 +42,12 @@ class HttpSqlSession implements SqlSession {
   /// Identificador de la transacción abierta (null = sesión raíz).
   final String? txId;
   final http.Client _client;
+
+  final Duration connectTimeout;
+  final Duration readTimeout;
+  final int maxReintentos;
+  final void Function(Duration espera, int intento, Object error)? onReintento;
+  final void Function(Duration latencia)? onLatencia;
 
   @override
   Future<SqlResult> execute(
@@ -68,7 +80,16 @@ class HttpSqlSession implements SqlSession {
       throw StateError('El proxy no devolvió txid');
     }
     final tx = HttpSqlSession(
-      baseUrl: _baseUrl, token: token, txId: beginTxId);
+      baseUrl: _baseUrl,
+      token: token,
+      txId: beginTxId,
+      client: _client,
+      connectTimeout: connectTimeout,
+      readTimeout: readTimeout,
+      maxReintentos: maxReintentos,
+      onReintento: onReintento,
+      onLatencia: onLatencia,
+    );
     try {
       final result = await action(tx);
       await _request('commit', txid: beginTxId);
@@ -84,6 +105,10 @@ class HttpSqlSession implements SqlSession {
   }
 
   /// Llama al proxy y parsea la respuesta JSON uniforme.
+  ///
+  /// Reintenta solo lecturas/escrituras autónomas y `begin` ante fallos de red
+  /// o 502/503/504. Nunca reintenta dentro de una transacción abierta (evita
+  /// duplicar escrituras) ni errores SQL del servidor.
   Future<Map<String, dynamic>> _request(
     String action, {
     String? sql,
@@ -96,29 +121,48 @@ class HttpSqlSession implements SqlSession {
       if (txid != null) 'txid': txid,
       if (params != null) 'params': params.map(_encodeValue).toList(),
     };
-    final res = await _client
-        .post(
-          Uri.parse(_baseUrl),
-          headers: {
-            'Content-Type': 'application/json',
-            if (token != null && token!.isNotEmpty)
-              'X-Proxy-Token': token!,
-          },
-          body: jsonEncode(body),
-        )
-        .timeout(const Duration(seconds: 60));
+    final reintentable =
+        txId == null && (action == 'execute' || action == 'begin');
+    final intentos = reintentable ? maxReintentos + 1 : 1;
 
-    final Map<String, dynamic> decoded;
-    try {
-      decoded = jsonDecode(res.body) as Map<String, dynamic>;
-    } catch (_) {
-      throw StateError('Proxy SQL: respuesta inválida (${res.statusCode})');
+    for (var intento = 1; intento <= intentos; intento++) {
+      final inicio = DateTime.now();
+      try {
+        final res = await _client
+            .post(
+              Uri.parse(_baseUrl),
+              headers: {
+                'Content-Type': 'application/json',
+                if (token != null && token!.isNotEmpty)
+                  'X-Proxy-Token': token!,
+              },
+              body: jsonEncode(body),
+            )
+            .timeout(connectTimeout + readTimeout);
+        onLatencia?.call(DateTime.now().difference(inicio));
+
+        final Map<String, dynamic> decoded;
+        try {
+          decoded = jsonDecode(res.body) as Map<String, dynamic>;
+        } catch (_) {
+          throw StateError('Proxy SQL: respuesta inválida (${res.statusCode})');
+        }
+        if (res.statusCode >= 400) {
+          throw StateError('Proxy SQL error ${res.statusCode}: '
+              '${decoded['error'] ?? res.body}');
+        }
+        return decoded;
+      } catch (e) {
+        if (intento < intentos && esFalloTransitorioProxy(e)) {
+          final espera = backoffProxy(intento);
+          onReintento?.call(espera, intento, e);
+          await Future<void>.delayed(espera);
+          continue;
+        }
+        rethrow;
+      }
     }
-    if (res.statusCode >= 400) {
-      throw StateError('Proxy SQL error ${res.statusCode}: '
-          '${decoded['error'] ?? res.body}');
-    }
-    return decoded;
+    throw StateError('Proxy SQL: sin intentos disponibles');
   }
 
   /// Valores que el driver nativo aceptaría (DateTime, etc.) → JSON.
