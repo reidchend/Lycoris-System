@@ -789,6 +789,7 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
                     usarSaldoFavor: _usarSaldoFavor,
                     deudaAnteriorSeleccionada: _deudaAnterior,
                     favorAnterior: _favorAnterior,
+                    lineas: _lineas,
                     onLineasChanged: (lineas) =>
                         setState(() => _lineas = lineas),
                     onEditarTasa: _editarTasa,

@@ -8,12 +8,18 @@ import '../../data/metodo_pago_models.dart';
 import 'checkin_seccion_ui.dart';
 import 'checkin_estancias_anteriores_card.dart';
 import 'pago_columnas.dart';
+import 'pago_lineas_lista.dart';
 import 'pago_multi_form.dart';
+import 'pago_resumen_totales.dart';
 
 /// Paso 2 del check-in: cobro con uno o varios métodos y resumen del total.
 ///
 /// Compone el resumen de la habitación, el costo de la estancia, las deudas
 /// de estancias anteriores y el formulario de pago multi-método.
+///
+/// La distribución visual es idéntica al modal `PagarCuentasDialog`: panel
+/// izquierdo con deudas, líneas de cobro y totales; panel derecho solo con el
+/// formulario de cobro (`mostrarLineasYResumen: false`).
 class CheckinPagoPaso extends StatelessWidget {
   const CheckinPagoPaso({
     super.key,
@@ -33,6 +39,7 @@ class CheckinPagoPaso extends StatelessWidget {
     required this.usarSaldoFavor,
     required this.deudaAnteriorSeleccionada,
     required this.favorAnterior,
+    required this.lineas,
     required this.onLineasChanged,
     required this.onEditarTasa,
     required this.onToggleDeuda,
@@ -55,10 +62,17 @@ class CheckinPagoPaso extends StatelessWidget {
   final bool usarSaldoFavor;
   final double deudaAnteriorSeleccionada;
   final double favorAnterior;
+  final List<LineaPago> lineas;
   final ValueChanged<List<LineaPago>> onLineasChanged;
   final VoidCallback onEditarTasa;
   final void Function(int cuentaId, bool? value) onToggleDeuda;
   final ValueChanged<bool> onUsarSaldoFavorChanged;
+
+  double get _totalLineas =>
+      lineas.fold<double>(0, (sum, linea) => sum + linea.montoUsd);
+
+  double get _restante => montoBase - creditoFavor - _totalLineas;
+  double get _sobra => _restante < 0 ? -_restante : 0;
 
   /// Panel izquierdo: resumen de la habitación, costo de la estancia y
   /// selección de deudas de estancias anteriores con saldo a favor.
@@ -121,6 +135,24 @@ class CheckinPagoPaso extends StatelessWidget {
           onToggleDeuda: onToggleDeuda,
           onUsarSaldoFavorChanged: onUsarSaldoFavorChanged,
         ),
+        if (lineas.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          PagoLineasLista(
+            lineas: lineas,
+            tasa: tasaCambio,
+            onQuitar: (i) => onLineasChanged(
+              [...lineas]..removeAt(i),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        PagoResumenTotales(
+          total: montoBase,
+          credito: creditoFavor,
+          totalCobros: _totalLineas,
+          restante: _restante,
+          sobra: _sobra,
+        ),
       ],
     );
   }
@@ -140,6 +172,7 @@ class CheckinPagoPaso extends StatelessWidget {
           tasaActualizadaEn: tasaActualizadaEn,
           onLineasChanged: onLineasChanged,
           onEditarTasa: onEditarTasa,
+          mostrarLineasYResumen: false,
         ),
         if (error.isNotEmpty) ...[
           const SizedBox(height: 10),
