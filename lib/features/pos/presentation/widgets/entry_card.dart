@@ -14,6 +14,7 @@ class EntryCard extends StatefulWidget {
     required this.onTap,
     this.badge,
     this.valor,
+    this.mostrarAlertaEsquina = false,
   });
 
   final IconData icon;
@@ -27,6 +28,10 @@ class EntryCard extends StatefulWidget {
 
   /// Monto/cantidad destacado bajo el subtítulo (ej. "Bs 1.200,00").
   final String? valor;
+
+  /// Cuando es true, muestra un círculo rojo grande en la esquina superior
+  /// derecha de la tarjeta indicando que hay ítems pendientes sin atender.
+  final bool mostrarAlertaEsquina;
 
   @override
   State<EntryCard> createState() => _EntryCardState();
@@ -82,130 +87,164 @@ class _EntryCardState extends State<EntryCard> {
             onHighlightChanged: (v) => setState(() => _presionada = v),
             child: Padding(
               padding: EdgeInsets.all(paddingInterno),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+              child: Stack(
+                clipBehavior: Clip.none,
                 children: [
-                  Row(
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Container(
-                        width: tamanoIcono,
-                        height: tamanoIcono,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: c.withValues(alpha: 0.16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: c.withValues(alpha: 0.35),
-                              blurRadius: 22,
-                              spreadRadius: 1,
+                      Row(
+                        children: [
+                          Container(
+                            width: tamanoIcono,
+                            height: tamanoIcono,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: c.withValues(alpha: 0.16),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: c.withValues(alpha: 0.35),
+                                  blurRadius: 22,
+                                  spreadRadius: 1,
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        child: Icon(widget.icon, size: tamanoIconoInterno, color: c),
-                      ),
-                      const Spacer(),
-                      if (widget.badge != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: c.withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: c.withValues(alpha: 0.35),
+                            child: Icon(
+                              widget.icon,
+                              size: tamanoIconoInterno,
+                              color: c,
                             ),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.circle,
-                                  size: 8, color: Colors.white),
-                              const SizedBox(width: 5),
-                              Text(
-                                widget.badge!,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white,
+                          const Spacer(),
+                          if (widget.badge != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: c.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: c.withValues(alpha: 0.35),
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                  SizedBox(height: espaciadoTitulo),
-                  Text(
-                    widget.titulo,
-                    style: TextStyle(
-                      fontSize: tamanoTitulo,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    widget.subtitulo,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: esPequena ? 11 : 13,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  if (widget.valor != null) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: c.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(12),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                      Icons.circle,
+                                      size: 8,
+                                      color: Colors.white),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    widget.badge!,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
                       ),
-                      child: Text(
-                        widget.valor!,
-                        style: const TextStyle(
-                          fontSize: 17,
+                      SizedBox(height: espaciadoTitulo),
+                      Text(
+                        widget.titulo,
+                        style: TextStyle(
+                          fontSize: tamanoTitulo,
                           fontWeight: FontWeight.bold,
                           color: Colors.white,
                         ),
                       ),
-                    ),
-                  ],
-                  SizedBox(height: espaciadoTitulo),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 24, vertical: 11),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [c, c.withValues(alpha: 0.7)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: c.withValues(alpha: 0.4),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
+                      const SizedBox(height: 5),
+                      Text(
+                        widget.subtitulo,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: esPequena ? 11 : 13,
+                          color: scheme.onSurfaceVariant,
                         ),
-                      ],
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Entrar',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                      ),
+                      if (widget.valor != null) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: c.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            widget.valor!,
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
-                        SizedBox(width: 8),
-                        Icon(Icons.arrow_forward, size: 18, color: Colors.white),
                       ],
-                    ),
+                      SizedBox(height: espaciadoTitulo),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 24, vertical: 11),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [c, c.withValues(alpha: 0.7)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(24),
+                          boxShadow: [
+                            BoxShadow(
+                              color: c.withValues(alpha: 0.4),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Entrar',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                            SizedBox(width: 8),
+                            Icon(Icons.arrow_forward, size: 18, color: Colors.white),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
+                  if (widget.mostrarAlertaEsquina)
+                    Positioned(
+                      top: -10,
+                      right: -10,
+                      child: Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: Colors.red,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: scheme.surfaceContainerLowest,
+                            width: 3,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.notifications_none,
+                          size: 20,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),

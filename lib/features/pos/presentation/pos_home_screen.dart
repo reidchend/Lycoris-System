@@ -224,6 +224,7 @@ class PosHomeScreen extends ConsumerWidget {
                                 subtitulo: 'Bandeja de pedidos QR',
                                 color: const Color(0xFF7C4DFF),
                                 badge: nuevos > 0 ? '$nuevos nuevo${nuevos == 1 ? '' : 's'}' : null,
+                                mostrarAlertaEsquina: nuevos > 0,
                                 onTap: () {
                                   Navigator.of(context).push(
                                     MaterialPageRoute(

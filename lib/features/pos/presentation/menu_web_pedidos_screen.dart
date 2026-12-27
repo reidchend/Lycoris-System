@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/menu_web_models.dart';
 import '../data/pos_providers.dart';
 import '../data/pos_session.dart';
+import '../../whatsapp/data/whatsapp_providers.dart';
 import 'widgets/pos_top_bar.dart';
 
 class MenuWebPedidosScreen extends ConsumerWidget {
@@ -258,6 +259,28 @@ class _PedidoCard extends ConsumerWidget {
       ref.invalidate(mesasOcupadasProvider);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Pedido aceptado. Comanda #$comandaId creada.')));
+      }
+
+      // Notificar por WhatsApp al mismo grupo de cierres del POS (reportes)
+      final waRepo = ref.read(whatsappRepoProvider);
+      if (waRepo != null) {
+        final origenLabel = pedido.origenLabel;
+        final metodoLabel = pedido.metodoPagoLabel;
+        final msg =
+            '🛒 *Pedido web aceptado*\n'
+            '📋 Pedido #${pedido.id}\n'
+            '👤 ${pedido.clienteNombre}\n'
+            '📱 ${pedido.clienteTelefono}\n'
+            '💰 \${pedido.totalUsd.toStringAsFixed(2)} USD\n'
+            '📍 $origenLabel\n'
+            '💳 ${metodoLabel} (${pedido.pagoEstadoLabel})\n'
+            '${pedido.nota != null && pedido.nota!.isNotEmpty ? '📝 ${pedido.nota}\\n' : ''}'
+            '_Lycoris POS_';
+        try {
+          await waRepo.enviarReporteSimple(msg);
+        } catch (_) {
+          // El repositorio ya encola para reintentar si falla
+        }
       }
     } catch (e) {
       if (context.mounted) {
