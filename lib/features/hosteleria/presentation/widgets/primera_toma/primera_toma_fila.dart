@@ -182,8 +182,7 @@ class _PrimeraTomaFilaState extends State<PrimeraTomaFila> {
               item: widget.item,
               montoCtrl: _montoCtrl,
               montoFocus: _montoFocus,
-              onCambiado: (tipo, monto) =>
-                  widget.onCambio(widget.item.copyWith(
+              onCambiado: (tipo, monto) => widget.onCambio(widget.item.copyWith(
                 tipoSaldo: tipo,
                 montoSaldo: monto,
               )),
@@ -212,9 +211,9 @@ class _PrimeraTomaFilaState extends State<PrimeraTomaFila> {
       final hoyTexto = formatoFechaApertura(hoy);
       siguiente = siguiente.copyWith(fechaEntrada: hoy);
       _fechaEntradaCtrl.text = hoyTexto;
-      if (widget.item.fechaSalida == null) {
-        _fechaSalidaCtrl.text = hoyTexto;
-      }
+      // No asignar fechaSalida aquí: el usuario debe elegirla explícitamente.
+      // Si se pone texto en el control sin actualizar el item, al guardar se
+      // usa la fecha de entrada por defecto y la salida se pierde.
     }
     widget.onCambio(siguiente);
   }

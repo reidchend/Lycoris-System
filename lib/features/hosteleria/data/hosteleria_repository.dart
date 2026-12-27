@@ -269,19 +269,41 @@ class HosteleriaRepository {
       where = ' WHERE r.estado = \$1';
       params.add(estado);
     }
-    final rows = await _db.executeSql(
-      'SELECT r.*, h.nombre AS huesped_nombre, hab.numero AS habitacion_numero, '
-      'g.nombre AS grupo_nombre, g.color AS grupo_color, '
-      '$_personasAlojadasSubquery '
-      'FROM hosteleria_reservas r '
-      'JOIN hosteleria_huespedes h ON h.id = r.huesped_id '
-      'JOIN habitaciones hab ON hab.id = r.habitacion_id '
-      'LEFT JOIN hosteleria_grupos g ON g.id = r.grupo_id'
-      '$where '
-      'ORDER BY r.fecha_inicio DESC',
-      params: params,
-    );
-    return rows.map(HostelReserva.fromMap).toList();
+    // Intenta leer el nombre de referencia de hosteleria_apertura_inicial
+    // (primera toma del sistema) para mostrarlo como huesped_nombre en el
+    // grid. Si la tabla no existe todavía (producción sin DDL), cae a la
+    // consulta original que solo usa hosteleria_huespedes.
+    try {
+      final rows = await _db.executeSql(
+        'SELECT r.*, COALESCE(a.huesped_referencia, h.nombre) AS huesped_nombre, '
+        'hab.numero AS habitacion_numero, '
+        'g.nombre AS grupo_nombre, g.color AS grupo_color, '
+        '$_personasAlojadasSubquery '
+        'FROM hosteleria_reservas r '
+        'JOIN hosteleria_huespedes h ON h.id = r.huesped_id '
+        'JOIN habitaciones hab ON hab.id = r.habitacion_id '
+        'LEFT JOIN hosteleria_grupos g ON g.id = r.grupo_id '
+        'LEFT JOIN hosteleria_apertura_inicial a ON a.habitacion_id = r.habitacion_id '
+        '$where '
+        'ORDER BY r.fecha_inicio DESC',
+        params: params,
+      );
+      return rows.map(HostelReserva.fromMap).toList();
+    } catch (_) {
+      final rows = await _db.executeSql(
+        'SELECT r.*, h.nombre AS huesped_nombre, hab.numero AS habitacion_numero, '
+        'g.nombre AS grupo_nombre, g.color AS grupo_color, '
+        '$_personasAlojadasSubquery '
+        'FROM hosteleria_reservas r '
+        'JOIN hosteleria_huespedes h ON h.id = r.huesped_id '
+        'JOIN habitaciones hab ON hab.id = r.habitacion_id '
+        'LEFT JOIN hosteleria_grupos g ON g.id = r.grupo_id'
+        '$where '
+        'ORDER BY r.fecha_inicio DESC',
+        params: params,
+      );
+      return rows.map(HostelReserva.fromMap).toList();
+    }
   }
 
   /// Reservas no canceladas que solapan un rango de fechas (vistas semana/mes).
@@ -1493,8 +1515,7 @@ class HosteleriaRepository {
   /// `hosteleria_huespedes`: solo queda como referencia en
   /// `hosteleria_apertura_inicial.huesped_referencia` y en
   /// `hosteleria_reservas.notas`.
-  Future<int> getOcrearHuespedReferencia() =>
-      _getOcrearHuespedReferencia(_db);
+  Future<int> getOcrearHuespedReferencia() => _getOcrearHuespedReferencia(_db);
 
   Future<int> _getOcrearHuespedReferencia(HostelDbBackend db) async {
     const nombreReferencia = 'Referencia apertura inicial';
