@@ -164,25 +164,17 @@ class _HabitacionTileState extends State<HabitacionTile> {
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: estadiaVencida
-                        ? Color.alphaBlend(
-                            colorVencida.withValues(
-                                alpha: esOscuro ? 0.28 : 0.50),
-                            scheme.surfaceContainer,
-                          )
-                        : tieneDeuda
-                            ? Color.alphaBlend(
-                                colorDeuda.withValues(
-                                    alpha: esOscuro ? 0.28 : 0.50),
-                                scheme.surfaceContainer,
-                              )
-                            : visual.label != 'Disponible'
-                                ? Color.alphaBlend(
-                                    catColor.withValues(
-                                        alpha: esOscuro ? 0.08 : 0.10),
-                                    scheme.surfaceContainer,
-                                  )
-                                : scheme.surface,
+                    color: _fondoEstado(
+                      esOscuro: esOscuro,
+                      scheme: scheme,
+                      color: estadiaVencida
+                          ? colorVencida
+                          : tieneDeuda
+                              ? colorDeuda
+                              : visual.label != 'Disponible'
+                                  ? color
+                                  : null,
+                    ),
                     borderRadius: BorderRadius.circular(12),
                     border: Border(
                       bottom: BorderSide(
@@ -502,6 +494,23 @@ class _HabitacionTileState extends State<HabitacionTile> {
         ),
       ),
     );
+  }
+
+  /// Tinte opaco y limpio del color de estado para el fondo de la tarjeta.
+  ///
+  /// Usa [Color.lerp] sobre una base limpia (blanco en tema claro,
+  /// [ColorScheme.surface] en oscuro) en vez de transparencia, para que el
+  /// color se vea definido y no se mezcle con el fondo de detrás (lo que
+  /// producía tonos mostaza/apagados).
+  static Color _fondoEstado({
+    required bool esOscuro,
+    required ColorScheme scheme,
+    required Color? color,
+  }) {
+    if (color == null) return scheme.surface;
+    final base = esOscuro ? scheme.surface : Colors.white;
+    final t = esOscuro ? 0.32 : 0.16;
+    return Color.lerp(base, color, t)!;
   }
 
   /// Color determinístico y diferenciable por grupo. Dos grupos distintos
