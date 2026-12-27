@@ -537,6 +537,12 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
       ref.invalidate(mesasOcupadasProvider);
       ref.invalidate(habitacionesOcupadasProvider);
       ref.invalidate(comandasActivasProvider);
+      // Invalidar proveedores de Hostelería para que el grid refleje el
+      // consumo POS (comanda abierta en habitación) de inmediato.
+      if (widget.habitacion?.id != null) {
+        ref.invalidate(hostelComandasPosProvider);
+        ref.invalidate(hostelEstadoProvider);
+      }
       if (!mounted) return;
       if (aviso != null) {
         // Se guardó, pero sin la etiqueta de cliente: mostrar el aviso
@@ -863,9 +869,12 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
         );
       }
 
-      // Refrescar ocupación
+      // Refrescar ocupación y cuentas de Hostelería para que el grid y la
+      // vista de cuentas reflejen la cuenta pendiente de inmediato.
       ref.invalidate(habitacionesOcupadasProvider);
       ref.invalidate(comandasActivasProvider);
+      ref.invalidate(hostelResumenesCuentasProvider);
+      ref.invalidate(hostelEstadoProvider);
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(

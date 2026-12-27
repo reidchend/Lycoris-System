@@ -5,6 +5,7 @@ import '../data/menu_web_models.dart';
 import '../data/pos_providers.dart';
 import '../data/pos_session.dart';
 import '../../whatsapp/data/whatsapp_providers.dart';
+import '../../hosteleria/data/hosteleria_providers.dart';
 import 'widgets/pos_top_bar.dart';
 
 class MenuWebPedidosScreen extends ConsumerWidget {
@@ -257,6 +258,11 @@ class _PedidoCard extends ConsumerWidget {
       ref.invalidate(comandasActivasProvider);
       ref.invalidate(comandasAbiertasProvider);
       ref.invalidate(mesasOcupadasProvider);
+      // Invalidar proveedores de Hostelería si la comanda tiene habitación
+      if (pedido.habitacionId != null) {
+        ref.invalidate(hostelComandasPosProvider);
+        ref.invalidate(hostelEstadoProvider);
+      }
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Pedido aceptado. Comanda #$comandaId creada.')));
       }
