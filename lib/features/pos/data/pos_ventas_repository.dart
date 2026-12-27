@@ -133,24 +133,13 @@ class PosVentasRepository {
     int? mesaId,
     int? habitacionId,
     int? usuarioId,
-    String? habitaciones, // 'Particular' | '101, 103' | null
+    String? habitaciones,
   }) async {
-    // Modo desarrollador: sin escritura en BD
     if (sesionId == 0) return -1;
     final itemsJson = jsonEncode(items);
     final now = DateTime.now().toIso8601String();
 
-    // Toda la operación va en una transacción que primero bloquea la fila de
-    // la mesa/habitación (`FOR UPDATE`). Así, si dos guardados de la misma
-    // ubicación llegan a la vez (doble toque, dos dispositivos, reintento por
-    // red lenta), el segundo espera al commit del primero y encuentra la
-    // comanda ya creada: actualiza en vez de insertar otra. Sin el lock, ambos
-    // pasaban el chequeo "no hay comanda abierta" y se insertaba el duplicado
-    // que aparecía dos veces en la lista de comandas activas.
     return _db.transaction<int>((tx) async {
-      // El turno debe seguir vivo en BD: se revalida dentro de la transacción
-      // para no cobrar (ni crear comandas) con un turno ya cerrado desde otra
-      // terminal.
       await _asegurarSesionAbierta(sesionId, db: tx);
 
       if (mesaId != null) {
@@ -188,9 +177,6 @@ class PosVentasRepository {
 
       if (existente != null) {
         final id = existente['id'] as int;
-        // Valores antes de sobrescribir: si el contenido cambió y la comanda
-        // ya estaba marcada como impresa para cocina, volvemos a dejarla
-        // pendiente para que se reimprima con la nueva versión.
         final itemsJsonViejo = existente['items_json'] as String?;
         final totalViejo = (existente['total'] as num?)?.toDouble();
         final contenidoCambio =
@@ -203,8 +189,6 @@ class PosVentasRepository {
               params: [id],
             );
           } catch (e) {
-            // Falta la columna impresa_en u otro error: no abortar el
-            // guardado, la comanda se guarda igual y solo se pierde la marca.
             debugPrint('[pos] no se pudo reiniciar la marca de cocina: $e');
           }
         }

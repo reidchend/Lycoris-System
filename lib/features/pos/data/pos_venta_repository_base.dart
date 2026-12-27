@@ -94,9 +94,9 @@ class PosVentaRepositoryUnified implements PosVentaRepositoryBase {
     String? habitaciones,
   }) =>
       _base.guardarComanda(
-        sesionId: sesionId,
-        items: items,
-        total: total,
+        sesionId,
+        items,
+        total,
         mesaId: mesaId,
         habitacionId: habitacionId,
         usuarioId: usuarioId,
