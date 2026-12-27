@@ -43,3 +43,15 @@ ALTER TABLE hosteleria_reservas ADD COLUMN colchon_adicional INTEGER DEFAULT 0;
 2. El DDL solo debe ejecutarse en PostgreSQL con rol `postgres`.
 3. No agregar DDL de producción al código de Dart; solo el esquema SQLite de
    pruebas y la lógica de Dart.
+
+---
+
+### Instrucciones para el agente (sesiones futuras)
+
+Cuando se realicen cambios que requieran DDL en producción:
+
+1. **Siempre revisar este archivo primero** (`PENDIENTES.md`) para ver si ya hay migraciones pendientes dejadas por otros entornos o sesiones anteriores.
+2. **Antes de subir cambios** que requieran una nueva tabla/columna en PostgreSQL, agregar una entrada aquí con el DDL, la tabla afectada y el commit relacionado.
+3. **No ejecutar el DDL en producción** como agente; solo documentarlo aquí. La ejecución debe ser hecha por alguien con rol `postgres` y autorización explícita.
+4. **Una vez aplicado el DDL en producción**, marcar la entrada como completada (o eliminarla) y confirmar que el código de Dart ya puede usar la nueva columna sin errores.
+5. Si hay múltiples pendientes, ejecutarlos en el orden en que aparecen en este archivo.
