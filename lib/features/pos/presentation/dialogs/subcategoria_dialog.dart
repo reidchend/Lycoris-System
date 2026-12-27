@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/models/categoria.dart';
 import '../../../../core/models/pos_models.dart';
 import '../../../../core/utils/modal_sizing.dart';
+import '../../../../core/widgets/color_picker_dialog.dart';
 import '../../data/pos_providers.dart';
 
 /// Alta/edición de categoría de platos (tabla `platos_categorias`) con padre
@@ -31,14 +32,7 @@ class _SubcategoriaDialog extends ConsumerStatefulWidget {
 }
 
 class _SubcategoriaDialogState extends ConsumerState<_SubcategoriaDialog> {
-  static const _colores = [
-    ('#FF6F00', 'Naranja'),
-    ('#E53935', 'Rojo'),
-    ('#43A047', 'Verde'),
-    ('#1E88E5', 'Azul'),
-    ('#8E24AA', 'Morado'),
-    ('#00ACC1', 'Cyan'),
-  ];
+
 
   final _nombreCtrl = TextEditingController();
   late String _color;
@@ -172,33 +166,53 @@ class _SubcategoriaDialogState extends ConsumerState<_SubcategoriaDialog> {
                   Row(
                     children: [
                       Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: _color,
-                          decoration: const InputDecoration(
-                            labelText: 'Color',
-                            border: OutlineInputBorder(),
-                          ),
-                          items: [
-                            for (final c in _colores)
-                              DropdownMenuItem(
-                                value: c.$1,
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 14,
-                                      height: 14,
-                                      decoration: BoxDecoration(
-                                        color: _hex(c.$1),
-                                        shape: BoxShape.circle,
-                                      ),
+                        child: InkWell(
+                          onTap: () async {
+                            final seleccionado = await showColorPickerDialog(
+                              context: context,
+                              colorInicial: _color,
+                              titulo: 'Color de la categoría',
+                            );
+                            if (seleccionado != null && mounted) {
+                              setState(() => _color = seleccionado);
+                            }
+                          },
+                          child: InputDecorator(
+                            decoration: const InputDecoration(
+                              labelText: 'Color',
+                              border: OutlineInputBorder(),
+                              contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 12),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 20,
+                                  height: 20,
+                                  decoration: BoxDecoration(
+                                    color: hexToColor(_color),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.black.withValues(alpha: 0.25),
+                                      width: 1,
                                     ),
-                                    const SizedBox(width: 8),
-                                    Text(c.$2),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                          ],
-                          onChanged: (v) => setState(() => _color = v ?? _color),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    _color,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                const Icon(
+                                  Icons.color_lens,
+                                  size: 18,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -242,9 +256,4 @@ class _SubcategoriaDialogState extends ConsumerState<_SubcategoriaDialog> {
       ],
     );
   }
-}
-
-Color _hex(String value) {
-  final v = value.replaceFirst('#', '');
-  return Color(int.parse('FF$v', radix: 16));
 }

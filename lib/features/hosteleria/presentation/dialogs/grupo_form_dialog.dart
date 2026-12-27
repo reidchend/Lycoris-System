@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/models/hosteleria_models.dart';
+import '../../../../core/widgets/color_picker_dialog.dart';
 import '../../data/hosteleria_repository.dart';
 
 /// Crea o edita un grupo de habitaciones (empresa / evento).
@@ -145,26 +146,53 @@ class _GrupoFormDialogState extends State<_GrupoFormDialog> {
               ),
             ),
             const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final entry in _coloresDisponibles)
-                  GestureDetector(
-                    onTap: () => setState(() => _colorSeleccionado = entry.key),
-                    child: CircleAvatar(
-                      backgroundColor: entry.value,
-                      radius: 14,
-                      child: _colorSeleccionado == entry.key
-                          ? const Icon(
-                              Icons.check,
-                              color: Colors.white,
-                              size: 16,
-                            )
-                          : null,
+            InkWell(
+              onTap: () async {
+                final seleccionado = await showColorPickerDialog(
+                  context: context,
+                  colorInicial: _colorSeleccionado,
+                  titulo: 'Color del grupo',
+                );
+                if (seleccionado != null && mounted) {
+                  setState(() => _colorSeleccionado = seleccionado);
+                }
+              },
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Color',
+                  border: OutlineInputBorder(),
+                  contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12, vertical: 12),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        color: hexToColor(_colorSeleccionado),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.black.withValues(alpha: 0.25),
+                          width: 1,
+                        ),
+                      ),
                     ),
-                  ),
-              ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        _colorSeleccionado,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Icon(
+                      Icons.color_lens,
+                      size: 18,
+                    ),
+                  ],
+                ),
+              ),
             ),
             if (_error.isNotEmpty) ...[
               const SizedBox(height: 10),
