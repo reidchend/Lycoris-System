@@ -155,7 +155,8 @@ class _VerHuespedDialog extends StatelessWidget {
         const SizedBox(width: 8),
         FilledButton.icon(
           onPressed: () async {
-            Navigator.pop(context, true);
+            // Abrir el diálogo de edición ANTES de cerrar este, para que el
+            // contexto siga válido al mostrar el nuevo diálogo.
             final editado = await showEditarHuespedDialog(
               context,
               repo: repo,
