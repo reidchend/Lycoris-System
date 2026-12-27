@@ -248,6 +248,11 @@ const List<({String tabla, String columna, String ddl})> _migracionesColumnas =
     ddl: 'ALTER TABLE hosteleria_reservas ADD COLUMN excepcion_anticipada INTEGER DEFAULT 0',
   ),
   (
+    tabla: 'hosteleria_reservas',
+    columna: 'colchon_adicional',
+    ddl: 'ALTER TABLE hosteleria_reservas ADD COLUMN colchon_adicional INTEGER DEFAULT 0',
+  ),
+  (
     tabla: 'hosteleria_grupos',
     columna: 'color',
     ddl:

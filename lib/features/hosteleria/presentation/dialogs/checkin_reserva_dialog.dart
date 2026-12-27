@@ -131,6 +131,7 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
   HuespedDraft _titular = HuespedDraft();
   final List<HuespedDraft> _acompanantes = [];
   final List<HostelVehiculoInput> _vehiculos = [];
+  bool _colchonAdicional = false;
   late DateTime _ingreso;
   late DateTime _salida;
   ModalidadEstancia _modalidad = ModalidadEstancia.noche;
@@ -221,7 +222,8 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
     final base = _modalidad == ModalidadEstancia.noche
         ? _costoHabitacion * (_noches < 1 ? 1 : _noches)
         : _costoHabitacion;
-    return base + _cargoAnticipada + _deudaAnterior;
+    return base + _cargoAnticipada + _deudaAnterior +
+        (_colchonAdicional ? 10.0 : 0.0);
   }
 
   /// Saldo a favor que se aplicará al cobro actual (sin pasarse del total).
@@ -682,6 +684,7 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
           fechaSalida: _salida,
           entradaAnticipada: _entradaAnticipada,
           excepcionAnticipada: _excepcionAnticipada,
+          colchonAdicional: _colchonAdicional,
         );
       } else {
         final reserva = await widget.repo.crearEstancia(
@@ -701,6 +704,7 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
           grupoId: _grupoId,
           entradaAnticipada: _entradaAnticipada,
           excepcionAnticipada: _excepcionAnticipada,
+          colchonAdicional: _colchonAdicional,
         );
         if (widget.modo == CheckinModo.reserva) {
           widget.onReservaCreada?.call(reserva);
@@ -879,6 +883,49 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
                                       onEditar: _editarVehiculo,
                                       onEliminar: (i) => setState(
                                           () => _vehiculos.removeAt(i)),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: Material(
+                                        color: Colors.transparent,
+                                        child: Row(
+                                          children: [
+                                            Checkbox(
+                                              value: _colchonAdicional,
+                                              onChanged: (v) =>
+                                                  setState(() =>
+                                                      _colchonAdicional =
+                                                          v ?? false),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Column(
+                                                mainAxisSize:
+                                                    MainAxisSize.min,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  const Text(
+                                                    'Colchón adicional',
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  const Text(
+                                                    '+ \$10',
+                                                    style: TextStyle(
+                                                      fontSize: 11,
+                                                      color: Colors.grey,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
                                   ],
                                 ),

@@ -196,6 +196,7 @@ class HostelReserva {
     this.entradaAnticipada = false,
     this.cargoAnticipada = 0,
     this.excepcionAnticipada = false,
+    this.colchonAdicional = false,
   });
 
   final int id;
@@ -247,6 +248,9 @@ class HostelReserva {
   final bool entradaAnticipada;
   final double cargoAnticipada;
   final bool excepcionAnticipada;
+
+  /// Colchón adicional (cargo extra de 10$). Se aplica en check-in y renovación.
+  final bool colchonAdicional;
 
   /// Salida operativa de la estancia: siempre a las 12:00 del día de salida.
   DateTime get salidaOperativa =>
@@ -313,6 +317,7 @@ class HostelReserva {
         entradaAnticipada: (m['entrada_anticipada'] as num?) == 1,
         cargoAnticipada: (m['cargo_anticipada'] as num?)?.toDouble() ?? 0,
         excepcionAnticipada: (m['excepcion_anticipada'] as num?) == 1,
+        colchonAdicional: (m['colchon_adicional'] as num?) == 1,
       );
 
   Map<String, dynamic> toMap() => {
@@ -330,6 +335,7 @@ class HostelReserva {
         'entrada_anticipada': entradaAnticipada ? 1 : 0,
         'cargo_anticipada': cargoAnticipada,
         'excepcion_anticipada': excepcionAnticipada ? 1 : 0,
+        'colchon_adicional': colchonAdicional ? 1 : 0,
       };
 
   /// Formato `YYYY-MM-DD` para DATE de PostgreSQL.

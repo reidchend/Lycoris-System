@@ -92,6 +92,7 @@ final List<String> hosteleriaSqliteSchema = [
       entrada_anticipada INTEGER DEFAULT 0,
       cargo_anticipada REAL DEFAULT 0,
       excepcion_anticipada INTEGER DEFAULT 0,
+      colchon_adicional INTEGER DEFAULT 0,
       notas TEXT,
       creado_en TEXT,
       updated_at TEXT,

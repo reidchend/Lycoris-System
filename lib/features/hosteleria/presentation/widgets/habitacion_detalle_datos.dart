@@ -47,6 +47,12 @@ class HabitacionDetalleDatos extends StatelessWidget {
           titulo: 'Salida (check-out)',
           valor: salida,
         ),
+        if (reserva.colchonAdicional)
+          _DatoTile(
+            icon: Icons.bed,
+            titulo: 'Colchón adicional',
+            valor: '+ \$10',
+          ),
       ] else ...[
         _DatoTile(
           icon: Icons.event_available_outlined,

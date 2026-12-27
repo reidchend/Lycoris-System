@@ -620,6 +620,7 @@ class HosteleriaRepository {
     int? grupoId,
     bool? entradaAnticipada,
     bool excepcionAnticipada = false,
+    bool colchonAdicional = false,
   }) async {
     _validarCapacidad(1 + acompanantes.length, capacidadMax);
     final ahora = DateTime.now();
@@ -663,6 +664,7 @@ class HosteleriaRepository {
         'entrada_anticipada': anticipada ? 1 : 0,
         'cargo_anticipada': cargoAnticipada,
         'excepcion_anticipada': anticipada && excepcionAnticipada ? 1 : 0,
+        'colchon_adicional': colchonAdicional ? 1 : 0,
         'notas': _limpiar(notas),
         // En el check-in directo la estancia nace con la misma marca de
         // tiempo que su hora de entrada (sin reserva previa).
@@ -717,6 +719,7 @@ class HosteleriaRepository {
     DateTime? fechaSalida,
     bool? entradaAnticipada,
     bool excepcionAnticipada = false,
+    bool colchonAdicional = false,
   }) async {
     _validarCapacidad(1 + acompanantes.length, capacidadMax);
     final reservaActual = await _getReservaById(reservaId);
@@ -759,6 +762,7 @@ class HosteleriaRepository {
         'entrada_anticipada': anticipada ? 1 : 0,
         'cargo_anticipada': cargoAnticipada,
         'excepcion_anticipada': anticipada && excepcionAnticipada ? 1 : 0,
+        'colchon_adicional': colchonAdicional ? 1 : 0,
         // Solo se escribe si el check-in trajo una observación; si no, se
         // conserva la que ya tenía la reserva (o queda null).
         if (notas != null) 'notas': _limpiar(notas),

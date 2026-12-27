@@ -353,6 +353,30 @@ class _HabitacionTileState extends State<HabitacionTile> {
                           ],
                         ),
                       ],
+                      if (widget.reserva?.colchonAdicional == true) ...[
+                        const SizedBox(height: 5),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.bed, size: 12,
+                                color: appColor(context, 'warning')),
+                            const SizedBox(width: 3),
+                            Flexible(
+                              child: Text(
+                                'Colchón adicional',
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: appColor(context, 'warning'),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                       if (restantes != null) ...[
                         const SizedBox(height: 4),
                         Text(
