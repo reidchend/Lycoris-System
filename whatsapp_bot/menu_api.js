@@ -324,7 +324,7 @@ async function crearPedido(pool, body, { notificar, secretMesa }) {
   }
   const clienteNombre = normText(body?.cliente_nombre || body?.nombre, 120);
   const clienteTelefono = normText(body?.cliente_telefono || body?.telefono, 40);
-  const nota = normText(body?.nota, 500) || null;
+  const nota = normText(body?.nota ?? body?.nota_cliente, 500) || null;
   if (!clienteNombre) throw Object.assign(new Error('El nombre es obligatorio.'), { status: 400 });
   if (!clienteTelefono) throw Object.assign(new Error('El teléfono es obligatorio.'), { status: 400 });
 
@@ -356,22 +356,22 @@ async function crearPedido(pool, body, { notificar, secretMesa }) {
   const tasa = await getTasa(pool);
   const totalBs = tasa ? Math.round(total * tasa * 100) / 100 : null;
 
-  const pagoEstado = metodoPago === 'pv_caja' ? 'pendiente' : 'pendiente';
-  const pagoRef = normText(body?.pago_ref || body?.referencia, 120) || null;
-  const pagoDetalle = body?.pago_detalle && typeof body.pago_detalle === 'object'
-    ? body.pago_detalle
-    : (pagoRef ? { referencia: pagoRef } : null);
+  // El pago se habilita solo cuando el POS acepta el pedido: al crear no se
+  // registra ninguna referencia ni se marca como reportado.
+  const pagoEstado = 'pendiente';
+  const pagoRef = null;
+  const pagoDetalle = null;
 
   const r = await pool.query(
     `INSERT INTO menu_pedidos_web
       (origen, mesa_id, habitacion_id, cliente_nombre, cliente_telefono, nota,
        items_json, total_usd, tasa_bcv, total_bs, metodo_pago, pago_estado, pago_ref, pago_detalle, estado)
      VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13,$14::jsonb,'nuevo')
-     RETURNING id, estado, pago_estado, total_usd, total_bs, created_at`,
+     RETURNING id, origen, mesa_id, habitacion_id, cliente_nombre, cliente_telefono, nota,
+               estado, pago_estado, pago_ref, metodo_pago, tasa_bcv, total_usd, total_bs, created_at`,
     [origen, mesaId, habitacionId, clienteNombre, clienteTelefono, nota,
      JSON.stringify(items), total, tasa, totalBs, metodoPago,
-     (pagoRef && metodoPago === 'pago_movil') ? 'reportado' : pagoEstado,
-     pagoRef, pagoDetalle ? JSON.stringify(pagoDetalle) : null]
+     pagoEstado, pagoRef, pagoDetalle]
   );
   const pedido = r.rows[0];
 
@@ -390,7 +390,8 @@ async function crearPedido(pool, body, { notificar, secretMesa }) {
       `🛎️ *Nuevo pedido web #${pedido.id}*`,
       `Cliente: ${clienteNombre} (${clienteTelefono})`,
       `Origen: ${destino}`,
-      `Pago: ${metodoTxt}${pagoRef ? ' · Ref: '+pagoRef : ''} (${pedido.pago_estado})`,
+      `Pago: ${metodoTxt} (se habilita tras aceptar)`,
+      'Confirmación: pendiente · Aceptar o rechazar en POS',
       '',
       ...lineas,
       '',
@@ -400,13 +401,23 @@ async function crearPedido(pool, body, { notificar, secretMesa }) {
     if (typeof notificar === 'function') await notificar(msg);
   } catch (_) { /* no romper creación */ }
 
-  return { ok: true, pedido };
+  return {
+    ok: true,
+    pedido,
+    pedido_id: pedido.id,
+    estado: pedido.estado,
+    pago_estado: pedido.pago_estado,
+    total_usd: pedido.total_usd,
+    total_bs: pedido.total_bs,
+    tasa_bcv: tasa,
+  };
 }
 
 async function getPedido(pool, id) {
   const r = await pool.query(
-    `SELECT id, origen, mesa_id, habitacion_id, cliente_nombre, estado, pago_estado,
-            metodo_pago, total_usd, total_bs, created_at, updated_at, comanda_id
+    `SELECT id, origen, mesa_id, habitacion_id, cliente_nombre, cliente_telefono,
+            nota, estado, pago_estado, pago_ref, metodo_pago, tasa_bcv,
+            total_usd, total_bs, created_at, updated_at, comanda_id
        FROM menu_pedidos_web WHERE id = $1 LIMIT 1`,
     [id]
   );
@@ -421,11 +432,17 @@ async function reportarPago(pool, id, body) {
   const r = await pool.query(
     `UPDATE menu_pedidos_web
         SET pago_estado = 'reportado', pago_ref = $2, pago_detalle = $3::jsonb, updated_at = now()
-      WHERE id = $1 AND estado = 'nuevo'
-      RETURNING id, estado, pago_estado`,
+      WHERE id = $1 AND estado = 'aceptado' AND pago_estado <> 'confirmado'
+      RETURNING id, estado, pago_estado, pago_ref`,
     [id, ref, JSON.stringify(detalle)]
   );
-  if (!r.rows.length) throw Object.assign(new Error('Pedido no encontrado o no editable.'), { status: 404 });
+  if (!r.rows.length) {
+    const actual = await getPedido(pool, id);
+    const msg = !actual ? 'Pedido no encontrado.'
+      : actual.estado !== 'aceptado' ? 'El pedido aún no fue aceptado por el POS.'
+        : 'El pago ya fue confirmado.';
+    throw Object.assign(new Error(msg), { status: 409 });
+  }
   return r.rows[0];
 }
 
@@ -442,7 +459,7 @@ async function listarPedidos(pool, { estado, limit = 100 } = {}) {
   return r.rows;
 }
 
-async function adminActualizarPedido(pool, id, body) {
+async function adminActualizarPedido(pool, id, body, { esperadoEstado } = {}) {
   const estado = normText(body?.estado, 30).toLowerCase();
   const pagoEstado = normText(body?.pago_estado, 30).toLowerCase();
   const comandaId = toInt(body?.comanda_id);
@@ -453,13 +470,23 @@ async function adminActualizarPedido(pool, id, body) {
   if (['pendiente', 'reportado', 'confirmado', 'rechazado'].includes(pagoEstado)) push('pago_estado =', pagoEstado);
   if (comandaId !== null) push('comanda_id =', comandaId);
   if (campos.length === 0) throw Object.assign(new Error('Nada que actualizar.'), { status: 400 });
+  let where = `WHERE id = $${params.length + 1}`;
   params.push(id);
+  if (esperadoEstado) {
+    where += ` AND estado = $${params.length + 1}`;
+    params.push(esperadoEstado);
+  }
   const r = await pool.query(
-    `UPDATE menu_pedidos_web SET ${campos.join(', ')}, updated_at = now() WHERE id = $${params.length}
+    `UPDATE menu_pedidos_web SET ${campos.join(', ')}, updated_at = now() ${where}
      RETURNING id, estado, pago_estado, comanda_id`,
     params
   );
-  if (!r.rows.length) throw Object.assign(new Error('Pedido no encontrado.'), { status: 404 });
+  if (!r.rows.length) {
+    throw Object.assign(
+      new Error(esperadoEstado ? 'El pedido ya cambió de estado.' : 'Pedido no encontrado.'),
+      { status: esperadoEstado ? 409 : 404 }
+    );
+  }
   return r.rows[0];
 }
 
@@ -604,7 +631,7 @@ function crearRouter({ pool, notificar, authToken }) {
     try {
       const id = toInt(req.params.id);
       if (!id) return res.status(400).json({ ok: false, error: 'Id inválido.' });
-      const pedido = await adminActualizarPedido(pool, id, { estado: 'rechazado' });
+      const pedido = await adminActualizarPedido(pool, id, { estado: 'rechazado' }, { esperadoEstado: 'nuevo' });
       res.json({ ok: true, pedido });
     } catch (e) { res.status(e.status || 500).json({ ok: false, error: e.message }); }
   });
@@ -618,7 +645,7 @@ function crearRouter({ pool, notificar, authToken }) {
       const pedido = await adminActualizarPedido(pool, id, {
         estado: 'aceptado',
         ...(comandaId !== null ? { comanda_id: comandaId } : {}),
-      });
+      }, { esperadoEstado: 'nuevo' });
       res.json({ ok: true, pedido });
     } catch (e) { res.status(e.status || 500).json({ ok: false, error: e.message }); }
   });

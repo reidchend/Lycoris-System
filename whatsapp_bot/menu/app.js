@@ -78,7 +78,7 @@
   const S = {
     config: null, catalogo: null, mesas: [], habitaciones: [],
     catId: 'all', catKind: 'all', subId: null, cart: [], metodo: 'pv_caja', pagoMovilIdx: 0,
-    pedidoId: null, poll: null, search: '', vistaInicial: true, busquedaDesdeInicio: false,
+    pedidoId: null, pedido: null, poll: null, search: '', vistaInicial: true, busquedaDesdeInicio: false,
     abiertas: new Set(),
   };
 
@@ -106,7 +106,7 @@
     if (view !== 'viewCatalog') closeNavSheet();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
-  window.showCatalog = () => show('viewCatalog');
+  window.showCatalog = () => { stopPoll(); show('viewCatalog'); };
   window.showCart = () => { renderCart(); show('viewCart'); };
   window.showCheckout = () => { if (!S.cart.length) return; renderCheckout(); show('viewCheckout'); };
 
@@ -642,9 +642,9 @@
   function renderPayMethods() {
     const cfg = S.config || {}; const m = cfg.metodos_pago || {};
     const methods = [
-      { id:'pago_movil', label:'Pago Móvil', enabled: !!m.pago_movil?.habilitado, sub: m.pago_movil?.habilitado ? 'Transfiere y reporta la referencia.' : 'No disponible por ahora.' },
+      { id:'pago_movil', label:'Pago Móvil', enabled: !!m.pago_movil?.habilitado, sub: m.pago_movil?.habilitado ? 'Te mostraremos los datos para transferir cuando aceptemos tu pedido.' : 'No disponible por ahora.' },
       { id:'binance', label:'Binance Pay', enabled: false, sub: 'Pendiente de implementación.' },
-      { id:'pv_caja', label:'Pago en caja / Punto', enabled: true, sub: 'Pagas al recibir o en caja.' },
+      { id:'pv_caja', label:'Pago en caja / Punto', enabled: true, sub: 'Pagas al recibir o en caja, tras la confirmación.' },
     ];
     if (!methods.find(x=>x.id===S.metodo && x.enabled)) S.metodo = methods.find(x=>x.enabled)?.id || 'pv_caja';
     $('payMethods').innerHTML = methods.map(x => `
@@ -659,41 +659,13 @@
     renderPayDetail();
   }
 
+  /// En checkout solo se elige el método: los datos de pago se revelan hasta
+  /// que el POS acepte el pedido (evita pagos antes de la confirmación).
   function renderPayDetail() {
-    const cfg = S.config || {}; const m = cfg.metodos_pago || {};
-    const total = cartTotal(); const tasa = cfg.tasa_bcv;
-    const detail = $('payDetail');
-    const refWrap = $('payMovilRefWrap');
-    refWrap.classList.add('hidden');
-    if (S.metodo === 'pago_movil' && m.pago_movil?.habilitado) {
-      refWrap.classList.remove('hidden');
-      const cuentas = m.pago_movil.cuentas || [];
-      const c = cuentas[S.pagoMovilIdx] || cuentas[0];
-      if (!c) { detail.classList.add('hidden'); detail.innerHTML=''; return; }
-      detail.classList.remove('hidden');
-      const bs = tasa ? fmtBs(total * tasa) : null;
-      detail.innerHTML = `
-        ${cuentas.length > 1 ? `<div class="field" style="margin-bottom:10px"><label>Cuenta destino</label><select class="input" id="pmCuentaSel">${cuentas.map((x,i)=>`<option value="${i}" ${i===S.pagoMovilIdx?'selected':''}>${esc(x.banco||'Banco')} · ${esc(x.telefono||x.cedula||'')}</option>`).join('')}</select></div>` : ''}
-        <div class="row"><span class="k">Banco</span><span class="v">${esc(c.banco||'-')}</span></div>
-        <div class="row"><span class="k">Teléfono</span><span class="v"><span id="pmTel">${esc(c.telefono||'-')}</span>${c.telefono?`<button class="copy-btn" data-copy="${esc(c.telefono)}">Copiar</button>`:''}</span></div>
-        <div class="row"><span class="k">Cédula / RIF</span><span class="v"><span>${esc(c.cedula||'-')}</span>${c.cedula?`<button class="copy-btn" data-copy="${esc(c.cedula)}">Copiar</button>`:''}</span></div>
-        <div class="row"><span class="k">Titular</span><span class="v">${esc(c.titular||'-')}</span></div>
-        <div class="row" style="border-top:1px solid var(--line);margin-top:8px;padding-top:10px"><span class="k">Monto a transferir</span><span class="v" style="color:var(--amber)">${bs || fmtUsd(total)}</span></div>
-        ${bs ? `<div class="row"><span class="k">Equivalente</span><span class="v">${fmtUsd(total)} (tasa ${Number(tasa).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2})})</span></div>` : ''}
-        <p class="sum-note" style="margin-top:10px">Realiza el pago y envía el pedido. Puedes indicar la referencia ahora o al confirmar.</p>`;
-      const sel = document.getElementById('pmCuentaSel');
-      if (sel) sel.addEventListener('change', () => { S.pagoMovilIdx = Number(sel.value)||0; renderPayDetail(); });
-      detail.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
-        try { await navigator.clipboard.writeText(b.dataset.copy); const old=b.textContent; b.textContent='Copiado'; setTimeout(()=>b.textContent=old,1200); } catch {}
-      }));
-    } else if (S.metodo === 'pv_caja') {
-      detail.classList.remove('hidden');
-      const bs = tasa ? fmtBs(total * tasa) : null;
-      detail.innerHTML = `<div class="row"><span class="k">Pago</span><span class="v">En caja / punto al recibir</span></div>
-        <div class="row"><span class="k">Total</span><span class="v" style="color:var(--amber)">${fmtUsd(total)}${bs?` · ${bs}`:''}</span></div>`;
-    } else {
-      detail.classList.add('hidden'); detail.innerHTML = '';
-    }
+    const label = S.metodo === 'pago_movil' ? 'Pago Móvil'
+      : S.metodo === 'binance' ? 'Binance Pay' : 'Pago en caja / Punto';
+    const note = $('payWaitNote');
+    if (note) note.textContent = `Método elegido: ${label}. Los datos y el monto para pagar aparecerán aquí cuando tu pedido sea aceptado.`;
   }
 
   function renderCheckout() {
@@ -713,7 +685,6 @@
     const nombre = $('fNombre').value.trim();
     const telefono = $('fTelefono').value.trim();
     const nota = $('fNota').value.trim();
-    const referencia = $('fRef').value.trim();
     const habitacion_id = origen === 'habitacion' ? ($('fHabitacion').value || null) : null;
 
     if (!nombre) return showErr('Ingresa tu nombre.');
@@ -721,6 +692,8 @@
     if (origen === 'habitacion' && !habitacion_id) return showErr('Selecciona tu habitación.');
     if (!S.cart.length) return showErr('Tu carrito está vacío.');
 
+    // El pedido se envía primero al POS y a WhatsApp; el pago se habilita
+    // únicamente cuando el POS lo acepte.
     const payload = {
       origen,
       mesa_id: origen === 'mesa' ? (mesaId ? Number(mesaId) : null) : null,
@@ -730,7 +703,6 @@
       cliente_telefono: telefono,
       nota_cliente: nota || null,
       metodo_pago: S.metodo,
-      pago_referencia: S.metodo === 'pago_movil' ? (referencia || null) : null,
       items: S.cart.map(it => ({
         tipo: it.tipo,
         id: it.id,
@@ -743,15 +715,17 @@
     btn.disabled = true; btn.textContent = 'Enviando...';
     try {
       const r = await api('/api/pedidos', { method: 'POST', body: JSON.stringify(payload) });
-      S.pedidoId = r.pedido_id;
+      const pedido = r.pedido || r;
+      S.pedidoId = pedido.id || r.pedido_id;
+      S.pedido = pedido;
       S.cart = []; syncBar(); renderCart();
-      renderOk(r);
+      renderOk(pedido);
       show('viewOk');
       startPoll();
     } catch (e) {
       showErr(e.message || 'No se pudo enviar el pedido.');
     } finally {
-      btn.disabled = false; btn.textContent = 'Enviar pedido';
+      btn.disabled = false; btn.textContent = 'Enviar pedido para confirmación';
     }
   }
 
@@ -761,61 +735,181 @@
     err.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
-  function renderOk(r) {
-    $('okCodigo').textContent = '#' + (r.pedido_id || S.pedidoId || '—');
-    const total = r.total_usd ?? (S._lastTotal || 0);
-    const tasa = r.tasa_bcv ?? S.config?.tasa_bcv;
-    $('okTotal').textContent = fmtUsd(total) + (tasa ? ` / ${fmtBs(total*tasa)}` : '');
-    $('okEstado').textContent = estadoLabel(r.estado || 'pendiente');
-    $('okLead').textContent = origen === 'mesa'
-      ? 'Tu pedido fue enviado a la cocina. Te avisaremos por aquí cuando cambie de estado.'
-      : origen === 'habitacion'
-        ? 'Tu pedido fue enviado. Lo estamos preparando para llevarlo a tu habitación.'
-        : 'Tu pedido fue enviado. Te confirmaremos cuando esté listo.';
+  function showOkPagoErr(msg) {
+    const err = $('okPagoError');
+    err.textContent = msg; err.classList.remove('hidden');
+  }
+
+  function renderOk(pedido) {
+    const p = S.pedido = pedido || S.pedido || {};
+    S.pedidoId = S.pedidoId || p.id || null;
+    const estado = p.estado || 'nuevo';
+    const total = Number(p.total_usd ?? S._lastTotal ?? 0);
+    const tasa = p.tasa_bcv ?? S.config?.tasa_bcv;
+    const bs = p.total_bs ?? (tasa ? total * tasa : null);
+
+    $('okCodigo').textContent = '#' + (p.id || S.pedidoId || '—');
+    $('okTotal').textContent = fmtUsd(total) + (bs ? ` / ${fmtBs(bs)}` : '');
     $('okItems').innerHTML = (S._lastItems || []).map(it => `
       <div class="order-line">
         <div><div><strong style="font-variant-numeric:tabular-nums">${it.cantidad}×</strong> ${esc(it.nombre)}</div>${it.contornos?.length?`<div class="n">${esc(it.contornos.map(c=>c.nombre).join(', '))}</div>`:''}</div>
         <div style="font-weight:700;font-variant-numeric:tabular-nums">${fmtUsd(it.precio*it.cantidad)}</div>
       </div>`).join('') || '<div class="muted" style="padding:12px 0">Pedido enviado.</div>';
-    const pm = S.metodo === 'pago_movil' ? 'Pago Móvil' : (S.metodo === 'binance' ? 'Binance Pay' : 'Pago en caja / punto');
-    $('okPagoNote').textContent = S.metodo === 'pago_movil'
-      ? `Método: ${pm}. Si aún no enviaste la referencia, puedes reportarla al confirmar.`
-      : `Método: ${pm}.`;
-    renderTrack(r.estado || 'pendiente');
+
+    const icon = $('okIcon'), title = $('okTitle'), lead = $('okLead');
+    const wait = $('okWaitBanner'), reject = $('okRejectBanner');
+    const tel = p.cliente_telefono || '';
+    if (estado === 'rechazado' || estado === 'cancelado') {
+      icon.className = 'ok-icon reject';
+      icon.innerHTML = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+      title.textContent = 'Pedido rechazado';
+      lead.textContent = 'Tu pedido ha sido rechazado. Nos comunicaremos contigo para darte las indicaciones necesarias.';
+      wait.classList.add('hidden');
+      reject.classList.remove('hidden');
+      reject.textContent = tel
+        ? `Nos comunicaremos contigo al ${tel} para darte las indicaciones necesarias.`
+        : 'Nos comunicaremos contigo al número indicado para darte las indicaciones necesarias.';
+    } else if (estado === 'aceptado') {
+      icon.className = 'ok-icon';
+      icon.innerHTML = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>';
+      title.textContent = '¡Pedido aceptado!';
+      lead.textContent = 'Tu pedido fue aceptado. Ya puedes proceder con el pago.';
+      wait.classList.add('hidden');
+      reject.classList.add('hidden');
+    } else {
+      icon.className = 'ok-icon wait';
+      icon.innerHTML = '<div class="ok-spinner"></div>';
+      title.textContent = 'Esperando confirmación';
+      lead.textContent = 'Enviamos tu pedido al POS y por WhatsApp. Espera unos minutos mientras confirmamos tu pedido.';
+      wait.classList.remove('hidden');
+      reject.classList.add('hidden');
+    }
+
+    let estadoTxt = estadoLabel(estado);
+    if (estado === 'aceptado') {
+      const pe = p.pago_estado || 'pendiente';
+      estadoTxt += pe === 'confirmado' ? ' · Pagado'
+        : pe === 'reportado' ? ' · Pago reportado'
+          : ' · Pendiente de pago';
+    }
+    $('okEstado').textContent = estadoTxt;
+    renderTrack(estado);
+    renderOkPago(p);
+  }
+
+  function renderOkPago(p) {
+    const box = $('okPagoBox');
+    if (p.estado !== 'aceptado') { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    $('okPagoError').classList.add('hidden');
+
+    const total = Number(p.total_usd ?? S._lastTotal ?? 0);
+    const tasa = p.tasa_bcv ?? S.config?.tasa_bcv;
+    const bs = p.total_bs ?? (tasa ? total * tasa : null);
+    const det = $('okPagoDetail');
+    const refWrap = $('okRefWrap');
+    const btn = $('btnReportarPago');
+    const status = $('okPagoStatus');
+    const pe = p.pago_estado || 'pendiente';
+
+    if (p.metodo_pago === 'pago_movil') {
+      const cuentas = S.config?.metodos_pago?.pago_movil?.cuentas || [];
+      const c = cuentas[S.pagoMovilIdx] || cuentas[0];
+      if (!c) {
+        det.innerHTML = '<div class="row"><span class="v">Datos de pago no disponibles. Comunícate con el local.</span></div>';
+        refWrap.classList.add('hidden'); btn.classList.add('hidden');
+        status.textContent = '';
+        return;
+      }
+      det.innerHTML = `
+        ${cuentas.length > 1 ? `<div class="field" style="margin-bottom:10px"><label>Cuenta destino</label><select class="input" id="okCuentaSel">${cuentas.map((x,i)=>`<option value="${i}" ${i===S.pagoMovilIdx?'selected':''}>${esc(x.banco||'Banco')} · ${esc(x.telefono||x.cedula||'')}</option>`).join('')}</select></div>` : ''}
+        <div class="row"><span class="k">Banco</span><span class="v">${esc(c.banco||'-')}</span></div>
+        <div class="row"><span class="k">Teléfono</span><span class="v">${esc(c.telefono||'-')}${c.telefono?`<button class="copy-btn" data-copy="${esc(c.telefono)}">Copiar</button>`:''}</span></div>
+        <div class="row"><span class="k">Cédula / RIF</span><span class="v">${esc(c.cedula||'-')}${c.cedula?`<button class="copy-btn" data-copy="${esc(c.cedula)}">Copiar</button>`:''}</span></div>
+        <div class="row"><span class="k">Titular</span><span class="v">${esc(c.titular||'-')}</span></div>
+        <div class="row" style="border-top:1px solid var(--line);margin-top:8px;padding-top:10px"><span class="k">Monto a transferir</span><span class="v" style="color:var(--amber)">${bs ? fmtBs(bs) : fmtUsd(total)}</span></div>
+        ${bs ? `<div class="row"><span class="k">Equivalente</span><span class="v">${fmtUsd(total)} (tasa ${Number(tasa).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2})})</span></div>` : ''}`;
+      const sel = document.getElementById('okCuentaSel');
+      if (sel) sel.addEventListener('change', () => { S.pagoMovilIdx = Number(sel.value)||0; renderOkPago(p); });
+      det.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(b.dataset.copy); const old=b.textContent; b.textContent='Copiado'; setTimeout(()=>b.textContent=old,1200); } catch {}
+      }));
+
+      if (pe === 'confirmado') {
+        refWrap.classList.add('hidden'); btn.classList.add('hidden');
+        status.textContent = '✅ Pago confirmado. ¡Gracias!';
+      } else {
+        refWrap.classList.remove('hidden'); btn.classList.remove('hidden');
+        $('okRef').value = p.pago_ref || $('okRef').value || '';
+        btn.textContent = pe === 'reportado' ? 'Actualizar referencia' : 'Reportar pago';
+        status.textContent = pe === 'reportado'
+          ? `Referencia reportada${p.pago_ref ? ': ' + p.pago_ref : ''}. El POS confirmará tu pago en breve.`
+          : 'Realiza la transferencia por el monto indicado y reporta la referencia.';
+      }
+    } else {
+      det.innerHTML = `<div class="row"><span class="k">Pago</span><span class="v">En caja / punto al recibir</span></div>
+        <div class="row"><span class="k">Total</span><span class="v" style="color:var(--amber)">${fmtUsd(total)}${bs?` · ${fmtBs(bs)}`:''}</span></div>`;
+      refWrap.classList.add('hidden'); btn.classList.add('hidden');
+      status.textContent = `Presenta el código #${p.id || S.pedidoId} al pagar en caja / punto.`;
+    }
+  }
+
+  async function reportarPago() {
+    const ref = $('okRef').value.trim();
+    if (ref.length < 3) return showOkPagoErr('Ingresa la referencia de tu pago.');
+    const btn = $('btnReportarPago');
+    btn.disabled = true; btn.textContent = 'Enviando...';
+    try {
+      const r = await api(`/api/pedidos/${S.pedidoId}/pago`, {
+        method: 'POST',
+        body: JSON.stringify({ pago_ref: ref }),
+      });
+      renderOk({ ...(S.pedido || {}), ...(r.pedido || {}), pago_estado: r.pedido?.pago_estado || 'reportado' });
+    } catch (e) {
+      showOkPagoErr(e.message || 'No se pudo reportar el pago.');
+      if (S.pedido) renderOkPago(S.pedido);
+    } finally {
+      btn.disabled = false;
+    }
   }
 
   function estadoLabel(e) {
-    const map = { pendiente:'Pendiente', aceptado:'Aceptado', en_preparacion:'En preparación', listo:'Listo', entregado:'Entregado', cancelado:'Cancelado', rechazado:'Rechazado' };
-    return map[e] || e || 'Pendiente';
+    const map = { nuevo:'En espera de confirmación', pendiente:'En espera de confirmación', aceptado:'Aceptado', en_preparacion:'En preparación', listo:'Listo', entregado:'Entregado', cancelado:'Cancelado', rechazado:'Rechazado' };
+    return map[e] || e || 'En espera de confirmación';
   }
 
   function renderTrack(estado) {
-    const order = ['pendiente','aceptado','en_preparacion','listo','entregado'];
-    // map aceptado -> paso 2 visually
-    let idx = order.indexOf(estado);
-    if (estado === 'aceptado' || estado === 'en_preparacion') idx = 1;
-    else if (estado === 'listo') idx = 2;
-    else if (estado === 'entregado') idx = 3;
-    else idx = 0; // pendiente
+    let idx = 0;
+    if (estado === 'aceptado') idx = 1;
+    else if (estado === 'en_preparacion') idx = 2;
+    else if (estado === 'listo' || estado === 'entregado') idx = 3;
     const steps = $('okTrack').querySelectorAll('.track-step');
     steps.forEach((el, i) => el.classList.toggle('done', i <= idx));
-    $('okEstado').textContent = estadoLabel(estado);
+  }
+
+  function stopPoll() {
+    if (S.poll) { clearInterval(S.poll); S.poll = null; }
+  }
+
+  async function pollOnce() {
+    if (!S.pedidoId) return;
+    try {
+      const r = await api(`/api/pedidos/${S.pedidoId}`);
+      if (r && r.pedido) {
+        const p = r.pedido;
+        renderOk(p);
+        if (['rechazado','cancelado','entregado'].includes(p.estado) ||
+            (p.estado === 'aceptado' && p.pago_estado === 'confirmado')) stopPoll();
+      }
+    } catch {}
   }
 
   function startPoll() {
-    if (S.poll) clearInterval(S.poll);
+    stopPoll();
     if (!S.pedidoId) return;
-    S.poll = setInterval(async () => {
-      try {
-        const r = await api(`/api/pedidos/${S.pedidoId}`);
-        if (r && r.pedido) {
-          renderTrack(r.pedido.estado);
-          $('okEstado').textContent = estadoLabel(r.pedido.estado);
-          if (['entregado','cancelado','rechazado'].includes(r.pedido.estado)) { clearInterval(S.poll); S.poll = null; }
-        }
-      } catch {}
-    }, 8000);
+    S.poll = setInterval(pollOnce, 5000);
   }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollOnce(); });
   function setOrigen(o) {
     // QR de mesa: mantener origen mesa (viene firmado)
     if (params.get('tipo') === 'mesa' || params.get('m') || params.get('mesa')) o = 'mesa';
@@ -842,6 +936,12 @@
       S._lastItems = S.cart.map(x => ({...x, contornos:[...(x.contornos||[])]}));
       S._lastTotal = cartTotal();
       placeOrder();
+    });
+    $('btnReportarPago').addEventListener('click', reportarPago);
+    $('okRef').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !$('btnReportarPago').classList.contains('hidden')) {
+        e.preventDefault(); reportarPago();
+      }
     });
     $('searchInput').addEventListener('input', (e) => {
       S.search = e.target.value || '';
