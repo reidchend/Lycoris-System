@@ -46,7 +46,7 @@ class ActivoTipo {
         precioOrigen: m['precio_origen'] as String?,
         precioActualizadoAt: m['precio_actualizado_at'] == null
             ? null
-            : DateTime.tryParse(m['precio_actualizado_at'].toString()),
+            : DateTime.tryParse(m['precio_actualizado_at'].toString())?.toLocal(),
       );
 
   Map<String, dynamic> toMap() => {

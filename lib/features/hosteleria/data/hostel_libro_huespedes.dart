@@ -196,23 +196,23 @@ class HostelReservaConDetalles extends HostelReserva {
           0,
       huespedId: (m['huesped_id'] as int?) ?? (m['id'] as int?) ?? 0,
       fechaIngreso: DateTime.parse(
-          m['fecha_inicio'] as String? ?? DateTime.now().toIso8601String()),
+          m['fecha_inicio'] as String? ?? DateTime.now().toIso8601String()).toLocal(),
       fechaSalida: DateTime.parse(
-          m['fecha_fin'] as String? ?? DateTime.now().toIso8601String()),
+          m['fecha_fin'] as String? ?? DateTime.now().toIso8601String()).toLocal(),
       estado: m['estado'] != null
           ? HostelReservaEstado.fromDb(m['estado'] as String)
           : HostelReservaEstado.reservada,
       horaEntrada: m['hora_entrada'] == null
           ? null
-          : DateTime.parse(m['hora_entrada'] as String),
+          : DateTime.parse(m['hora_entrada'] as String).toLocal(),
       horaSalida: m['hora_salida'] == null
           ? null
-          : DateTime.parse(m['hora_salida'] as String),
+          : DateTime.parse(m['hora_salida'] as String).toLocal(),
       modalidad: ModalidadEstancia.fromDb(m['modalidad'] as String? ?? 'noche'),
       bloqueHoras: (m['bloque_horas'] as num?)?.toInt(),
       horaLimite: m['hora_limite'] == null
           ? null
-          : DateTime.parse(m['hora_limite'] as String),
+          : DateTime.parse(m['hora_limite'] as String).toLocal(),
       huespedNombre: m['huesped_nombre'] as String? ?? '',
       habitacionNumero: m['habitacion_numero'] as String? ?? '',
       huespedApellido: m['apellido'] as String?,

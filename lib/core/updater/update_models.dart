@@ -34,7 +34,7 @@ class AppUpdateInfo {
     return AppUpdateInfo(
       version: _normalizeVersion(tag),
       assets: assets,
-      releasedAt: DateTime.tryParse(json['published_at'] as String? ?? ''),
+      releasedAt: DateTime.tryParse(json['published_at'] as String? ?? '')?.toLocal(),
     );
   }
 

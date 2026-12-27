@@ -197,8 +197,8 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
         final sesionFecha = sesion.sesionFecha ?? DateTime.now();
         if (reporteRepo != null) {
           // Obtener reservas del turno actual (desde apertura hasta cierre)
-          final fechaApertura = DateTime.tryParse(cierre.abiertaEn) ?? DateTime.now();
-          final fechaCierre = DateTime.tryParse(cierre.cerradaEn) ?? DateTime.now();
+          final fechaApertura = DateTime.tryParse(cierre.abiertaEn)?.toLocal() ?? DateTime.now();
+          final fechaCierre = DateTime.tryParse(cierre.cerradaEn)?.toLocal() ?? DateTime.now();
           
           final huespedes = await reporteRepo.libroHuespedes(
             desde: DateTime(fechaApertura.year, fechaApertura.month, fechaApertura.day, 

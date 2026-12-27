@@ -75,6 +75,6 @@ class Proveedor {
   static DateTime? _parseDt(dynamic v) {
     if (v == null) return null;
     if (v is DateTime) return v;
-    return DateTime.tryParse(v.toString());
+    return DateTime.tryParse(v.toString())?.toLocal();
   }
 }

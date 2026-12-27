@@ -27,7 +27,7 @@ class PagoTasaBanner extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final sinTasa = tasa <= 0;
     final color = sinTasa ? appColor(context, 'warning') : scheme.primary;
-    final fecha = DateTime.tryParse(tasaActualizadaEn);
+    final fecha = DateTime.tryParse(tasaActualizadaEn)?.toLocal();
     final fechaTexto = fecha == null
         ? ''
         : ' · ${fecha.day.toString().padLeft(2, '0')}/'

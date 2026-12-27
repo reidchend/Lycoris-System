@@ -328,7 +328,7 @@ class PosVentasRepository {
       if (impresaRaw is DateTime) {
         impresaEn = impresaRaw;
       } else if (impresaRaw is String && impresaRaw.isNotEmpty) {
-        impresaEn = DateTime.tryParse(impresaRaw);
+        impresaEn = DateTime.tryParse(impresaRaw)?.toLocal();
       } else {
         impresaEn = null;
       }
@@ -339,7 +339,7 @@ class PosVentasRepository {
       if (updatedRaw is DateTime) {
         updatedAt = updatedRaw;
       } else if (updatedRaw is String && updatedRaw.isNotEmpty) {
-        updatedAt = DateTime.tryParse(updatedRaw);
+        updatedAt = DateTime.tryParse(updatedRaw)?.toLocal();
       } else {
         updatedAt = null;
       }
@@ -614,7 +614,7 @@ class PosVentasRepository {
                   .toDouble(),
           referenciaPos: r['referencia'] as String?,
           creadoEn: r['creado_en'] != null
-              ? DateTime.tryParse(r['creado_en'].toString())
+              ? DateTime.tryParse(r['creado_en'].toString())?.toLocal()
               : null,
         ),
     ];

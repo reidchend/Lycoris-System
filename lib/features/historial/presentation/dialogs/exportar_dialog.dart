@@ -225,7 +225,7 @@ Excel _armarExcel(List<LibroComprasRow> rows) {
 
     for (final r in rows) {
       final f = r.factura;
-      final ff = DateTime.tryParse(f['fecha_factura']?.toString() ?? '');
+      final ff = DateTime.tryParse(f['fecha_factura']?.toString() ?? '')?.toLocal();
       sheet.appendRow([
         TextCellValue(_fmtFecha(ff)),
         TextCellValue((f['numero_factura'] as String?) ?? ''),

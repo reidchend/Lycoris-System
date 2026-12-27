@@ -21,8 +21,8 @@ String fmtNumCierre(double v) {
 
 /// Duración legible entre apertura y cierre ("9h 21m").
 String duracionCierreTexto(CierreCaja c) {
-  final a = DateTime.tryParse(c.abiertaEn);
-  final b = DateTime.tryParse(c.cerradaEn);
+  final a = DateTime.tryParse(c.abiertaEn)?.toLocal();
+  final b = DateTime.tryParse(c.cerradaEn)?.toLocal();
   if (a == null || b == null) return 'Desconocida';
   final d = b.difference(a);
   return '${d.inHours}h ${d.inMinutes % 60}m';

@@ -21,7 +21,7 @@ class FacturaCard extends StatelessWidget {
     final estadoColor = esValidada ? Colors.green : scheme.tertiary;
     final numero = (f['numero_factura'] as String?) ?? 'Sin número';
     final proveedor = (f['proveedor'] as String?) ?? '';
-    final ff = DateTime.tryParse(f['fecha_factura']?.toString() ?? '');
+    final ff = DateTime.tryParse(f['fecha_factura']?.toString() ?? '')?.toLocal();
     final totalNeto = (f['total_neto'] as num?)?.toDouble() ?? 0;
 
     return Card(

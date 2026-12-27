@@ -44,7 +44,7 @@ class _TasaCambioDialogState extends State<_TasaCambioDialog> {
       double.tryParse(_ctrl.text.trim().replaceAll(',', '.')) ?? 0;
 
   String get _fecha {
-    final fecha = DateTime.tryParse(widget.actualizadaEn);
+    final fecha = DateTime.tryParse(widget.actualizadaEn)?.toLocal();
     if (fecha == null) return '';
     return '${fecha.day.toString().padLeft(2, '0')}/'
         '${fecha.month.toString().padLeft(2, '0')}/${fecha.year} '

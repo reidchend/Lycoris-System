@@ -51,7 +51,7 @@ class PrimeraTomaFechaField extends StatelessWidget {
 
   void _abrirPicker(BuildContext context) {
     final ahora = DateTime.now();
-    final inicial = DateTime.tryParse(controller.text) ?? ahora;
+    final inicial = DateTime.tryParse(controller.text)?.toLocal() ?? ahora;
     showDatePicker(
       context: context,
       initialDate: inicial,

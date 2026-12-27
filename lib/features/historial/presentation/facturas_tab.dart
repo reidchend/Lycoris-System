@@ -47,7 +47,7 @@ class _FacturasTabState extends ConsumerState<FacturasTab> {
                   final prov = (f['proveedor'] as String? ?? '').toLowerCase();
                   if (!num.contains(term) && !prov.contains(term)) return false;
                 }
-                final ff = DateTime.tryParse(f['fecha_factura']?.toString() ?? '');
+                final ff = DateTime.tryParse(f['fecha_factura']?.toString() ?? '')?.toLocal();
                 if (_fechaInicio != null && ff != null && ff.isBefore(_fechaInicio!)) {
                   return false;
                 }

@@ -43,14 +43,14 @@ class _CierreTurnoDialog extends StatefulWidget {
 
 class _CierreTurnoDialogState extends State<_CierreTurnoDialog> {
   bool get _turnoCorto {
-    final abierta = DateTime.tryParse(widget.sesion.abiertaEn ?? '');
+    final abierta = DateTime.tryParse(widget.sesion.abiertaEn ?? '')?.toLocal();
     if (abierta == null) return false;
     final duracion = DateTime.now().difference(abierta);
     return duracion.inHours < 8;
   }
 
   String _duracionTexto() {
-    final abierta = DateTime.tryParse(widget.sesion.abiertaEn ?? '');
+    final abierta = DateTime.tryParse(widget.sesion.abiertaEn ?? '')?.toLocal();
     if (abierta == null) return 'Desconocida';
     final duracion = DateTime.now().difference(abierta);
     final h = duracion.inHours;

@@ -38,7 +38,7 @@ class ParticipanteTurno {
   bool get enLinea {
     final v = ultimaActividadEn;
     if (v == null || !enTurno) return false;
-    final dt = DateTime.tryParse(v);
+    final dt = DateTime.tryParse(v)?.toLocal();
     if (dt == null) return false;
     return DateTime.now().difference(dt).inMinutes < 5;
   }

@@ -169,7 +169,7 @@ class HistorialRepository {
         esPesable: p?['es_pesable'] == true || p?['es_pesable'] == 1,
         cantidad: (m['cantidad'] as num?)?.toDouble() ?? 0,
         pesoTotal: (m['peso_total'] as num?)?.toDouble() ?? 0,
-        fecha: DateTime.tryParse(m['fecha_movimiento']?.toString() ?? ''),
+        fecha: DateTime.tryParse(m['fecha_movimiento']?.toString() ?? '')?.toLocal(),
       ));
     }
     return result;

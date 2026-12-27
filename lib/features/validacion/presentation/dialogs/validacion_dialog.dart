@@ -212,7 +212,7 @@ class _ValidacionDialogState extends ConsumerState<_ValidacionDialog> {
     final prov = (factura['proveedor'] as String?)?.trim();
     final provTexto =
         (prov == null || prov.isEmpty) ? 'Varios (sin proveedor)' : prov;
-    final fecha = DateTime.tryParse(factura['fecha_factura']?.toString() ?? '');
+    final fecha = DateTime.tryParse(factura['fecha_factura']?.toString() ?? '')?.toLocal();
     final fechaTexto = fecha == null ? '—' : _fmtFecha(fecha);
 
     return showDialog<bool>(

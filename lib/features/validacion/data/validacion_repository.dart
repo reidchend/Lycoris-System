@@ -102,7 +102,7 @@ class ValidacionRepository {
         cantidad: (m['cantidad'] as num?)?.toDouble() ?? 0,
         pesoTotal: (m['peso_total'] as num?)?.toDouble() ?? 0,
         almacen: (m['almacen'] as String?) ?? 'principal',
-        fecha: DateTime.tryParse(m['fecha_movimiento']?.toString() ?? ''),
+        fecha: DateTime.tryParse(m['fecha_movimiento']?.toString() ?? '')?.toLocal(),
         cantidadAnterior:
             (m['cantidad_anterior'] as num?)?.toDouble() ?? 0,
         cantidadNueva: (m['cantidad_nueva'] as num?)?.toDouble() ?? 0,
@@ -313,7 +313,7 @@ class ValidacionRepository {
       final pesoTotal = (m['peso_total'] as num?)?.toDouble() ?? 0;
       final cantAnterior = (m['cantidad_anterior'] as num?)?.toDouble() ?? 0;
       final cantNueva = (m['cantidad_nueva'] as num?)?.toDouble() ?? 0;
-      final fechaMov = DateTime.tryParse(m['fecha_movimiento']?.toString() ?? '');
+      final fechaMov = DateTime.tryParse(m['fecha_movimiento']?.toString() ?? '')?.toLocal();
 
       // Evitar romper la cadena cantidad_anterior/cantidad_nueva si hay
       // movimientos posteriores del mismo producto en el mismo almacén.
@@ -323,7 +323,7 @@ class ValidacionRepository {
       );
       final hayPosteriores = hermanos.any((h) {
         final idH = h['id'] as int;
-        final fH = DateTime.tryParse(h['fecha_movimiento']?.toString() ?? '');
+        final fH = DateTime.tryParse(h['fecha_movimiento']?.toString() ?? '')?.toLocal();
         if (fechaMov == null || fH == null) return idH > movimientoId;
         if (fH.isAfter(fechaMov)) return true;
         if (fH.isAtSameMomentAs(fechaMov) && idH > movimientoId) return true;

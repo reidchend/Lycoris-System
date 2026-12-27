@@ -508,7 +508,7 @@ class _VentasReportScreenState extends ConsumerState<VentasReportScreen> {
   /// Formatea una fecha que puede venir como String ISO (proxy web) o como
   /// DateTime (driver nativo `package:postgres`) sin reventar el render.
   String _fmtFecha(dynamic v) {
-    final dt = DateTime.tryParse(v?.toString() ?? '');
+    final dt = DateTime.tryParse(v?.toString() ?? '')?.toLocal();
     if (dt == null) return '—';
     final l = dt.toLocal();
     String p(int n) => n.toString().padLeft(2, '0');

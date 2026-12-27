@@ -29,7 +29,7 @@ class VentasPorDiaChart extends StatelessWidget {
     final porFecha = <String, double>{};
     final fechas = <DateTime>[];
     for (final f in datos) {
-      final fecha = DateTime.tryParse('${f['fecha'] ?? ''}');
+      final fecha = DateTime.tryParse('${f['fecha'] ?? ''}')?.toLocal();
       if (fecha == null) continue;
       porFecha[fecha.toIso8601String().substring(0, 10)] =
           (f['total'] as num?)?.toDouble() ?? 0;

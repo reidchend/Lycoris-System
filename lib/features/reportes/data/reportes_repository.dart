@@ -420,7 +420,7 @@ class ReportesRepository {
     // `fecha_movimiento` puede llegar como texto (proxy) o como DateTime
     // (driver nativo, columna timestamptz): se normaliza con `tryParse`.
     final fechas = entradas
-        .map((e) => DateTime.tryParse('${e['fecha_movimiento']}'))
+        .map((e) => DateTime.tryParse('${e['fecha_movimiento']}')?.toLocal())
         .whereType<DateTime>()
         .toList();
     if (fechas.length >= 2) {

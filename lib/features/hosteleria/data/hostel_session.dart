@@ -201,7 +201,7 @@ class HostelSessionNotifier extends Notifier<HostelSesionActiva?> {
       final sesion = await repo.getSesionPorId(sesionId);
       esAperturista = sesion?.usuarioId == usuario.id;
       sesionFecha = sesion?.abiertaEn != null
-          ? DateTime.tryParse(sesion!.abiertaEn!)
+          ? DateTime.tryParse(sesion!.abiertaEn!)?.toLocal()
           : DateTime.now();
       for (final p in participantes) {
         if (p.esAperturista) {

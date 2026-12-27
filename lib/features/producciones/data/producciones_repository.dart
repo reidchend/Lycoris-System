@@ -126,7 +126,7 @@ class ProduccionInfo {
       observaciones: p['observaciones'] as String?,
       cocineros: p['cocineros'] as String?,
       fechaProduccion:
-          fechaRaw == null ? null : DateTime.tryParse(fechaRaw.toString()),
+          fechaRaw == null ? null : DateTime.tryParse(fechaRaw.toString())?.toLocal(),
       recetaNombre: recetaNombre.isEmpty ? '?' : recetaNombre,
       recetaTipo: recetaTipo,
     );

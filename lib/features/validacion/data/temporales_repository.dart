@@ -49,7 +49,7 @@ class TemporalesRepository {
       proveedor: r['proveedor'] as String?,
       monto: (r['monto'] as num?)?.toDouble(),
       fecha: _parseDate(r['fecha'] as String?),
-      createdAt: DateTime.parse(r['creado_en'] as String),
+      createdAt: DateTime.parse(r['creado_en'] as String).toLocal(),
     )).toList();
   }
 
@@ -73,7 +73,7 @@ class TemporalesRepository {
 
   DateTime? _parseDate(String? s) {
     if (s == null || s.isEmpty) return null;
-    return DateTime.tryParse(s);
+    return DateTime.tryParse(s)?.toLocal();
   }
 
   Future<int> guardar({

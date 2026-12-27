@@ -42,15 +42,15 @@ class _HostelCierreTurnoDialogState extends State<_HostelCierreTurnoDialog> {
   bool _enviarLibro = false;
 
   String _duracion() {
-    final a = DateTime.tryParse(widget.cierre.abiertaEn);
-    final b = DateTime.tryParse(widget.cierre.cerradaEn);
+    final a = DateTime.tryParse(widget.cierre.abiertaEn)?.toLocal();
+    final b = DateTime.tryParse(widget.cierre.cerradaEn)?.toLocal();
     if (a == null || b == null) return 'Desconocida';
     final d = b.difference(a);
     return '${d.inHours}h ${d.inMinutes % 60}m';
   }
 
   bool get _turnoCorto {
-    final a = DateTime.tryParse(widget.cierre.abiertaEn);
+    final a = DateTime.tryParse(widget.cierre.abiertaEn)?.toLocal();
     if (a == null) return false;
     return DateTime.now().difference(a).inHours < 8;
   }

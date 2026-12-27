@@ -77,7 +77,7 @@ class MenuPedidoWeb {
       pagoRef: m['pago_ref']?.toString(),
       estado: (m['estado'] ?? '').toString(),
       comandaId: (m['comanda_id'] as num?)?.toInt(),
-      createdAt: DateTime.tryParse((m['created_at'] ?? '').toString()),
+      createdAt: DateTime.tryParse((m['created_at'] ?? '').toString())?.toLocal(),
     );
   }
 

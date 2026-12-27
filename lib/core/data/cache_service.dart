@@ -42,7 +42,7 @@ class CacheService {
     if (raw == null) return null;
     try {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      final cachedAt = DateTime.parse(decoded['cachedAt'] as String);
+      final cachedAt = DateTime.parse(decoded['cachedAt'] as String).toLocal();
       final entry = CacheEntry(
         data: decoded['data'] as T,
         cachedAt: cachedAt,
@@ -60,7 +60,7 @@ class CacheService {
     if (raw == null) return null;
     try {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      final cachedAt = DateTime.parse(decoded['cachedAt'] as String);
+      final cachedAt = DateTime.parse(decoded['cachedAt'] as String).toLocal();
       return CacheEntry(
         data: decoded['data'] as T,
         cachedAt: cachedAt,

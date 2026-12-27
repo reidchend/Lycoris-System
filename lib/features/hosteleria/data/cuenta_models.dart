@@ -143,7 +143,7 @@ class CuentaItem {
   static DateTime? fechaDesde(dynamic v) {
     if (v is DateTime) return v;
     if (v == null) return null;
-    return DateTime.tryParse(v.toString());
+    return DateTime.tryParse(v.toString())?.toLocal();
   }
 }
 

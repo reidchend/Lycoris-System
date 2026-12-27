@@ -449,7 +449,7 @@ class _HistorialTurnoCardState extends State<_HistorialTurnoCard> {
 
 DateTime? _parseDate(String? v) {
   if (v == null || v.isEmpty) return null;
-  return DateTime.tryParse(v);
+  return DateTime.tryParse(v)?.toLocal();
 }
 
 String _fmtDate(DateTime d) =>

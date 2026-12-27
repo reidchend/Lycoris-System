@@ -153,9 +153,9 @@ class _MovimientoCard extends StatelessWidget {
     // fechas no coinciden se avisa, para que un traslado totalizado días
     // después no parezca un historial desordenado.
     final fechaRegistro =
-        DateTime.tryParse(m['fecha_movimiento']?.toString() ?? '');
+        DateTime.tryParse(m['fecha_movimiento']?.toString() ?? '')?.toLocal();
     final fechaNegocio =
-        DateTime.tryParse(m['fecha_traslado']?.toString() ?? '');
+        DateTime.tryParse(m['fecha_traslado']?.toString() ?? '')?.toLocal();
     final fecha = fechaNegocio ?? fechaRegistro;
     final desfasado = fechaRegistro != null &&
         fecha != null &&
