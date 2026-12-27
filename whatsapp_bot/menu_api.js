@@ -9,7 +9,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const METODOS = new Set(['pago_movil', 'binance', 'pv_caja']);
+const METODOS = new Set(['pago_movil', 'binance', 'pv_caja', 'otros']);
+const OTROS_WHATSAPP_KEY = 'menu_otros_pagos_whatsapp';
 const ORIGENES = new Set(['mesa', 'habitacion', 'pickup']);
 
 function normText(v, max = 120) {
@@ -77,10 +78,31 @@ async function getTasa(pool) {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+/// Accepta una URL (https://wa.me/58..., https://chat.whatsapp.com/...)
+/// o un teléfono suelto y devuelve la base a la que se le añade ?text=.
+function normalizarWhatsappPago(raw) {
+  const s = normText(raw, 300);
+  if (!s) return null;
+  if (/^https?:\/\//i.test(s)) {
+    try {
+      const u = new URL(s);
+      if (!/^wa\.me$|^api\.whatsapp\.com$/i.test(u.hostname) &&
+          !/whatsapp\.com$/i.test(u.hostname)) return null;
+      u.search = '';
+      u.hash = '';
+      return u.toString().replace(/\/$/, '');
+    } catch { return null; }
+  }
+  const digits = s.replace(/\D/g, '');
+  if (digits.length < 8 || digits.length > 18) return null;
+  return `https://wa.me/${digits}`;
+}
+
 async function getConfig(pool) {
   const tasa = await getTasa(pool);
   const rawPm = await getSetting(pool, 'menu_pago_movil_cuentas');
   const pagoMovil = normalizarCuentasPagoMovil(rawPm);
+  const whatsappOtros = normalizarWhatsappPago(await getSetting(pool, OTROS_WHATSAPP_KEY));
   const nombreNegocio = normText(await getSetting(pool, 'nombre_negocio'), 120) || null;
   return {
     ok: true,
@@ -90,6 +112,7 @@ async function getConfig(pool) {
       pago_movil: { habilitado: pagoMovil.length > 0, cuentas: pagoMovil },
       binance: { habilitado: false, pendiente: true, mensaje: 'Binance Pay: pendiente de implementación.' },
       pv_caja: { habilitado: true },
+      otros: { habilitado: !!whatsappOtros, whatsapp_url: whatsappOtros },
     },
   };
 }
@@ -328,9 +351,18 @@ async function crearPedido(pool, body, { notificar, secretMesa }) {
   if (!clienteNombre) throw Object.assign(new Error('El nombre es obligatorio.'), { status: 400 });
   if (!clienteTelefono) throw Object.assign(new Error('El teléfono es obligatorio.'), { status: 400 });
 
-  const metodoPago = normText(body?.metodo_pago, 30).toLowerCase();
+  let metodoPago = normText(body?.metodo_pago, 30).toLowerCase();
   if (!METODOS.has(metodoPago)) {
     throw Object.assign(new Error('Método de pago inválido.'), { status: 400 });
+  }
+  // `otros` se coordina por WhatsApp: se guarda como pv_caja (CHECK de la BD)
+  // con marca en pago_detalle para que el POS muestre "Otros métodos de pago".
+  let pagoDetalle = null;
+  if (metodoPago === 'otros') {
+    const wa = normalizarWhatsappPago(await getSetting(pool, OTROS_WHATSAPP_KEY));
+    if (!wa) throw Object.assign(new Error('Otros métodos de pago aún no está configurado.'), { status: 400 });
+    pagoDetalle = { metodo_web: 'otros', whatsapp_url: wa };
+    metodoPago = 'pv_caja';
   }
 
   let mesaId = null;
@@ -360,7 +392,6 @@ async function crearPedido(pool, body, { notificar, secretMesa }) {
   // registra ninguna referencia ni se marca como reportado.
   const pagoEstado = 'pendiente';
   const pagoRef = null;
-  const pagoDetalle = null;
 
   const r = await pool.query(
     `INSERT INTO menu_pedidos_web
@@ -368,7 +399,7 @@ async function crearPedido(pool, body, { notificar, secretMesa }) {
        items_json, total_usd, tasa_bcv, total_bs, metodo_pago, pago_estado, pago_ref, pago_detalle, estado)
      VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13,$14::jsonb,'nuevo')
      RETURNING id, origen, mesa_id, habitacion_id, cliente_nombre, cliente_telefono, nota,
-               estado, pago_estado, pago_ref, metodo_pago, tasa_bcv, total_usd, total_bs, created_at`,
+               estado, pago_estado, pago_ref, pago_detalle, metodo_pago, tasa_bcv, total_usd, total_bs, created_at`,
     [origen, mesaId, habitacionId, clienteNombre, clienteTelefono, nota,
      JSON.stringify(items), total, tasa, totalBs, metodoPago,
      pagoEstado, pagoRef, pagoDetalle]
@@ -384,8 +415,9 @@ async function crearPedido(pool, body, { notificar, secretMesa }) {
       const cont = (it.contornos || []).map((c) => `${c.nombre}${c.cantidad > 1 ? ' x'+c.cantidad : ''}`).join(', ');
       return `- ${it.cantidad}x ${it.nombre}${cont ? ' ('+cont+')' : ''} $${(it.precio*it.cantidad).toFixed(2)}`;
     });
-    const metodoTxt = metodoPago === 'pago_movil' ? 'Pago Móvil'
-      : metodoPago === 'binance' ? 'Binance Pay' : 'PV en caja';
+    const metodoTxt = pagoDetalle?.metodo_web === 'otros' ? 'Otros métodos de pago (WhatsApp)'
+      : metodoPago === 'pago_movil' ? 'Pago Móvil'
+        : metodoPago === 'binance' ? 'Binance Pay' : 'PV en caja';
     const msg = [
       `🛎️ *Nuevo pedido web #${pedido.id}*`,
       `Cliente: ${clienteNombre} (${clienteTelefono})`,
@@ -415,10 +447,15 @@ async function crearPedido(pool, body, { notificar, secretMesa }) {
 
 async function getPedido(pool, id) {
   const r = await pool.query(
-    `SELECT id, origen, mesa_id, habitacion_id, cliente_nombre, cliente_telefono,
-            nota, estado, pago_estado, pago_ref, metodo_pago, tasa_bcv,
-            total_usd, total_bs, created_at, updated_at, comanda_id
-       FROM menu_pedidos_web WHERE id = $1 LIMIT 1`,
+    `SELECT p.id, p.origen, p.mesa_id, p.habitacion_id, m.numero AS mesa_numero,
+            h.numero AS habitacion_numero, p.cliente_nombre, p.cliente_telefono,
+            p.nota, p.estado, p.pago_estado, p.pago_ref, p.pago_detalle,
+            p.metodo_pago, p.tasa_bcv, p.total_usd, p.total_bs,
+            p.created_at, p.updated_at, p.comanda_id
+       FROM menu_pedidos_web p
+       LEFT JOIN pos_mesas m ON m.id = p.mesa_id
+       LEFT JOIN habitaciones h ON h.id = p.habitacion_id
+      WHERE p.id = $1 LIMIT 1`,
     [id]
   );
   if (!r.rows.length) return null;
@@ -431,7 +468,8 @@ async function reportarPago(pool, id, body) {
   const detalle = body?.pago_detalle && typeof body.pago_detalle === 'object' ? body.pago_detalle : { referencia: ref };
   const r = await pool.query(
     `UPDATE menu_pedidos_web
-        SET pago_estado = 'reportado', pago_ref = $2, pago_detalle = $3::jsonb, updated_at = now()
+        SET pago_estado = 'reportado', pago_ref = $2,
+            pago_detalle = COALESCE(pago_detalle, '{}'::jsonb) || $3::jsonb, updated_at = now()
       WHERE id = $1 AND estado = 'aceptado' AND pago_estado <> 'confirmado'
       RETURNING id, estado, pago_estado, pago_ref`,
     [id, ref, JSON.stringify(detalle)]

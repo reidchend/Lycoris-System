@@ -645,6 +645,8 @@
       { id:'pago_movil', label:'Pago Móvil', enabled: !!m.pago_movil?.habilitado, sub: m.pago_movil?.habilitado ? 'Te mostraremos los datos para transferir cuando aceptemos tu pedido.' : 'No disponible por ahora.' },
       { id:'binance', label:'Binance Pay', enabled: false, sub: 'Pendiente de implementación.' },
       { id:'pv_caja', label:'Pago en caja / Punto', enabled: true, sub: 'Pagas al recibir o en caja, tras la confirmación.' },
+      { id:'otros', label:'Otros métodos de pago', enabled: !!m.otros?.habilitado,
+        sub: m.otros?.habilitado ? 'Coordina por WhatsApp: saldo a favor o cuenta pendiente en la habitación.' : 'No disponible por ahora.' },
     ];
     if (!methods.find(x=>x.id===S.metodo && x.enabled)) S.metodo = methods.find(x=>x.enabled)?.id || 'pv_caja';
     $('payMethods').innerHTML = methods.map(x => `
@@ -663,7 +665,8 @@
   /// que el POS acepte el pedido (evita pagos antes de la confirmación).
   function renderPayDetail() {
     const label = S.metodo === 'pago_movil' ? 'Pago Móvil'
-      : S.metodo === 'binance' ? 'Binance Pay' : 'Pago en caja / Punto';
+      : S.metodo === 'binance' ? 'Binance Pay'
+        : S.metodo === 'otros' ? 'Otros métodos de pago' : 'Pago en caja / Punto';
     const note = $('payWaitNote');
     if (note) note.textContent = `Método elegido: ${label}. Los datos y el monto para pagar aparecerán aquí cuando tu pedido sea aceptado.`;
   }
@@ -790,11 +793,44 @@
       const pe = p.pago_estado || 'pendiente';
       estadoTxt += pe === 'confirmado' ? ' · Pagado'
         : pe === 'reportado' ? ' · Pago reportado'
-          : ' · Pendiente de pago';
+          : esOtrosMetodo(p) ? ' · Coordinar por WhatsApp' : ' · Pendiente de pago';
     }
     $('okEstado').textContent = estadoTxt;
     renderTrack(estado);
     renderOkPago(p);
+  }
+
+  function esOtrosMetodo(p) {
+    return p.metodo_pago === 'otros' || p.pago_detalle?.metodo_web === 'otros';
+  }
+
+  function ubicacionPedido(p) {
+    if (p.origen === 'habitacion') return `Habitación ${p.habitacion_numero || p.habitacion_id || ''}`.trim();
+    if (p.origen === 'mesa') return `Mesa ${p.mesa_numero || p.mesa_id || ''}`.trim();
+    return 'Para recoger / consumo';
+  }
+
+  function mensajeWhatsappOtros(p) {
+    const total = Number(p.total_usd ?? S._lastTotal ?? 0);
+    const tasa = p.tasa_bcv ?? S.config?.tasa_bcv;
+    const bs = p.total_bs ?? (tasa ? total * tasa : null);
+    return [
+      `Hola, soy ${p.cliente_nombre || ''}. Acabo de enviar el pedido web #${p.id || S.pedidoId}.`,
+      `Total: ${fmtUsd(total)}${bs ? ' / ' + fmtBs(bs) : ''}`,
+      `Ubicación: ${ubicacionPedido(p)}`,
+      '',
+      'Quisiera indicar cómo cancelar:',
+      '1) Usar saldo a favor que tengo en la habitación.',
+      '2) Dejarlo como cuenta pendiente (deuda) en la habitación para pagar después.',
+      '3) Otro método de pago.',
+    ].join('\n');
+  }
+
+  function urlWhatsappOtros(p) {
+    const base = p.pago_detalle?.whatsapp_url || S.config?.metodos_pago?.otros?.whatsapp_url;
+    if (!base) return null;
+    const sep = base.includes('?') ? '&' : '?';
+    return `${base}${sep}text=${encodeURIComponent(mensajeWhatsappOtros(p))}`;
   }
 
   function renderOkPago(p) {
@@ -811,6 +847,32 @@
     const btn = $('btnReportarPago');
     const status = $('okPagoStatus');
     const pe = p.pago_estado || 'pendiente';
+
+    if (esOtrosMetodo(p)) {
+      const url = urlWhatsappOtros(p);
+      det.innerHTML = `<div class="row"><span class="k">Método</span><span class="v">Otros métodos de pago</span></div>
+        <div class="row"><span class="k">Total</span><span class="v" style="color:var(--amber)">${fmtUsd(total)}${bs?` · ${fmtBs(bs)}`:''}</span></div>
+        <div class="row"><span class="k">Ubicación</span><span class="v">${esc(ubicacionPedido(p))}</span></div>`;
+      refWrap.classList.add('hidden'); btn.classList.add('hidden');
+      if (pe === 'confirmado') {
+        status.textContent = '✅ Pago confirmado. ¡Gracias!';
+        return;
+      }
+      status.textContent = 'Abre el chat de WhatsApp con el restaurante para indicar si usarás saldo a favor o dejarás cuenta pendiente en la habitación.';
+      if (url) {
+        det.insertAdjacentHTML('beforeend', `
+          <div style="margin-top:14px">
+            <a class="btn-full btn-wa" id="btnOtrosWhatsapp" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2Zm0 18.1h-.01a8.2 8.2 0 0 1-4.18-1.14l-.3-.18-3.11.82.83-3.03-.2-.31a8.18 8.18 0 0 1-1.26-4.35c0-4.52 3.68-8.2 8.21-8.2a8.15 8.15 0 0 1 5.8 2.4 8.16 8.16 0 0 1 2.4 5.81c0 4.52-3.68 8.18-8.18 8.18Zm4.5-6.13c-.25-.12-1.46-.72-1.69-.8-.22-.09-.39-.12-.55.12-.17.25-.63.8-.77.97-.14.17-.28.19-.53.07-.25-.13-1.04-.38-1.98-1.22-.73-.65-1.22-1.46-1.36-1.71-.14-.25-.02-.38.11-.5.11-.11.25-.28.37-.42.13-.14.17-.25.25-.42.08-.17.04-.31-.02-.44-.06-.12-.55-1.33-.75-1.82-.2-.48-.4-.41-.55-.42h-.47c-.16 0-.42.06-.64.31-.22.25-.84.82-.84 2s.86 2.32.98 2.48c.12.17 1.69 2.58 4.09 3.62.57.25 1.02.39 1.37.5.58.18 1.1.16 1.52.1.46-.07 1.46-.6 1.67-1.18.2-.58.2-1.08.14-1.18-.06-.1-.22-.16-.47-.28Z"/></svg>
+              Abrir WhatsApp para coordinar el pago
+            </a>
+            <div class="wa-msg">${esc(mensajeWhatsappOtros(p))}</div>
+          </div>`);
+      } else {
+        det.insertAdjacentHTML('beforeend', '<div class="alert alert-err" style="margin-top:12px">El enlace de WhatsApp no está configurado. Comunícate con el local.</div>');
+      }
+      return;
+    }
 
     if (p.metodo_pago === 'pago_movil') {
       const cuentas = S.config?.metodos_pago?.pago_movil?.cuentas || [];

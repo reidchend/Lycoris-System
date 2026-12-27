@@ -18,6 +18,7 @@ class MenuPedidoWeb {
     required this.metodoPago,
     required this.pagoEstado,
     this.pagoRef,
+    this.pagoDetalle,
     required this.estado,
     this.comandaId,
     this.createdAt,
@@ -39,6 +40,7 @@ class MenuPedidoWeb {
   final String metodoPago; // pago_movil|binance|pv_caja
   final String pagoEstado; // pendiente|reportado|confirmado|rechazado
   final String? pagoRef;
+  final Map<String, dynamic>? pagoDetalle;
   final String estado; // nuevo|aceptado|rechazado|cancelado
   final int? comandaId;
   final DateTime? createdAt;
@@ -75,10 +77,23 @@ class MenuPedidoWeb {
       metodoPago: (m['metodo_pago'] ?? '').toString(),
       pagoEstado: (m['pago_estado'] ?? '').toString(),
       pagoRef: m['pago_ref']?.toString(),
+      pagoDetalle: _parseMap(m['pago_detalle']),
       estado: (m['estado'] ?? '').toString(),
       comandaId: (m['comanda_id'] as num?)?.toInt(),
       createdAt: DateTime.tryParse((m['created_at'] ?? '').toString())?.toLocal(),
     );
+  }
+
+  static Map<String, dynamic>? _parseMap(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    if (raw is String && raw.isNotEmpty) {
+      try {
+        final d = jsonDecode(raw);
+        if (d is Map) return Map<String, dynamic>.from(d);
+      } catch (_) {}
+    }
+    return null;
   }
 
   String get origenLabel {
@@ -93,6 +108,7 @@ class MenuPedidoWeb {
   }
 
   String get metodoPagoLabel {
+    if (pagoDetalle?['metodo_web'] == 'otros') return 'Otros métodos de pago';
     switch (metodoPago) {
       case 'pago_movil':
         return 'Pago Móvil';

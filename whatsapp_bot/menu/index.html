@@ -161,6 +161,9 @@
     .btn-full{width:100%;min-height:48px;padding:12px 18px;border-radius:14px;border:0;background:var(--accent);color:#fff;font-size:14px;font-weight:700;cursor:pointer;transition:background .15s}
     .btn-full:hover{background:var(--accent-h)}
     .btn-full:disabled{opacity:.45;cursor:not-allowed}
+    .btn-wa{display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;background:var(--ok)}
+    .btn-wa:hover{background:#175638;color:#fff}
+    .wa-msg{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--subtle);border:1px solid var(--line);font-size:12.5px;line-height:1.65;color:var(--muted);white-space:pre-wrap}
     /* checkout */
     .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
     @media(max-width:700px){.form-grid{grid-template-columns:1fr}}
@@ -599,7 +602,7 @@
     const p = location.pathname;
     const base = p.endsWith('/') ? p.slice(0, -1)
       : (p.endsWith('/index.html') ? p.slice(0, -('/index.html'.length)) : p);
-    import(`${base}/app.js?v=16`);
+    import(`${base}/app.js?v=17`);
   </script>
 </body>
 </html>
