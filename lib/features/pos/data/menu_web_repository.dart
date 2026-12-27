@@ -41,22 +41,28 @@ class MenuWebRepository {
   }
 
   Future<void> marcarEstado(int id,
-      {String? estado, String? pagoEstado, int? comandaId}) async {
+      {String? estado, String? pagoEstado, int? comandaId,
+      String? estadoEsperado}) async {
     final sets = <String>['updated_at = \$1'];
     final params = <dynamic>[DateTime.now().toIso8601String()];
     if (estado != null) { params.add(estado); sets.add('estado = \$${params.length}'); }
     if (pagoEstado != null) { params.add(pagoEstado); sets.add('pago_estado = \$${params.length}'); }
     if (comandaId != null) { params.add(comandaId); sets.add('comanda_id = \$${params.length}'); }
     params.add(id);
+    var where = 'WHERE id = \$${params.length}';
+    if (estadoEsperado != null) {
+      params.add(estadoEsperado);
+      where += ' AND estado = \$${params.length}';
+    }
     await _db.executeCommand(
-      'UPDATE menu_pedidos_web SET ${sets.join(', ')} WHERE id = \$${params.length}',
+      'UPDATE menu_pedidos_web SET ${sets.join(', ')} $where',
       params: params,
     );
   }
 
-  Future<void> confirmarPago(int id) => marcarEstado(id, pagoEstado: 'confirmado');
-  Future<void> rechazar(int id) => marcarEstado(id, estado: 'rechazado');
-  Future<void> aceptar(int id, {int? comandaId}) => marcarEstado(id, estado: 'aceptado', comandaId: comandaId);
+  Future<void> confirmarPago(int id) => marcarEstado(id, pagoEstado: 'confirmado', estadoEsperado: 'aceptado');
+  Future<void> rechazar(int id) => marcarEstado(id, estado: 'rechazado', estadoEsperado: 'nuevo');
+  Future<void> aceptar(int id, {int? comandaId}) => marcarEstado(id, estado: 'aceptado', comandaId: comandaId, estadoEsperado: 'nuevo');
 
   static String encodeItems(List<Map<String, dynamic>> items) => jsonEncode(items);
 }

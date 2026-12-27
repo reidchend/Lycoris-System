@@ -182,7 +182,7 @@ class _PedidoCard extends ConsumerWidget {
                     icon: Icon(Icons.close, size: 18, color: scheme.error),
                     label: Text('Rechazar', style: TextStyle(color: scheme.error)),
                   ),
-                if (p.metodoPago == 'pago_movil' && p.pagoEstado != 'confirmado')
+                if (p.estado == 'aceptado' && p.metodoPago == 'pago_movil' && p.pagoEstado != 'confirmado')
                   OutlinedButton.icon(
                     onPressed: () => _confirmarPago(context, ref),
                     icon: const Icon(Icons.verified_outlined, size: 18),

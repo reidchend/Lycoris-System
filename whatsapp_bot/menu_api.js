@@ -621,7 +621,9 @@ function crearRouter({ pool, notificar, authToken }) {
     try {
       const id = toInt(req.params.id);
       if (!id) return res.status(400).json({ ok: false, error: 'Id inválido.' });
-      const pedido = await adminActualizarPedido(pool, id, { pago_estado: 'confirmado' });
+      const pedido = await adminActualizarPedido(
+        pool, id, { pago_estado: 'confirmado' }, { esperadoEstado: 'aceptado' }
+      );
       res.json({ ok: true, pedido });
     } catch (e) { res.status(e.status || 500).json({ ok: false, error: e.message }); }
   });
