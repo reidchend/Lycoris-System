@@ -488,8 +488,16 @@ class PosVentasRepository {
         .order('fecha_inicio', ascending: false)
         .limit(1);
     if (resRows.isEmpty) {
-      throw Exception(
-          'La habitación $habitacionId no tiene una reserva ocupada. '
+      // Obtener el número de habitación para mostrarlo en el error en lugar del ID interno.
+      final habRows = await _db.client
+          .from('habitaciones')
+          .select('numero')
+          .eq('id', habitacionId)
+          .limit(1);
+      final habNumero = habRows.isNotEmpty
+          ? (habRows.first['numero'] as String?)
+          : '$habitacionId';
+      throw Exception('La habitación $habNumero no tiene una reserva ocupada. '
           'No se puede cargar la cuenta al huésped.');
     }
     final reservaId = resRows.first['id'] as int;

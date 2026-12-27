@@ -28,14 +28,16 @@ Future<void> moverComandaFlow(
     _snack(context, 'Comanda no guardada todavía.');
     return;
   }
-  final (mesas, habs) = await _casillasLibres(ref,
+  final (mesas, habsLibres, habsOcupadas) = await _casillasParaMover(ref,
       excluirMesa: mesaActual, excluirHabitacion: habitacionActual);
   if (!context.mounted) return;
   final destino = await showMoverComandaDialog(
     context,
     mesas: mesas,
-    habitaciones: habs,
+    habitacionesLibres: habsLibres,
+    habitacionesOcupadas: habsOcupadas,
     subtitulo: 'Mover "$etiqueta" a:',
+    permitirOcupadas: true,
   );
   if (destino == null || !context.mounted) return;
   try {
@@ -157,13 +159,14 @@ Future<List<ComandaItem>?> separarComandaFlow(
   }
   if (movidos.isEmpty) return null;
 
-  final (mesas, habs) = await _casillasLibres(ref,
+  final (mesas, habsLibres, habsOcupadas) = await _casillasParaMover(ref,
       excluirMesa: mesaActual, excluirHabitacion: habitacionActual);
   if (!context.mounted) return null;
   final destino = await showMoverComandaDialog(
     context,
     mesas: mesas,
-    habitaciones: habs,
+    habitacionesLibres: habsLibres,
+    habitacionesOcupadas: habsOcupadas,
     titulo: 'Mover productos a',
     subtitulo:
         '${movidos.length} producto${movidos.length == 1 ? '' : 's'} a otra casilla:',
@@ -201,7 +204,7 @@ Future<List<ComandaItem>?> separarComandaFlow(
 // Helpers
 // ---------------------------------------------------------------------
 
-Future<(List<PosMesa>, List<Habitacion>)> _casillasLibres(
+Future<(List<PosMesa>, List<Habitacion>, List<Habitacion>)> _casillasParaMover(
   WidgetRef ref, {
   int? excluirMesa,
   int? excluirHabitacion,
@@ -210,13 +213,18 @@ Future<(List<PosMesa>, List<Habitacion>)> _casillasLibres(
   final habitaciones = await ref.read(habitacionesProvider.future);
   final ocupadasM = await ref.read(mesasOcupadasProvider.future);
   final ocupadasH = await ref.read(habitacionesOcupadasProvider.future);
+  final libres = habitaciones
+      .where((h) => !ocupadasH.contains(h.id) && h.id != excluirHabitacion)
+      .toList();
+  final ocupadas = habitaciones
+      .where((h) => ocupadasH.contains(h.id) && h.id != excluirHabitacion)
+      .toList();
   return (
     mesas
         .where((m) => !ocupadasM.contains(m.id) && m.id != excluirMesa)
         .toList(),
-    habitaciones
-        .where((h) => !ocupadasH.contains(h.id) && h.id != excluirHabitacion)
-        .toList(),
+    libres,
+    ocupadas,
   );
 }
 
