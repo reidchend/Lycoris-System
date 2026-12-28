@@ -1,6 +1,6 @@
 # Control de Entradas y Salidas
 
-Sistema de gestion de inventario con modulo **POS**, desarrollado en **Flutter** (web, Windows y Android). Reemplaza la version anterior hecha con Flet/Python.
+Sistema de gestion de **inventario**, **POS** y **Hosteleria**, desarrollado en **Flutter** (web, Windows, Linux y Android). Reemplaza la version anterior hecha con Flet/Python.
 
 ---
 
@@ -10,7 +10,7 @@ Sistema de gestion de inventario con modulo **POS**, desarrollado en **Flutter**
 |---|---|---|---|
 | **Inventario** | `lib/main.dart` | Inventario, stock, producciones, requisiciones, validacion de facturas, historial, reportes, WhatsApp, configuracion | Windows (`LycorisControl.exe`) + Android (APK) |
 | **POS** | `lib/main_pos.dart` | Mesas, habitaciones, comandas, ventas, turnos/cajas, cierres, tasa BCV, impresion ESC/POS | Windows (`LycorisPOS.exe`) + Android (APK) |
-| **Hosteleria** | `lib/main_hosteleria.dart` | Huespedes, reservas/estancias, check-in/out, estados de habitacion (aseo/mantenimiento), modalidad por horas (OP) y vistas actual/semana/mes | Windows (`LycorisHostel.exe`) + web |
+| **Hosteleria** | `lib/main_hosteleria.dart` | Huespedes, grupos, reservas/estancias, check-in/out, cuentas y pagos, turnos/cierres, primera toma, estados de habitacion (libre/aseo/mantenimiento), modalidad por horas (OP) y vistas semana/mes | Windows (`LycorisHostel.exe`) + web |
 
 **Arquitectura**: 3 plataformas desde un solo codigo base — **web** (desarrollo/uso en navegador) y **nativos** (Windows/Android) con actualizacion remota via GitHub Releases.
 
@@ -39,6 +39,13 @@ Sistema de gestion de inventario con modulo **POS**, desarrollado en **Flutter**
 - Impresion de tickets **ESC/POS** (impresora termica).
 - Configuracion: categorias, platos, mesas, habitaciones, impresora, tasa, usuarios.
 
+### Hosteleria (`lib/features/hosteleria/`)
+- Huespedes, libros y reportes diarios; grupos con lider y color propio.
+- Reservas, check-in/out, acompañantes, vehiculos, entrada anticipada, reserva paga/abono anticipado y modalidad por horas (OP).
+- Cuentas por estancia o por grupo (deuda y saldo a favor), pagos con multiples metodos, tasa BCV y transferencia entre estancias consecutivas.
+- Turnos y cierres de caja, primera toma del sistema, activos por ubicacion de habitacion y resumen del grid en una fila.
+- Hora en formato 12h AM/PM en todo el sistema.
+
 ---
 
 ## Stack tecnologico
@@ -60,7 +67,7 @@ Sistema de gestion de inventario con modulo **POS**, desarrollado en **Flutter**
 > proveedor anterior quedo decommissionado. Ver
 > [`docs/migracion-bd-local.md`](docs/migracion-bd-local.md).
 
-Ver `pubspec.yaml` (version actual: **2.0.1**).
+Ver `pubspec.yaml` (version base: **2.1.10+1**) y `versions.json` para la version vigente de cada app.
 
 ---
 
@@ -91,9 +98,9 @@ lib/
 │   ├── router/  theme/  state/  logging/  utils/
 │   └── updater/                     # actualizacion remota Windows/Android
 ├── features/                        # activos, auth, calculadora, configuracion,
-│                                    # historial, inventario, pos, producciones,
-│                                    # reportes, requisiciones, stock, validacion,
-│                                    # whatsapp
+│                                    # historial, hosteleria, inventario, pos,
+│                                    # producciones, reportes, requisiciones,
+│                                    # stock, validacion, whatsapp
 │   └── <feature>/
 │       ├── data/                    # repository + providers
 │       └── presentation/            # screens, widgets, dialogs
@@ -313,35 +320,18 @@ cambiar la IP del servidor no requiere recompilar.
 En web no hay que hacer nada: el navegador va siempre contra
 `tool/server.py`, que es quien habla con PostgreSQL.
 
-### Tabla requerida: `dispositivo_usuario`
+### Tabla historica: `dispositivo_usuario`
 
-No esta en `schema.sql`: se crea aplicando las migraciones a mano, en este
-orden.
+Quedo **obsoleta** y sin uso en `lib/`; fue reemplazada por el directorio central
+`usuarios`, `usuario_modulos` y `usuario_dispositivos` (migracion
+`20261002010000_usuarios_centrales.sql`). Los PIN se guardan hasheados con SHA-256
+en `usuarios.pin_hash` (migracion `20261004170000_dispositivo_usuario_pins_hasheados.sql`),
+y la tabla vieja se borro con `20261004200000_borrar_dispositivo_usuario.sql`.
 
-```powershell
-psql -U postgres -d control_entradas -f supabase\migrations\20250101000000_add_dispositivo_usuario.sql
-psql -U postgres -d control_entradas -f supabase\migrations\20250102000000_add_device_id.sql
-```
-
-O copiar y pegar:
-
-```sql
--- Como esta realmente en la base. Ojo: NO hay UNIQUE en `device_id`, y el
--- multi-dispositivo depende de eso (ver "Auth por dispositivo").
-CREATE TABLE IF NOT EXISTS dispositivo_usuario (
-  id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  nombre        TEXT NOT NULL,
-  pin_hash      TEXT,                    -- nullable en la base real
-  device_id     TEXT NOT NULL,           -- sin UNIQUE
-  configurado_en TIMESTAMPTZ DEFAULT now()
-);
-```
-
-> Las migraciones activan RLS con una policy `USING (true)`. Eso venia de la
-> epoca de Supabase/PostgREST, donde el acceso pasaba por la API. Ahora la app
-> se conecta directo a PostgreSQL como dueño de la tabla, y el dueño **no** esta
-> sujeto a RLS: la policy no agrega ni quita nada. Se puede dejar como esta o
-> quitar; no es lo que protege los datos hoy.
+> Las migraciones antiguas activan RLS con una policy `USING (true)`. Eso venia
+> de la epoca de Supabase/PostgREST, donde el acceso pasaba por la API. Ahora la
+> app se conecta directo a PostgreSQL como dueño de la tabla, y el dueño **no**
+> esta sujeto a RLS: la policy no agrega ni quita nada.
 
 ### Mapa de tablas
 
@@ -379,7 +369,7 @@ CREATE TABLE IF NOT EXISTS dispositivo_usuario (
 | `pos_categorias` | POS |
 | `pos_comandas` | POS |
 | `pos_ventas` | POS |
-| `dispositivo_usuario` | (obsoleta) migrada a `usuario_dispositivos` |
+| `dispositivo_usuario` | (obsoleta, borrada) migrada a `usuario_dispositivos` |
 | `compras_lista` | Inventario (lista de compra) |
 | `whatsapp_queue` | WhatsApp |
 | `stock_checkpoint` | Stock (toma de inventario) |
@@ -388,13 +378,21 @@ CREATE TABLE IF NOT EXISTS dispositivo_usuario (
 | `activos_categorias` | Activos |
 | `activos_tipos` | Activos |
 | `hosteleria_huespedes` | Hostelería (datos completos del huésped) |
-| `hosteleria_reservas` | Hostelería (estancias + hora entrada/salida) |
+| `hosteleria_reservas` | Hostelería (estancias + hora entrada/salida, modalidad OP) |
 | `hosteleria_reserva_personas` | Hostelería (titular + acompañantes por estancia) |
 | `hosteleria_vehiculos` | Hostelería (vehículos por estancia) |
+| `hosteleria_grupos` | Hostelería (grupos, lider y color) |
+| `hosteleria_cuentas` | Hostelería (deudas y saldos a favor, por estancia o grupo) |
+| `hosteleria_metodos_pago` | Hostelería (metodos de pago configurables) |
+| `hosteleria_pagos` | Hostelería (pagos registrados) |
+| `hosteleria_pago_aplicaciones` | Hostelería (aplicacion de pagos a cuentas) |
+| `hosteleria_sesiones` | Hostelería (turnos abiertos) |
+| `hosteleria_turno_participantes` | Hostelería (participantes del turno) |
+| `hosteleria_cierres` | Hostelería (cierres de turno) |
 
-Las cuatro ultimas no estan en `schema.sql`: `almacenes` viene de la
-migracion `20260901120000_add_almacenes.sql` y las de activos de
-`supabase/schema_activos.sql`.
+La mayoria de estas tablas no estan en `schema.sql`: se crean con las migraciones
+de `supabase/migrations/` (40 archivos), `supabase/schema_activos.sql` y se
+documentan en `PENDIENTES_PRODUCCION.md` cuando requieren DDL en produccion.
 
 Ver `supabase/schema.sql` para el esquema completo (idempotente).
 
@@ -458,7 +456,7 @@ Flutter no puede compilar Windows desde Linux, asi que los binarios nativos se g
 **Version por app.** `versions.json` (raiz) guarda la version vigente de cada app:
 
 ```json
-{ "inventario": {"version":"2.1.10"}, "pos": {"version":"2.1.10"}, "hosteleria": {"version":"2.1.10"} }
+{ "inventario": {"version":"2.2.26"}, "pos": {"version":"2.2.29"}, "hosteleria": {"version":"2.2.31"} }
 ```
 
 Cada build se sella con `--dart-define=APP_VERSION=<version>` y cada app publica su **propia release** con tag `<appId>-vX.Y.Z`. El updater lee `versions.json`, compara solo su entrada de `APP_ID` y descarga el asset de **su** release. Por eso puedes publicar una app sin que las otras crean que deben actualizarse.
@@ -506,8 +504,6 @@ Cada build se sella con `--dart-define=APP_VERSION=<version>` y cada app publica
 > no se distribuyen dentro del binario. El token del proxy se configura desde
 > Ajustes → Base de datos.
 
-> Ya no hay tag global `vX.Y.Z`: cada app usa `<appId>-vX.Y.Z`.
-
 
 ---
 
@@ -541,29 +537,23 @@ Cada build se sella con `--dart-define=APP_VERSION=<version>` y cada app publica
 flutter test
 ```
 
-Tests actuales (109 en 16 archivos, contados con `Select-String` sobre
-`test/*_test.dart`):
+Tests actuales: **291 casos en 55 archivos** (`test/` y `test/features/`). Los
+principales grupos:
 
-| Archivo | Casos | Que cubre |
-|---|---|---|
-| `db_config_test.dart` | 31 | Precedencia de la URL, persistencia, secure storage |
-| `postgres_client_test.dart` | 14 | `initializePostgres`, `forzarProxy`, normalizacion de URL, seleccion de sesion |
-| `descubrimiento_servidor_test.dart` | 11 | Lectura del Gist, cache 10 min, contenido invalido |
-| `pg_client_bind_test.dart` | 10 | Orden de los placeholders que genera `PgClient` al armar el SQL |
-| `stock_whatsapp_models_test.dart` | 8 | Modelos: Producto, Categoria, Existencia, Movimiento, MensajeWhatsapp |
-| `ticket_escpos_test.dart` | 6 | Bytes ESC/POS |
-| `cache_service_test.dart` | 5 | TTL de `CacheService` con SharedPreferences |
-| `db_config_panel_test.dart` | 5 | Panel de configuracion de BD |
-| `postgres_guard_test.dart` | 7 | Estado de la BD: configurada, comprobada, caida, reintento |
-| `pos_catalogo_test.dart` | 3 | Catalogo del POS |
-| `pos_tasa_bcv_test.dart` | 3 | Tasa del BCV con cache |
-| `pos_login_bootstrap_test.dart` | 2 | Bootstrap de login |
-| `pos_comanda_test.dart` | 1 | Comanda |
-| `pos_login_test.dart` | 1 | Login por PIN |
-| `pos_ventas_test.dart` | 1 | Ventas |
-| `widget_test.dart` | 1 | AppShell arranca |
+| Archivo / carpeta | Que cubre |
+|---|---|
+| `test/db_config_test.dart` (31) | Precedencia de la URL, persistencia, secure storage |
+| `test/postgres_client_test.dart` (14) | `initializePostgres`, `forzarProxy`, normalizacion de URL, seleccion de sesion |
+| `test/descubrimiento_servidor_test.dart` (16) | Lectura del Gist, cache 10 min, contenido invalido |
+| `test/pg_client_bind_test.dart` (10) | Orden de los placeholders que genera `PgClient` al armar el SQL |
+| `test/hostel_conexion_resiliente_test.dart` (8) | Conexion Hostelería ante fallos y reintentos |
+| `test/hosteleria_fechas_test.dart` (8) | Fechas y horas de estancias |
+| `test/features/hosteleria/` (120 casos en 31 archivos) | Primera toma, grupos, cuentas/pagos, reservas pagas, check-in, turnos, grid, reportes |
+| `test/features/pos/` | Reporte de cierre en texto |
+| `test/gemini_*_test.dart`, `test/activos_grupo_test.dart`, `test/sql_placeholders_test.dart` | Cuota/modelos Gemini, agrupacion de activos, placeholders SQL |
+| Resto | Modelos, ESC/POS, cache, BD, login POS, comandas, AppShell |
 
-Los 16 usan `flutter_test`, asi que **no corren sin el SDK de Flutter**. Para
+Todos usan `flutter_test`, asi que **no corren sin el SDK de Flutter**. Para
 poder verificar la logica en una maquina que solo tiene Dart, hay un package
 aparte en `tool/`:
 
@@ -612,15 +602,22 @@ conservaron nombres de la epoca de Supabase (`supabase_cast.dart`,
 
 ### Migraciones recientes
 
-- `20261002030000_habitaciones_estados_op.sql` — renombra `pos_habitaciones`→`habitaciones` y `pos_tipos_habitacion`→`tipos_habitacion`; agrega estado operativo (`libre`/`aseo`/`mantenimiento` + notas) y modalidad Operativa OP (`modalidad`, `bloque_horas`, `hora_limite`) en `hosteleria_reservas`.
-- `20261002020000_hosteleria_checkin.sql` — check-in de Hostelería: tipos de habitación con capacidad (`pos_tipos_habitacion` + `pos_habitaciones.tipo_id`, renombrados luego), datos completos del huésped, `hosteleria_reserva_personas`, `hosteleria_vehiculos` y horas de entrada/salida.
-- `20261002010000_usuarios_centrales.sql` — directorio central de usuarios (`usuarios`, `usuario_modulos`, `usuario_dispositivos`). Todo operador que se registra en el módulo administrativo queda como `admin`; desde Configuración → Usuarios se crea/edita el resto del directorio y se ajustan niveles.
+- `20261222010000_add_imagen_url_a_platos.sql` / `20261222000000_menu_web_pedidos.sql` — imagen de platos y pedidos del menu web.
+- `20261215000000_hosteleria_entrada_anticipada.sql` — entrada anticipada en reservas.
+- `20261214000000_tipos_habitacion_costo_horas.sql` — costo por horas de los tipos de habitacion.
+- `20261212000000_hosteleria_turnos.sql` — `hosteleria_sesiones`, `hosteleria_turno_participantes` y `hosteleria_cierres`.
+- `20261211000000_hosteleria_punto_venta_sin_referencia.sql` — pagos en punto de venta sin referencia.
+- `20261208000000_hosteleria_grupos.sql` (+ `_lider`, `_color`) — `hosteleria_grupos` con lider y color; `grupo_id` en `hosteleria_cuentas`.
+- `20261130000000_hosteleria_pagos.sql` / `20261129000000_hosteleria_metodos_pago.sql` — pagos, aplicaciones y metodos de pago.
+- `20261115000000_pos_comandas_impresa_en.sql` / `20261114000000_pos_comandas_habitaciones.sql` — comandas por habitacion e impresion.
+- `20261113000000_pos_turnos_compartidos.sql` — turnos POS compartidos.
+- `20261004170000_dispositivo_usuario_pins_hasheados.sql` / `20261004200000_borrar_dispositivo_usuario.sql` — hash SHA-256 de PIN y borrado de la tabla obsoleta.
+- `20261002030000_habitaciones_estados_op.sql` — renombra `pos_habitaciones`→`habitaciones` y `pos_tipos_habitacion`→`tipos_habitacion`; agrega estado operativo (`libre`/`aseo`/`mantenimiento` + notas) y modalidad Operativa OP.
+- `20261002020000_hosteleria_checkin.sql` — check-in: tipos de habitacion con capacidad, datos completos del huesped, `hosteleria_reserva_personas`, `hosteleria_vehiculos` y horas de entrada/salida.
+- `20261002010000_usuarios_centrales.sql` — directorio central de usuarios (`usuarios`, `usuario_modulos`, `usuario_dispositivos`).
 - `20261002000000_hosteleria.sql` — tablas propias del modulo Hosteleria (`hosteleria_huespedes`, `hosteleria_reservas`), vinculadas a `habitaciones`.
-- `20260922000000_activos_tipos.sql` — tipos de activo con unidades de medida.
-- `20260901120000_add_almacenes.sql` — catalogo de almacenes (antes eran strings libres).
-- `20260901000000_add_stock_fecha_checkpoint.sql` — `stock_checkpoint.fecha_checkpoint` y columnas `venta_id`/`venta_sync_uuid` en `movimientos_archivo`.
-- `20260827000000_add_pos_cierres.sql` — tabla historica `pos_cierres` para el corte de caja/inventario al cerrar turno.
-- `20260826000000_add_pos_sesiones_whatsapp_queue.sql` — turnos de caja y cola de WhatsApp.
+
+Ver tambien `PENDIENTES_PRODUCCION.md` para el estado de los DDL de produccion.
 
 ---
 
@@ -634,31 +631,25 @@ conservaron nombres de la epoca de Supabase (`supabase_cast.dart`,
 - `docs/montar-pc-servidor.md` — montaje paso a paso de la PC servidor.
 - `tool/windows/` — scripts para preparar la PC servidor.
 - `INSTRUCCIONES_AGENTE_SERVIDOR.md` — estado del servidor y diagnostico.
+- `PENDIENTES_PRODUCCION.md` — DDL pendiente de aplicar en produccion con rol `postgres`.
+- `AGENTS.md` — reglas de modulo, estilo visual y pendientes de produccion.
 - `tool/smoke_sql.py` — smoke test de la ruta SQL (app → proxy → PostgreSQL),
   corre sin Flutter.
 
 ### Deuda tecnica conocida
 
-- **34 referencias a Supabase en el codigo**: mensajes de error
-  (`'Supabase no configurado'`), el boton *"Verificar Supabase"* en
-  `sistema_tab.dart` (que ademas esta duplicado con *"Probar Conexion Local"*:
-  ambos llaman `testLocalConnection()`), y el nombre `supabase_cast.dart`.
+- **24 referencias a Supabase en el codigo**: mensajes de error
+  (`'Supabase no configurado'`), comentarios y el nombre `supabase_cast.dart`.
+  El backend es PostgreSQL directo, sin Supabase.
 - **`syncIntervalSeconds`** en `app_config.dart` y `webPort`: constantes sin
   ningun call site, remanentes de la epoca de Supabase.
-- **Cache sin stale-while-revalidate**: `getStale()` existe sin usarse.
-- **`device_id` sin indice UNIQUE**: la migracion
-  `20250102000000_add_device_id.sql` lo declara, pero en la base solo existe
-  el PRIMARY KEY. **No se puede aplicar**: el modelo de multi-dispositivo
-  permite N filas por operador, y ademas cambiar de usuario en el mismo
-  equipo (*Usar otro*) deja dos filas con el mismo `device_id`. Con el
-  `UNIQUE` puesto, el login fallaria con `23505`. Si alguna vez se quiere,
-  el indice tendria que ir por `(nombre, device_id)`, no por `device_id`.
-- **`pin_hash` guarda el PIN en texto plano**: la columna se llama asi pero
-  no hashea nada; `verificarPin` compara con `==`. Cualquiera con acceso de
-  lectura a la tabla tiene los PIN de todos los operadores.
-- **Filas huerfanas de `dispositivo_usuario`**: cada reinstalacion genera un
-  `device_id` nuevo y deja la fila anterior sin borrar. Son inertes (15 filas
-  hoy, varias repetidas) pero hay que limpiarlas a mano.
+- **Cache sin stale-while-revalidate en la mayoria de repos**: `getStale()`
+  solo se usa en `hostel_catalogo_cache.dart`; el resto va directo a la base
+  al expirar el TTL.
+- **`device_id` sin indice UNIQUE** en `usuario_dispositivos`: el modelo de
+  multi-dispositivo permite N filas por operador, y cambiar de usuario en el
+  mismo equipo (*Usar otro*) deja dos filas con el mismo `device_id`. Si alguna
+  vez se quiere, el indice tendria que ir por `(usuario_id, device_id)`.
 - **`LogBridge` a medio construir**: `push()` acumula en una lista que nunca se
   envia y `flush()` esta vacio, asi que los logs de la app web nunca llegan a
   la terminal. Por eso los `print()` de debug no ayudaban a diagnosticar.
