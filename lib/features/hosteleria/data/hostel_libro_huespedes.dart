@@ -3,6 +3,7 @@
 library;
 
 import '../../../core/models/hosteleria_models.dart';
+import '../../../core/utils/formato_hora.dart';
 
 /// Texto del libro de huéspedes para el día [fecha].
 ///
@@ -141,11 +142,9 @@ extension HostelReservaConDetallesExt on HostelReservaConDetalles {
   String get fechaSalidaFormatted =>
       '${fechaSalida.day.toString().padLeft(2, '0')}/${fechaSalida.month.toString().padLeft(2, '0')}/${fechaSalida.year}';
 
-  String get horaEntradaFormatted =>
-      '${(horaEntrada ?? fechaIngreso).hour.toString().padLeft(2, '0')}:${(horaEntrada ?? fechaIngreso).minute.toString().padLeft(2, '0')}';
+  String get horaEntradaFormatted => formatoHora(horaEntrada ?? fechaIngreso);
 
-  String get horaSalidaFormatted =>
-      '${(horaSalida ?? fechaSalida).hour.toString().padLeft(2, '0')}:${(horaSalida ?? fechaSalida).minute.toString().padLeft(2, '0')}';
+  String get horaSalidaFormatted => formatoHora(horaSalida ?? fechaSalida);
 }
 
 /// Modelo extendido con datos de acompañantes para el reporte del libro.

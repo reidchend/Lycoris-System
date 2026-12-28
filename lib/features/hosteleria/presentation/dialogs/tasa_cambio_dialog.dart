@@ -8,6 +8,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../../../core/utils/formato_moneda.dart';
+import '../../../../core/utils/formato_hora.dart';
 import '../../../pos/data/tasa_bcv_service.dart';
 
 Future<double?> showTasaCambioDialog(
@@ -48,8 +49,7 @@ class _TasaCambioDialogState extends State<_TasaCambioDialog> {
     if (fecha == null) return '';
     return '${fecha.day.toString().padLeft(2, '0')}/'
         '${fecha.month.toString().padLeft(2, '0')}/${fecha.year} '
-        '${fecha.hour.toString().padLeft(2, '0')}:'
-        '${fecha.minute.toString().padLeft(2, '0')}';
+        '${formatoHora(fecha)}';
   }
 
   @override

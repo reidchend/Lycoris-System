@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import '../../../../core/utils/formato_hora.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formato_moneda.dart';
@@ -42,7 +42,7 @@ class _PagoItemCardState extends State<PagoItemCard> {
     final warning = appColor(context, 'warning');
     final fecha = pago.creadoEn == null
         ? ''
-        : DateFormat('dd/MM HH:mm').format(pago.creadoEn!);
+        : formatoFechaHoraCorta(pago.creadoEn!);
     final esDevolucion =
         (pago.referencia ?? '').toUpperCase().startsWith('DEVOLUCION');
     final titulo = esDevolucion

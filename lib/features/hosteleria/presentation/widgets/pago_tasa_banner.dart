@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/formato_hora.dart';
 import '../../../../core/utils/formato_moneda.dart';
 
 /// Aviso con la tasa vigente (o su ausencia) y acceso rápido para editarla.
@@ -32,8 +33,7 @@ class PagoTasaBanner extends StatelessWidget {
         ? ''
         : ' · ${fecha.day.toString().padLeft(2, '0')}/'
             '${fecha.month.toString().padLeft(2, '0')} '
-            '${fecha.hour.toString().padLeft(2, '0')}:'
-            '${fecha.minute.toString().padLeft(2, '0')}';
+            '${formatoHora(fecha)}';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(

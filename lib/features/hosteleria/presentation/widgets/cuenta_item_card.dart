@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import '../../../../core/utils/formato_hora.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formato_moneda.dart';
@@ -33,7 +33,7 @@ class CuentaItemCard extends StatelessWidget {
         esDeuda ? appColor(context, 'warning') : appColor(context, 'success');
     final fecha = item.creadoEn == null
         ? ''
-        : DateFormat('dd/MM HH:mm').format(item.creadoEn!);
+        : formatoFechaHoraCorta(item.creadoEn!);
     final pendiente = item.saldoPendiente;
     final saldada = !item.pendiente || pendiente <= 0.005;
     final parcial = !saldada && pendiente + 0.005 < item.total;

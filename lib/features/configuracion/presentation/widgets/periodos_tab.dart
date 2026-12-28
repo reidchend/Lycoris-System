@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/models/periodo.dart';
+import '../../../../core/utils/formato_hora.dart';
 import '../../data/configuracion_providers.dart';
 
 /// Pestaña de Periodos (porta `usr/views/configuracion/periodos.py`).
@@ -168,7 +169,7 @@ class _PeriodosTabState extends ConsumerState<PeriodosTab> {
                               String fecha = '';
                               try {
                                 final d = DateTime.parse(p.fechaApertura).toLocal();
-                                fecha = '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+                                fecha = '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year} ${formatoHora(d)}';
                               } catch (_) {
                                 fecha = p.fechaApertura;
                               }

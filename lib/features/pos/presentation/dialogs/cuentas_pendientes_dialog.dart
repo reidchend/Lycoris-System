@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/utils/formato_moneda.dart';
+import '../../../../core/utils/formato_hora.dart';
 import '../../../../core/utils/snack_copiable.dart';
 import '../../../hosteleria/data/hosteleria_providers.dart';
 import '../../../hosteleria/data/cuenta_models.dart';
@@ -402,7 +403,7 @@ class _CuentaPendienteTile extends StatelessWidget {
                             const Icon(Icons.access_time, size: 14),
                             const SizedBox(width: 4),
                             Text(
-                              '${cuenta.creadoEn!.day.toString().padLeft(2, '0')}/${cuenta.creadoEn!.month.toString().padLeft(2, '0')} ${cuenta.creadoEn!.hour.toString().padLeft(2, '0')}:${cuenta.creadoEn!.minute.toString().padLeft(2, '0')}',
+                              '${cuenta.creadoEn!.day.toString().padLeft(2, '0')}/${cuenta.creadoEn!.month.toString().padLeft(2, '0')} ${formatoHora(cuenta.creadoEn!)}',
                               style: TextStyle(
                                   fontSize: 11,
                                   color: scheme.onSurfaceVariant),
