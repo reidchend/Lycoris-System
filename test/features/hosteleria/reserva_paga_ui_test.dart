@@ -220,7 +220,7 @@ void main() {
           reservaPaga: true,
           onTap: () {},
           onCambiarEstado: (_) {},
-          onVerCuentas: () {},
+          onVerActivos: () {},
         ),
       ),
     );

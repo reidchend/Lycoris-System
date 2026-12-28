@@ -86,6 +86,11 @@ class HostelCuentasRepository {
   Future<Map<int, double>> saldoAFavorPorReserva() =>
       _consultas.saldoAFavorPorReserva();
 
+  /// Totales globales de cuentas pendientes y saldos a favor disponibles,
+  /// para el resumen superior del grid.
+  Future<CuentasTotalesResumen> totalesPendientes() =>
+      _consultas.totalesPendientes();
+
   /// Estado de pago (pagado / pendiente / reserva paga) de todas las reservas
   /// que ya tienen cargo de habitación (por ejemplo por un anticipo).
   Future<Map<int, ReservaPagoInfo>> estadoPagoReservas() =>

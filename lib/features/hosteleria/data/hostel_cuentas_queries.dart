@@ -213,6 +213,50 @@ class HostelCuentasQueries {
     };
   }
 
+  /// Totales globales de deudas pendientes y saldos a favor disponibles.
+  ///
+  /// Se agrega en SQL y devuelve una sola fila para no traer todo el historial
+  /// de asientos desde PostgreSQL en cada refresco del grid.
+  Future<CuentasTotalesResumen> totalesPendientes() async {
+    final rows = await _db.executeSql('''
+      SELECT
+        COUNT(CASE WHEN tipo = 'deuda' AND estado = 'pendiente'
+                   AND COALESCE(monto_pendiente, monto) > 0.005
+                   THEN 1 END) AS deuda_cantidad,
+        COALESCE(SUM(CASE WHEN tipo = 'deuda' AND estado = 'pendiente'
+                          AND COALESCE(monto_pendiente, monto) > 0.005
+                          THEN COALESCE(monto_pendiente, monto) ELSE 0 END), 0)
+          AS deuda_total,
+        COUNT(DISTINCT CASE WHEN tipo = 'deuda' AND estado = 'pendiente'
+                            AND COALESCE(monto_pendiente, monto) > 0.005
+                            THEN huesped_id END) AS deuda_clientes,
+        COUNT(CASE WHEN tipo = 'favor' AND estado = 'pendiente'
+                   AND COALESCE(monto_pendiente, monto) > 0.005
+                   THEN 1 END) AS favor_cantidad,
+        COALESCE(SUM(CASE WHEN tipo = 'favor' AND estado = 'pendiente'
+                          AND COALESCE(monto_pendiente, monto) > 0.005
+                          THEN COALESCE(monto_pendiente, monto) ELSE 0 END), 0)
+          AS favor_total,
+        COUNT(DISTINCT CASE WHEN tipo = 'favor' AND estado = 'pendiente'
+                            AND COALESCE(monto_pendiente, monto) > 0.005
+                            THEN huesped_id END) AS favor_clientes
+      FROM hosteleria_cuentas
+    ''');
+    int entero(dynamic v) =>
+        v is num ? v.toInt() : int.tryParse('${v ?? 0}') ?? 0;
+    double monto(dynamic v) =>
+        v is num ? v.toDouble() : double.tryParse('${v ?? 0}') ?? 0;
+    final r = rows.isEmpty ? const <String, dynamic>{} : rows.first;
+    return CuentasTotalesResumen(
+      deudaCantidad: entero(r['deuda_cantidad']),
+      deudaTotal: monto(r['deuda_total']),
+      deudaClientes: entero(r['deuda_clientes']),
+      favorCantidad: entero(r['favor_cantidad']),
+      favorTotal: monto(r['favor_total']),
+      favorClientes: entero(r['favor_clientes']),
+    );
+  }
+
   /// Agrega una deuda o un saldo a favor escrito manualmente.
   Future<int> agregar({
     required int huespedId,

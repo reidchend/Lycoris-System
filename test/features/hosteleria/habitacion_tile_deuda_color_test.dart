@@ -48,7 +48,7 @@ void main() {
             deudaPendiente: deuda,
             onTap: () {},
             onCambiarEstado: (_) {},
-            onVerCuentas: () {},
+            onVerActivos: () {},
           ),
         ),
       ),

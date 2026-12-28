@@ -20,7 +20,7 @@ class HabitacionTile extends StatefulWidget {
     required this.reserva,
     required this.onTap,
     required this.onCambiarEstado,
-    required this.onVerCuentas,
+    required this.onVerActivos,
     this.deudaPendiente,
     this.saldoAFavor,
     this.reservaPaga = false,
@@ -32,8 +32,9 @@ class HabitacionTile extends StatefulWidget {
   final VoidCallback onTap;
   final ValueChanged<({Habitacion habitacion, String estado})> onCambiarEstado;
 
-  /// Clic derecho (o mantener presionado): abre la cuenta del titular.
-  final VoidCallback onVerCuentas;
+  /// Clic derecho (o mantener presionado): abre la lista de activos de la
+  /// habitación (módulo Inventario de Activos, vinculado por ubicación).
+  final VoidCallback onVerActivos;
 
   /// Monto pendiente de cobro, si la estancia tiene una deuda abierta.
   final double? deudaPendiente;
@@ -162,8 +163,8 @@ class _HabitacionTileState extends State<HabitacionTile> {
             children: [
               InkWell(
                 onTap: widget.onTap,
-                onSecondaryTap: widget.onVerCuentas,
-                onLongPress: widget.onVerCuentas,
+                onSecondaryTap: widget.onVerActivos,
+                onLongPress: widget.onVerActivos,
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
                   decoration: BoxDecoration(

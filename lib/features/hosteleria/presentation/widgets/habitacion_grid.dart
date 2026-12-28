@@ -17,7 +17,7 @@ class HabitacionGrid extends StatefulWidget {
     required this.reservasPorHabitacion,
     required this.onTap,
     required this.onCambiarEstado,
-    required this.onVerCuentas,
+    required this.onVerActivos,
     this.onMoverReserva,
     this.deudaPorReserva = const {},
     this.saldoAFavorPorReserva = const {},
@@ -30,8 +30,8 @@ class HabitacionGrid extends StatefulWidget {
   final ValueChanged<Habitacion> onTap;
   final ValueChanged<({Habitacion habitacion, String estado})> onCambiarEstado;
 
-  /// Abre la cuenta del titular de la estancia (clic derecho en la tarjeta).
-  final ValueChanged<HostelReserva?> onVerCuentas;
+  /// Abre la lista de activos de la habitación (clic derecho en la tarjeta).
+  final ValueChanged<String> onVerActivos;
 
   /// Mueve una reserva a otra habitación al soltarla sobre su tarjeta.
   final void Function(HostelReserva reserva, Habitacion destino)?
@@ -115,7 +115,7 @@ class _HabitacionGridState extends State<HabitacionGrid> {
       reserva: reserva,
       onTap: () => widget.onTap(hab),
       onCambiarEstado: widget.onCambiarEstado,
-      onVerCuentas: () => widget.onVerCuentas(reserva),
+      onVerActivos: () => widget.onVerActivos(hab.numero),
       deudaPendiente:
           reserva == null ? null : widget.deudaPorReserva[reserva.id],
       saldoAFavor:

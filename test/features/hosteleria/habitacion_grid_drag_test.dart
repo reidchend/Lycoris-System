@@ -55,7 +55,7 @@ void main() {
             reservasPorHabitacion: {habA.id: reserva},
             onTap: (_) {},
             onCambiarEstado: (_) {},
-            onVerCuentas: (_) {},
+            onVerActivos: (_) {},
             onMoverReserva: (r, h) {
               movida = r;
               destino = h;
@@ -115,7 +115,7 @@ void main() {
             reservasPorHabitacion: {habA.id: reserva},
             onTap: (h) => abierta = h,
             onCambiarEstado: (_) {},
-            onVerCuentas: (_) {},
+            onVerActivos: (_) {},
             onMoverReserva: (_, __) {},
           ),
         ),

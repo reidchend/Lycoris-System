@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/hosteleria_models.dart';
 import '../../../core/models/pos_models.dart';
+import '../../activos/data/activos_providers.dart';
 import '../data/hostel_reporte_cierre_texto.dart';
 import '../data/hostel_libro_huespedes.dart';
 import '../data/hostel_reporte_providers.dart';
@@ -13,6 +14,7 @@ import '../data/hostel_whatsapp_avisos.dart';
 import '../data/hostel_db_notifier.dart';
 import '../data/hostel_timeline_providers.dart';
 import '../data/hosteleria_providers.dart';
+import 'dialogs/habitacion_activos_dialog.dart';
 import 'dialogs/habitacion_detalle_dialog.dart';
 import 'dialogs/cuenta_nueva_dialog.dart';
 import 'dialogs/cuentas_cliente_dialog.dart';
@@ -32,6 +34,7 @@ import 'widgets/hostel_rango_nav.dart';
 import 'widgets/hostel_conexion_banner.dart';
 import 'widgets/hostel_top_bar.dart';
 import 'widgets/hostel_vista_selector.dart';
+import 'widgets/resumen_grid_bar.dart';
 
 /// Pantalla principal de Lycoris Hosteleria: grid de habitaciones con estado y
 /// panel de reservas. Orquesta widgets y diálogos (separación por
@@ -261,6 +264,30 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
     _invalidar(ref);
   }
 
+  /// Clic derecho en una tarjeta: muestra los activos del inventario cuya
+  /// ubicación es el número de esta habitación.
+  Future<void> _verActivos(
+    BuildContext context,
+    WidgetRef ref,
+    String numeroHabitacion,
+  ) async {
+    final repo = ref.read(activosRepoProvider);
+    if (repo == null) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Base de datos no disponible')),
+      );
+      return;
+    }
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => HabitacionActivosDialog(
+        numeroHabitacion: numeroHabitacion,
+      ),
+    );
+  }
+
   /// Chip de indicador visual de modo pruebas (SQLite local).
   Widget _indicadorModoPruebas(BuildContext context, WidgetRef ref) {
     final modoPruebas = ref.watch(hostelModoPruebasProvider);
@@ -340,56 +367,12 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
                 child: _seccion == 0
                     ? Column(
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            child: Row(
-                              children: [
-                                // El selector puede desplazarse en horizontal
-                                // en teléfonos angostos; el botón Reservar
-                                // queda siempre visible a la derecha.
-                                Expanded(
-                                  child: SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    child: Row(
-                                      children: [
-                                        HostelVistaSelector(
-                                          vista: vista,
-                                          onChanged: (v) => ref
-                                              .read(
-                                                  hostelVistaProvider.notifier)
-                                              .state = v,
-                                        ),
-                                        if (vista != HostelVista.actual) ...[
-                                          const SizedBox(width: 12),
-                                          HostelRangoNav(
-                                            vista: vista,
-                                            ancla: ancla,
-                                            onMover: (d) => ref
-                                                .read(hostelAnclaProvider
-                                                    .notifier)
-                                                .state = d,
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                FilledButton.icon(
-                                  key: const Key('btn_reservar_habitacion'),
-                                  onPressed: estadoActual == null
-                                      ? null
-                                      : () => _nuevaReserva(
-                                            context,
-                                            ref,
-                                            estadoActual,
-                                          ),
-                                  icon: const Icon(Icons.add, size: 18),
-                                  label: const Text('Reservar'),
-                                ),
-                              ],
-                            ),
+                          _barraSuperiorGrid(
+                            context,
+                            ref,
+                            vista: vista,
+                            ancla: ancla,
+                            estadoActual: estadoActual,
                           ),
                           if (modoPruebas) _indicadorModoPruebas(context, ref),
                           Expanded(
@@ -464,6 +447,111 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
     );
   }
 
+  /// Barra superior del grid: selector Actual/Semana/Mes, resumen centrado
+  /// junto a los botones de vista y botón Reservar a la derecha.
+  Widget _barraSuperiorGrid(
+    BuildContext context,
+    WidgetRef ref, {
+    required HostelVista vista,
+    required DateTime ancla,
+    required HostelEstado? estadoActual,
+  }) {
+    final selector = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        HostelVistaSelector(
+          vista: vista,
+          onChanged: (v) => ref.read(hostelVistaProvider.notifier).state = v,
+        ),
+        if (vista != HostelVista.actual) ...[
+          const SizedBox(width: 12),
+          HostelRangoNav(
+            vista: vista,
+            ancla: ancla,
+            onMover: (d) => ref.read(hostelAnclaProvider.notifier).state = d,
+          ),
+        ],
+      ],
+    );
+    final botonReservar = FilledButton.icon(
+      key: const Key('btn_reservar_habitacion'),
+      onPressed: estadoActual == null
+          ? null
+          : () => _nuevaReserva(context, ref, estadoActual),
+      icon: const Icon(Icons.add, size: 18),
+      label: const Text('Reservar'),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (estadoActual == null) {
+            // Mientras carga el estado inicial se mantiene la barra simple.
+            return Row(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: selector,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                botonReservar,
+              ],
+            );
+          }
+
+          final resumen = ResumenGridBar(
+            estado: estadoActual,
+            onVerCuentas: () => setState(() {
+              _seccion = 1;
+              _islaAbierta = false;
+            }),
+          );
+
+          // En Semana/Mes el navegador de rango suma ~240px al selector; se
+          // exige el ancho suficiente para que el resumen quepa completo en
+          // una sola fila junto a los botones de vista.
+          final anchoParaUnaFila =
+              vista == HostelVista.actual ? 1060.0 : 1360.0;
+          if (constraints.maxWidth < anchoParaUnaFila) {
+            // En ventanas angostas el resumen baja a su propia fila centrada
+            // para no recortar el selector ni el botón Reservar.
+            return Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: selector,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    botonReservar,
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Center(child: resumen),
+              ],
+            );
+          }
+
+          return Row(
+            children: [
+              selector,
+              const SizedBox(width: 12),
+              Expanded(child: Center(child: resumen)),
+              const SizedBox(width: 12),
+              botonReservar,
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Widget _vistaActual(
       BuildContext context, WidgetRef ref, HostelEstado estado) {
     final reservaDe = estado.reservasPorHabitacion;
@@ -474,7 +562,7 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
       onTap: (hab) =>
           _abrirHabitacion(context, ref, hab, reserva: reservaDe[hab.id]),
       onCambiarEstado: (c) => _cambiarEstadoHabitacion(context, ref, c),
-      onVerCuentas: (reserva) => _verCuentas(context, ref, reserva),
+      onVerActivos: (numero) => _verActivos(context, ref, numero),
       onMoverReserva: (reserva, destino) =>
           _moverReserva(context, ref, reserva, destino),
       deudaPorReserva: estado.deudaPorReserva,

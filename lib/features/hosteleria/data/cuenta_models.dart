@@ -193,6 +193,38 @@ class CuentaResumen {
   }
 }
 
+/// Totales globales de cuentas pendientes y saldos a favor (todos los clientes).
+class CuentasTotalesResumen {
+  const CuentasTotalesResumen({
+    this.deudaCantidad = 0,
+    this.deudaTotal = 0,
+    this.deudaClientes = 0,
+    this.favorCantidad = 0,
+    this.favorTotal = 0,
+    this.favorClientes = 0,
+  });
+
+  static const vacio = CuentasTotalesResumen();
+
+  /// Cantidad de asientos de deuda aún pendientes con saldo mayor a cero.
+  final int deudaCantidad;
+
+  /// Monto total pendiente por cobrar.
+  final double deudaTotal;
+
+  /// Cantidad de clientes distintos con al menos una deuda pendiente.
+  final int deudaClientes;
+
+  /// Cantidad de asientos de saldo a favor aún disponibles.
+  final int favorCantidad;
+
+  /// Monto total de saldo a favor disponible para usar.
+  final double favorTotal;
+
+  /// Cantidad de clientes distintos con saldo a favor disponible.
+  final int favorClientes;
+}
+
 /// Operación de pago: una transacción con todos sus asientos vinculados.
 class PagoItem {
   const PagoItem({

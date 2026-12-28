@@ -156,6 +156,7 @@ class HostelEstado {
     this.deudaPorReserva = const {},
     this.saldoAFavorPorReserva = const {},
     this.pagoReservaPorReserva = const {},
+    this.totalesCuentas = CuentasTotalesResumen.vacio,
   });
 
   final List<Habitacion> habitaciones;
@@ -169,6 +170,10 @@ class HostelEstado {
 
   /// Estado de pago anticipado de cada reserva (para el indicador "Reserva paga").
   final Map<int, ReservaPagoInfo> pagoReservaPorReserva;
+
+  /// Totales de cuentas pendientes y saldos a favor de todos los clientes
+  /// (para el resumen centrado en la barra superior del grid).
+  final CuentasTotalesResumen totalesCuentas;
 
   /// Reservas que pintan la tarjeta en la vista actual: las ocupadas siempre
   /// y las reservadas solo cuando hoy cae dentro de su rango de fechas. Una
@@ -207,11 +212,16 @@ final hostelEstadoProvider =
   try {
     pagoReservas = await repo.cuentas.estadoPagoReservas();
   } catch (_) {}
+  var totalesCuentas = CuentasTotalesResumen.vacio;
+  try {
+    totalesCuentas = await repo.cuentas.totalesPendientes();
+  } catch (_) {}
   return HostelEstado(
     habitaciones: habs,
     deudaPorReserva: deudas,
     saldoAFavorPorReserva: saldosAFavor,
     pagoReservaPorReserva: pagoReservas,
+    totalesCuentas: totalesCuentas,
     reservasActivas: [
       for (final r in reservas)
         if (r.estado == HostelReservaEstado.reservada ||
