@@ -359,13 +359,16 @@ class HostelCuentasPagos {
     var favorUsado = 0.0;
     final favoresAplicados = <Map<String, dynamic>>[];
     if (pago.usarSaldoFavor) {
-      final favores = await tx.executeSql(
-        'SELECT id, huesped_id, descripcion, monto, monto_pendiente '
-        'FROM hosteleria_cuentas '
-        "WHERE tipo = 'favor' AND estado = 'pendiente' "
-        'AND huesped_id = \$${params.length + 1} '
-        'ORDER BY creado_en, id',
-        params: [...params, filas.first['huesped_id'] as int],
+      // El saldo a favor se consume preferentemente de la misma estancia
+      // (reserva_id) para no mezclar movimientos de estancias distintas que
+      // compartan titular (por ejemplo, dos check-in el mismo día en la misma
+      // habitación). Cuando la estancia actual no tiene saldo a favor propio
+      // se mantiene el comportamiento de buscar cualquier saldo pendiente del
+      // huesped (saldo previo aplicado al check-in de una reserva nueva).
+      final favores = await _favorPendientes(
+        tx,
+        huespedId: filas.first['huesped_id'] as int,
+        reservaId: reservaId,
       );
       // El saldo a favor se suma al efectivo para cubrir la deuda completa,
       // no se limita al monto entregado en efectivo.
@@ -532,6 +535,40 @@ class HostelCuentasPagos {
       aplicado: 0.0,
       exceso: pago.montoRecibido,
       favorUsado: 0.0,
+    );
+  }
+
+  /// Busca los saldos a favor pendientes de un huesped. Cuando se conoce la
+  /// reserva de la estancia actual, prioriza los favores de esa misma reserva
+  /// para no consumir saldos de estancias distintas que compartan titular
+  /// (por ejemplo, dos check-in el mismo día en la misma habitación).
+  /// Cuando la estancia actual no tiene saldo a favor propio se hace fallback
+  /// a cualquier saldo pendiente del huesped (saldo previo aplicado al
+  /// check-in de una reserva nueva).
+  Future<List<Map<String, dynamic>>> _favorPendientes(
+    HostelDbBackend tx, {
+    required int huespedId,
+    int? reservaId,
+  }) async {
+    if (reservaId != null) {
+      final filas = await tx.executeSql(
+        'SELECT id, huesped_id, descripcion, monto, monto_pendiente '
+        'FROM hosteleria_cuentas '
+        "WHERE tipo = 'favor' AND estado = 'pendiente' "
+        'AND huesped_id = \$1 AND reserva_id = \$2 '
+        'ORDER BY creado_en, id',
+        params: [huespedId, reservaId],
+      );
+      if (filas.isNotEmpty) return filas;
+    }
+    // Fallback: saldo previo sin vinculación a una reserva concreta.
+    return tx.executeSql(
+      'SELECT id, huesped_id, descripcion, monto, monto_pendiente '
+      'FROM hosteleria_cuentas '
+      "WHERE tipo = 'favor' AND estado = 'pendiente' "
+      'AND huesped_id = \$1 '
+      'ORDER BY creado_en, id',
+      params: [huespedId],
     );
   }
 }
