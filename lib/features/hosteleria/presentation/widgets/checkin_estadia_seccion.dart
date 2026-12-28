@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/models/hosteleria_models.dart';
 import '../../../../core/models/pos_models.dart';
+import '../../../../core/utils/formato_hora.dart';
 import 'checkin_seccion_ui.dart';
 
 String _fmt(DateTime d) => '${d.day.toString().padLeft(2, '0')}/'
     '${d.month.toString().padLeft(2, '0')}/${d.year}';
 
-String _fmtHora(DateTime d) =>
-    '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+String _fmtHora(DateTime d) => formatoHora(d);
 
 /// Sección "Estadía" del check-in: habitación, grupo, modalidad (noche/OP),
 /// fechas de entrada y salida, noches a cobrar o bloque de horas.
@@ -118,6 +118,13 @@ class EstadiaSeccion extends StatelessWidget {
     final hora = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(ingreso),
+      builder: (context, child) {
+        return Localizations.override(
+          context: context,
+          locale: const Locale('en', 'US'),
+          child: child!,
+        );
+      },
     );
     if (hora == null) return;
     onIngresoChanged(DateTime(
