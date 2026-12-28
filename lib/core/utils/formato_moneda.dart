@@ -33,19 +33,19 @@ String formatoBolivares(double monto) {
   return '${monto < 0 ? '-' : ''}$s,${decimales.toString().padLeft(2, '0')}';
 }
 
-/// Tasa con 4 decimales, igual que el POS: `835,9482`.
+/// Tasa con 2 decimales, ej: 835,95.
 String formatoTasa(double tasa) {
   final t = tasa.abs();
   final entero = t.truncate();
-  var dec = ((t - entero) * 10000).round();
+  var dec = ((t - entero) * 100).round();
   var enteroAjustado = entero;
-  if (dec >= 10000) {
+  if (dec >= 100) {
     enteroAjustado += 1;
-    dec -= 10000;
+    dec -= 100;
   }
   final s = enteroAjustado.toString().replaceAllMapped(
         RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
         (m) => '${m[1]}.',
       );
-  return '${tasa < 0 ? '-' : ''}$s,${dec.toString().padLeft(4, '0')}';
+  return '${tasa < 0 ? '-' : ''}$s,${dec.toString().padLeft(2, '0')}';
 }

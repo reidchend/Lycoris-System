@@ -149,8 +149,8 @@ void main() {
 
     final repo = HosteleriaRepository(backend).cuentas;
     expect(await repo.tasaCambio(), 0);
-    await repo.guardarTasaCambio(36.5432);
-    expect(await repo.tasaCambio(), closeTo(36.5432, 0.00001));
+    await repo.guardarTasaCambio(36.54);
+    expect(await repo.tasaCambio(), closeTo(36.54, 0.00001));
     expect(await repo.tasaCambioActualizadaEn(), isNotEmpty);
   });
 }

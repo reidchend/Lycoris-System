@@ -692,7 +692,7 @@ class PosRepository {
       await getSetting('tasa_cambio_actualizada_en') ?? '';
 
   Future<void> setTasaCambio(double tasa) async {
-    await setSetting('tasa_cambio', tasa.toStringAsFixed(4));
+    await setSetting('tasa_cambio', tasa.toStringAsFixed(2));
     await setSetting(
         'tasa_cambio_actualizada_en', DateTime.now().toIso8601String());
   }

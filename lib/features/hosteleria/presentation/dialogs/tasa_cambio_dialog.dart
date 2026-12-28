@@ -36,7 +36,7 @@ class _TasaCambioDialog extends StatefulWidget {
 
 class _TasaCambioDialogState extends State<_TasaCambioDialog> {
   late final TextEditingController _ctrl = TextEditingController(
-    text: widget.inicial > 0 ? widget.inicial.toStringAsFixed(4) : '',
+    text: widget.inicial > 0 ? widget.inicial.toStringAsFixed(2) : '',
   );
   bool _consultando = false;
   String? _error;
@@ -67,7 +67,7 @@ class _TasaCambioDialogState extends State<_TasaCambioDialog> {
       final tasa = await TasaBcvService().obtenerTasaBcv();
       if (!mounted) return;
       setState(() {
-        _ctrl.text = tasa.toStringAsFixed(4);
+        _ctrl.text = tasa.toStringAsFixed(2);
         _consultando = false;
       });
     } catch (e) {
@@ -111,7 +111,7 @@ class _TasaCambioDialogState extends State<_TasaCambioDialog> {
                   const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(
                 labelText: 'Bolívares por 1 dólar',
-                hintText: 'Ej: 36.5000',
+                hintText: 'Ej: 36.50',
                 prefixText: 'Bs ',
                 border: OutlineInputBorder(),
               ),

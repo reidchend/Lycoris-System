@@ -63,7 +63,7 @@ class HostelTasaCambio {
       throw ArgumentError.value(tasa, 'tasa', 'Debe ser mayor que 0');
     }
     final ahora = DateTime.now().toIso8601String();
-    await _guardarSettingPos('tasa_cambio', tasa.toStringAsFixed(4));
+    await _guardarSettingPos('tasa_cambio', tasa.toStringAsFixed(2));
     await _guardarSettingPos('tasa_cambio_actualizada_en', ahora);
   }
 

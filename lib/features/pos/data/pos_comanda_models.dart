@@ -171,16 +171,16 @@ String formatearBs(double monto) {
   return '${monto < 0 ? '-' : ''}$s,${decimales.toString().padLeft(2, '0')}';
 }
 
-/// Tasa con 4 decimales (port de `tasa_cambio.formatear_tasa`), ej: 835,9482.
+/// Tasa con 2 decimales, ej: 835,95.
 String formatearTasa(double tasa) {
   final t = tasa.abs();
   final entero = t.truncate();
-  final dec = ((t - entero) * 10000).round();
+  final dec = ((t - entero) * 100).round();
   final s = entero.toString().replaceAllMapped(
         RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
         (m) => '${m[1]}.',
       );
-  return '${tasa < 0 ? '-' : ''}$s,${dec.toString().padLeft(4, '0')}';
+  return '${tasa < 0 ? '-' : ''}$s,${dec.toString().padLeft(2, '0')}';
 }
 
 /// Resumen de una cuenta pendiente de Hostelería vinculada a una habitación.

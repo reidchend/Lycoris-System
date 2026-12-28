@@ -195,7 +195,7 @@ class _ConfigTasaTabState extends ConsumerState<ConfigTasaTab> {
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         decoration: const InputDecoration(
                           labelText: 'Tasa (Bs por \$)',
-                          hintText: 'ej: 835.9482',
+                          hintText: 'ej: 835.95',
                           border: OutlineInputBorder(),
                         ),
                       ),
