@@ -623,6 +623,7 @@ Ver tambien `PENDIENTES_PRODUCCION.md` para el estado de los DDL de produccion.
 
 ## Documentacion
 
+- [`docs/manual-uso-hosteleria.md`](docs/manual-uso-hosteleria.md) — **manual de uso paso a paso de Lycoris Hostelería** para principiantes.
 - `lib/` — codigo organizado por feature (core, features/...), siguiendo la estructura modular de `AGENTS.md`.
 - `supabase/schema.sql` — esquema base (idempotente). El directorio quedo con el nombre de la epoca de Supabase.
 - `supabase/schema_activos.sql` — categorias, tipos y unidades de activos.
