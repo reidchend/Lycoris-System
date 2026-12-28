@@ -359,6 +359,13 @@ class HostelCuentasPagos {
     var favorUsado = 0.0;
     final favoresAplicados = <Map<String, dynamic>>[];
     if (pago.usarSaldoFavor) {
+      if (huespedId == null) {
+        throw ArgumentError.value(
+          null,
+          'huespedId',
+          'Se requiere el id del huesped para usar saldo a favor',
+        );
+      }
       // El saldo a favor se consume preferentemente de la misma estancia
       // (reserva_id) para no mezclar movimientos de estancias distintas que
       // compartan titular (por ejemplo, dos check-in el mismo día en la misma
@@ -475,7 +482,7 @@ class HostelCuentasPagos {
     if (exceso > 0.005) {
       // El sobrante es un asiento de haber generado por este mismo pago.
       await tx.insert('hosteleria_cuentas', {
-        'huesped_id': huespedId,
+        'huesped_id': huesped,
         if (reserva != null) 'reserva_id': reserva,
         'tipo': CuentaTipo.favor,
         'descripcion': 'Saldo a favor · Pago $nombreMetodo · $ahora',
