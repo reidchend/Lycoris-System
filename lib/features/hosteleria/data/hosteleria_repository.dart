@@ -1010,6 +1010,66 @@ class HosteleriaRepository {
         );
       });
 
+  /// Crea una cuenta (deuda o a favor) asociada directamente a un grupo,
+  /// sin relacionarse con una reserva específica.
+  /// El [huespedId] suele ser el líder del grupo o el operador que la crea.
+  Future<void> crearCuentaGrupo({
+    required int grupoId,
+    required int huespedId,
+    required CuentaTipo tipo,
+    required double monto,
+    required String descripcion,
+  }) async {
+    final ahora = DateTime.now().toIso8601String();
+    await _db.transaction((tx) async {
+      await tx.insert('hosteleria_cuentas', {
+        'huesped_id': huespedId,
+        'reserva_id': null,
+        'grupo_id': grupoId,
+        'tipo': tipo == CuentaTipo.deuda ? 'deuda' : 'favor',
+        'descripcion': descripcion,
+        'monto': monto,
+        'monto_original': monto,
+        'monto_pendiente': tipo == CuentaTipo.favor ? monto : monto,
+        'estado': tipo == CuentaTipo.favor ? CuentaEstado.pendiente : CuentaEstado.pendiente,
+        'creado_en': ahora,
+      });
+    });
+  }
+
+  /// Obtiene el resumen de cuentas (deuda y a favor) de un grupo.
+  Future<Map<String, dynamic>> getResumenCuentaGrupo(int grupoId) async {
+    final deudas = await _db.executeSql(
+      'SELECT COALESCE(SUM(monto_pendiente), 0) AS total_deuda, '
+      'COALESCE(SUM(CASE WHEN estado = ''pendiente'', monto_pendiente, 0)) AS deuda_pendiente '
+      'FROM hosteleria_cuentas WHERE grupo_id = \$1 AND tipo = ''deuda''',
+      params: [grupoId],
+    );
+    final favor = await _db.executeSql(
+      'SELECT COALESCE(SUM(monto_pendiente), 0) AS total_favor, '
+      'COALESCE(SUM(CASE WHEN estado = ''pendiente'', monto_pendiente, 0)) AS favor_pendiente '
+      'FROM hosteleria_cuentas WHERE grupo_id = \$1 AND tipo = ''favor''',
+      params: [grupoId],
+    );
+    return {
+      'total_deuda': deudas.first['total_deuda'] as num,
+      'deuda_pendiente': deudas.first['deuda_pendiente'] as num,
+      'total_favor': favor.first['total_favor'] as num,
+      'favor_pendiente': favor.first['favor_pendiente'] as num,
+    };
+  }
+
+  /// Lista todas las cuentas (deuda y a favor) de un grupo, para su visualización.
+  Future<List<Map<String, dynamic>>> listarCuentasGrupo(int grupoId) async {
+    final filas = await _db.executeSql(
+      'SELECT id, huesped_id, descripcion, monto, monto_pendiente, '
+      'tipo, estado, creado_en '
+      'FROM hosteleria_cuentas WHERE grupo_id = \$1 ORDER BY creado_en DESC',
+      params: [grupoId],
+    );
+    return filas;
+  }
+
   /// Cambia una reserva/estancia a otra habitación.
   ///
   /// Valida que el destino exista, esté activo y que no tenga otra reserva
