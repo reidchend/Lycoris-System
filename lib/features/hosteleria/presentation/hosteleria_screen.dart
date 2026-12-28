@@ -197,25 +197,30 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
         final sesionFecha = sesion.sesionFecha ?? DateTime.now();
         if (reporteRepo != null) {
           // Obtener reservas del turno actual (desde apertura hasta cierre)
-          final fechaApertura = DateTime.tryParse(cierre.abiertaEn)?.toLocal() ?? DateTime.now();
-          final fechaCierre = DateTime.tryParse(cierre.cerradaEn)?.toLocal() ?? DateTime.now();
-          
+          final fechaApertura =
+              DateTime.tryParse(cierre.abiertaEn)?.toLocal() ?? DateTime.now();
+          final fechaCierre =
+              DateTime.tryParse(cierre.cerradaEn)?.toLocal() ?? DateTime.now();
+
           final huespedes = await reporteRepo.libroHuespedes(
-            desde: DateTime(fechaApertura.year, fechaApertura.month, fechaApertura.day, 
-                           fechaApertura.hour, fechaApertura.minute, 0),
-            hasta: DateTime(fechaCierre.year, fechaCierre.month, fechaCierre.day,
-                          fechaCierre.hour, fechaCierre.minute, 0),
+            desde: DateTime(fechaApertura.year, fechaApertura.month,
+                fechaApertura.day, fechaApertura.hour, fechaApertura.minute, 0),
+            hasta: DateTime(fechaCierre.year, fechaCierre.month,
+                fechaCierre.day, fechaCierre.hour, fechaCierre.minute, 0),
           );
-          
+
           // Si no hay huéspedes en el rango del turno, usar el rango del día
-          final listaHuespedes = huespedes.isEmpty 
+          final listaHuespedes = huespedes.isEmpty
               ? await reporteRepo.libroHuespedes(
-                  desde: DateTime(sesionFecha.year, sesionFecha.month, sesionFecha.day),
-                  hasta: DateTime(sesionFecha.year, sesionFecha.month, sesionFecha.day, 23, 59, 59),
+                  desde: DateTime(
+                      sesionFecha.year, sesionFecha.month, sesionFecha.day),
+                  hasta: DateTime(sesionFecha.year, sesionFecha.month,
+                      sesionFecha.day, 23, 59, 59),
                 )
               : huespedes;
-          
-          final textoLibro = hostelLibroHuespedesTexto(listaHuespedes, DateTime.now());
+
+          final textoLibro =
+              hostelLibroHuespedesTexto(listaHuespedes, DateTime.now());
           _avisarHosteleria((a) => a.enviarReporteDiario(textoLibro));
         }
       }
@@ -474,6 +479,7 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
           _moverReserva(context, ref, reserva, destino),
       deudaPorReserva: estado.deudaPorReserva,
       saldoAFavorPorReserva: estado.saldoAFavorPorReserva,
+      pagoReservaPorReserva: estado.pagoReservaPorReserva,
       habitacionesConConsumo:
           consumoPos.maybeWhen(data: (s) => s, orElse: () => const <int>{}),
     );

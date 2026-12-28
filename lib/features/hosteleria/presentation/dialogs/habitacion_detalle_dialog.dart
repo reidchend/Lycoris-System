@@ -3,12 +3,15 @@ import 'package:flutter/material.dart';
 import '../../../../core/models/hosteleria_models.dart';
 import '../../../../core/models/pos_models.dart';
 import '../../../../core/utils/formato_moneda.dart';
+import '../../data/hostel_cuentas_repository.dart';
 import '../../data/hostel_estancia_calculos.dart';
 import '../../data/hosteleria_repository.dart';
 import '../widgets/cuentas_estancia_card.dart';
 import '../widgets/habitacion_detalle_cards.dart';
 import '../widgets/observacion_estancia_card.dart';
 import '../widgets/personas_estancia_card.dart';
+import '../widgets/reserva_pago_resumen_card.dart';
+import 'abonar_reserva_dialog.dart';
 import 'asignar_grupo_dialog.dart';
 import 'checkin_reserva_dialog.dart';
 import 'dialogo_confirmacion.dart';
@@ -48,6 +51,83 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
   /// derecha del modal.
   bool _cuentasExpandidas = true;
 
+  ReservaPagoInfo? _infoPagoReserva;
+  double _favorDisponibleReserva = 0;
+  bool _cargandoPagoReserva = false;
+  String _errorPagoReserva = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _cargarPagoReserva();
+  }
+
+  Future<void> _cargarPagoReserva() async {
+    final r = widget.reserva;
+    if (r == null || r.estado != HostelReservaEstado.reservada) return;
+    setState(() {
+      _cargandoPagoReserva = true;
+      _errorPagoReserva = '';
+    });
+    try {
+      final info = await widget.repo.cuentas.infoPagoReserva(r.id);
+      final pendientes =
+          await widget.repo.cuentas.pendientesPorHuesped(r.huespedId);
+      final favor = pendientes
+          .where((c) => c.esFavor)
+          .fold<double>(0, (sum, c) => sum + c.saldoPendiente);
+      if (!mounted) return;
+      setState(() {
+        _infoPagoReserva = info;
+        _favorDisponibleReserva = favor;
+        _cargandoPagoReserva = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _cargandoPagoReserva = false;
+        _errorPagoReserva = 'No se pudo leer el pago de la reserva: $e';
+      });
+    }
+  }
+
+  Future<void> _abrirAbonoReserva() async {
+    final r = widget.reserva;
+    if (r == null) return;
+    final ok = await showAbonarReservaDialog(
+      context,
+      repo: widget.repo,
+      reserva: r,
+      habitacion: widget.habitacion,
+    );
+    if (ok && mounted) {
+      setState(() => _cambios = true);
+      await _cargarPagoReserva();
+    }
+  }
+
+  Future<void> _confirmarCancelarReserva() async {
+    final r = widget.reserva;
+    if (r == null) return;
+    final pagado = _infoPagoReserva?.pagado ?? 0;
+    final mensaje = pagado > 0.005
+        ? 'La reserva de la habitación ${widget.habitacion.numero} quedará '
+            'cancelada y se cerrarán sus cargos pendientes de habitación sin '
+            'deuda pendiente. Los ${formatoMoneda(pagado)} ya cobrados quedan '
+            'en el historial de pagos (no se devuelven automáticamente).'
+        : '¿Está seguro de que desea cancelar la reserva de la habitación '
+            '${widget.habitacion.numero}?';
+    final ok = await showDialogoConfirmacion(
+      context,
+      titulo: 'Confirmar cancelación de reserva',
+      mensaje: mensaje,
+      textoConfirmar: 'Sí, cancelar reserva',
+      colorConfirmar: Theme.of(context).colorScheme.error,
+    );
+    if (!mounted || !ok) return;
+    await _ejecutar(() => widget.repo.cancelarReserva(r.id));
+  }
+
   Future<void> _abrir(CheckinModo modo) async {
     setState(() => _cargando = true);
     final ok = await showCheckinReservaDialog(
@@ -73,7 +153,7 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
       setState(() => _cargando = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
+          content: SelectableText(
             e.toString().replaceFirst('Exception: ', ''),
           ),
         ),
@@ -237,6 +317,23 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
             onVerTitular: _verTitular,
             onAsignarGrupo: puedeAsignarGrupo ? _asignarGrupo : null,
           ),
+          if (r.estado == HostelReservaEstado.reservada) ...[
+            const SizedBox(height: 12),
+            ReservaPagoResumenCard(
+              info: _infoPagoReserva,
+              favorDisponible: _favorDisponibleReserva,
+              cargando: _cargandoPagoReserva,
+              onCobrar:
+                  _cargando || _cargandoPagoReserva ? null : _abrirAbonoReserva,
+            ),
+            if (_errorPagoReserva.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              SelectableText(
+                _errorPagoReserva,
+                style: TextStyle(color: scheme.error, fontSize: 12),
+              ),
+            ],
+          ],
           const SizedBox(height: 12),
           PersonasEstanciaCard(
             reserva: r,
@@ -420,22 +517,7 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
               icon: const Icon(Icons.undo, size: 18),
               label: const Text('Anular check-in'),
               style: TextButton.styleFrom(foregroundColor: scheme.error),
-              onPressed: _cargando
-                  ? null
-                  : () async {
-                      final ok = await showDialogoConfirmacion(
-                        context,
-                        titulo: 'Confirmar anulación de check-in',
-                        mensaje:
-                            '¿Está seguro de que desea anular el check-in de '
-                            'la habitación ${widget.habitacion.numero}? Se '
-                            'revertirán los cargos y pagos aplicados.',
-                        textoConfirmar: 'Sí, anular',
-                        colorConfirmar: scheme.error,
-                      );
-                      if (!mounted || !ok) return;
-                      await _anularCheckIn();
-                    },
+              onPressed: _cargando ? null : _anularCheckIn,
             ),
           ],
           if (r.estado == HostelReservaEstado.reservada)
@@ -443,9 +525,7 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
               icon: const Icon(Icons.cancel_outlined),
               label: const Text('Cancelar reserva'),
               style: TextButton.styleFrom(foregroundColor: scheme.error),
-              onPressed: _cargando
-                  ? null
-                  : () => _ejecutar(() => widget.repo.cancelarReserva(r.id)),
+              onPressed: _cargando ? null : _confirmarCancelarReserva,
             ),
         ],
       ],
@@ -493,9 +573,12 @@ class _AnularCheckInDialogState extends State<_AnularCheckInDialog> {
                       'reserva previa. Se revertirá el cargo de la habitación '
                       'y los pagos aplicados a ese cargo; la habitación '
                       'quedará libre.'
-                  : 'Se revertirá el cargo de la habitación y los pagos '
-                      'aplicados a ese cargo. La estancia volverá a estado '
-                      'reservada.',
+                  : 'Se revertirán los cobros hechos durante el check-in. '
+                      'Los anticipos pagados antes de ingresar se conservan: '
+                      'la estancia volverá a estado reservada y solo quedará '
+                      'pendiente la diferencia de habitación (si se cancela '
+                      'la reserva, los anticipos quedan en el historial de '
+                      'pagos y sin deuda pendiente).',
             ),
             if (!esDirecto) ...[
               const SizedBox(height: 12),

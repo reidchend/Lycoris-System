@@ -10,6 +10,9 @@ library;
 const int horaCorteSalida = 12;
 const int horaUmbralAnticipada = 6;
 
+/// Cargo fijo por colchón adicional en la estancia (o reserva) que lo solicita.
+const double costoColchonAdicional = 10.0;
+
 /// Resultado de aplicar la regla de salida a una hora de llegada.
 class CalculoSalidaEstancia {
   const CalculoSalidaEstancia({
@@ -105,5 +108,4 @@ int nochesEntre(DateTime entrada, DateTime salida) {
 DateTime salidaRenovada(DateTime salidaActual, int noches) =>
     anclarSalidaMediodia(salidaActual).add(Duration(days: noches));
 
-DateTime diaDe(DateTime fecha) =>
-    DateTime(fecha.year, fecha.month, fecha.day);
+DateTime diaDe(DateTime fecha) => DateTime(fecha.year, fecha.month, fecha.day);

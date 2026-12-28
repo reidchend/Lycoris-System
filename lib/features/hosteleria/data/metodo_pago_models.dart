@@ -196,8 +196,7 @@ class MetodoPago {
     // Los códigos del catálogo usan siempre los requisitos vigentes de la app;
     // así una BD anterior no oculta campos agregados después (la cédula del
     // emisor en Pago Móvil, por ejemplo).
-    final requisitosFinales =
-        catalogado(codigo)?.requisitos ?? requisitos;
+    final requisitosFinales = catalogado(codigo)?.requisitos ?? requisitos;
     return MetodoPago(
       codigo: codigo,
       nombre: (m['nombre'] as String?) ?? nombreDe(codigo),
@@ -246,6 +245,7 @@ class PagoCheckin {
     this.lineas = const [],
     this.sesionId,
     this.usuarioId,
+    this.notaOrigen,
   });
 
   final String metodo;
@@ -255,6 +255,10 @@ class PagoCheckin {
   /// la sesión activa ([HostelTurnoSesion]); permiten fijarlos en pruebas.
   final int? sesionId;
   final int? usuarioId;
+
+  /// Prefijo opcional que se antepone a `hosteleria_pagos.notas` para
+  /// identificar el origen del cobro (por ejemplo, anticipo de una reserva).
+  final String? notaOrigen;
 
   /// Aplica el saldo a favor de estancias anteriores al costo de esta.
   final bool usarSaldoFavor;

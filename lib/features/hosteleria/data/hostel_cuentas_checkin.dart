@@ -24,6 +24,8 @@ class HostelCuentasCheckin {
   /// - Pago exacto: deuda + pago del mismo monto => saldo 0.
   /// - Pago menor: deuda + pago parcial => diferencia como deuda.
   /// - Pago mayor: deuda + pago mayor => sobrante como saldo a favor.
+  /// - Si la reserva ya tenía un cargo de habitación por un anticipo ("dejar
+  ///   reserva paga"), se concilia contra lo ya aplicado en lugar de duplicarlo.
   ///
   /// Se llama dentro de la transacción que ocupa la reserva.
   Future<void> registrarCobroCheckIn({
@@ -35,6 +37,7 @@ class HostelCuentasCheckin {
     int? bloqueHoras,
     int noches = 1,
     double cargoAnticipada = 0,
+    double cargoColchon = 0,
     PagoCheckin? pago,
   }) async {
     final filas = await tx.executeSql(
@@ -57,83 +60,147 @@ class HostelCuentasCheckin {
     final numero = filas.first['numero'] ?? '';
     final esHoras = modalidad == ModalidadEstancia.horas;
     final nochesCobradas = esHoras ? 1 : (noches < 1 ? 1 : noches);
-    // Noche: costo por noche * noches. OP: costo fijo por bloque OP (configurado en tipo).
+    // Noche: costo por noche * noches + colchón. OP: tarifa fija por bloque OP + colchón.
     final costoUnitario = esHoras ? costoHoras : costoNoche;
-    final costo = costoUnitario * (esHoras ? 1 : nochesCobradas);
+    final costo = costoUnitario * (esHoras ? 1 : nochesCobradas) + cargoColchon;
     final detalle = esHoras
         ? 'OP ${bloqueHoras ?? 3} h'
         : nochesCobradas > 1
             ? '$nochesCobradas noches'
             : 'Noche';
     final base = 'Habitación $numero · $detalle';
+    final ahora = DateTime.now().toIso8601String();
 
-    final deudaDescripcion =
-        pago == null ? '$base · Pendiente por cancelar' : base;
     final deudaExistente = await tx.executeSql(
-      'SELECT id FROM hosteleria_cuentas '
+      'SELECT id, pagado_en FROM hosteleria_cuentas '
       "WHERE reserva_id = \$1 AND tipo = 'deuda' "
-      "AND descripcion LIKE 'Habitación %' LIMIT 1",
+      "AND descripcion LIKE 'Habitación %' ORDER BY id LIMIT 1",
       params: [reservaId],
     );
     int? idDeudaHabitacion;
     if (deudaExistente.isNotEmpty) {
-      idDeudaHabitacion = deudaExistente.first['id'] as int;
-    }
-    if (deudaExistente.isEmpty && costo > 0) {
+      final id = deudaExistente.first['id'] as int;
+      idDeudaHabitacion = id;
+      final aplicado = await _aplicadoEnCuenta(tx, id);
+      var restante = costo - aplicado;
+      if (restante < 0) restante = 0.0;
+      final pagada = restante <= 0.005;
+      await tx.updateById('hosteleria_cuentas', id, {
+        'descripcion':
+            (pagada || pago != null) ? base : '$base · Pendiente por cancelar',
+        'monto': restante,
+        'monto_original': costo,
+        'monto_pendiente': restante,
+        'estado': pagada ? CuentaEstado.pagada : CuentaEstado.pendiente,
+        'pagado_en':
+            pagada ? (deudaExistente.first['pagado_en'] ?? ahora) : null,
+      });
+      // Si bajó el costo (por ejemplo quitaron el colchón) y el anticipo ya
+      // cubría de más, el sobrante queda visible como saldo a favor del cliente.
+      await _conciliarExcesoAnticipo(
+        tx,
+        reservaId: reservaId,
+        huespedId: huespedId,
+        cuentaId: id,
+        exceso: aplicado - costo,
+        numero: '$numero',
+        ahora: ahora,
+      );
+    } else if (costo > 0) {
       idDeudaHabitacion = await tx.insert('hosteleria_cuentas', {
         'huesped_id': huespedId,
         'reserva_id': reservaId,
         'tipo': CuentaTipo.deuda,
-        'descripcion': deudaDescripcion,
+        'descripcion': pago == null ? '$base · Pendiente por cancelar' : base,
         'monto': costo,
         'monto_original': costo,
         'monto_pendiente': costo,
         'estado': CuentaEstado.pendiente,
-        'creado_en': DateTime.now().toIso8601String(),
+        'creado_en': ahora,
       });
     }
 
     // La entrada anticipada se cobra una sola vez al ingresar, como asiento
     // independiente para que los reportes de ingresos puedan conciliarla.
     int? idDeudaAnticipada;
+    final baseAnticipada = 'Entrada anticipada Habitación $numero';
+    final anticipadaExistente = await tx.executeSql(
+      'SELECT id, pagado_en FROM hosteleria_cuentas '
+      "WHERE reserva_id = \$1 AND tipo = 'deuda' "
+      "AND descripcion LIKE 'Entrada anticipada %' ORDER BY id LIMIT 1",
+      params: [reservaId],
+    );
     if (cargoAnticipada > 0.005) {
-      final baseAnticipada = 'Entrada anticipada Habitación $numero';
-      final descripcionAnticipada = pago == null
-          ? '$baseAnticipada · Pendiente por cancelar'
-          : baseAnticipada;
-      final anticipadaExistente = await tx.executeSql(
-        'SELECT id FROM hosteleria_cuentas '
-        "WHERE reserva_id = \$1 AND tipo = 'deuda' "
-        "AND descripcion LIKE 'Entrada anticipada %' LIMIT 1",
-        params: [reservaId],
-      );
+      int? idAnt;
+      var aplicadoAnt = 0.0;
       if (anticipadaExistente.isNotEmpty) {
-        idDeudaAnticipada = anticipadaExistente.first['id'] as int;
+        idAnt = anticipadaExistente.first['id'] as int;
+        aplicadoAnt = await _aplicadoEnCuenta(tx, idAnt);
+      }
+      var restanteAnt = cargoAnticipada - aplicadoAnt;
+      if (restanteAnt < 0) restanteAnt = 0.0;
+      final pagadaAnt = restanteAnt <= 0.005;
+      final descAnt = (pagadaAnt || pago != null)
+          ? baseAnticipada
+          : '$baseAnticipada · Pendiente por cancelar';
+      if (idAnt != null) {
+        idDeudaAnticipada = idAnt;
+        await tx.updateById('hosteleria_cuentas', idAnt, {
+          'descripcion': descAnt,
+          'monto': restanteAnt,
+          'monto_original': cargoAnticipada,
+          'monto_pendiente': restanteAnt,
+          'estado': pagadaAnt ? CuentaEstado.pagada : CuentaEstado.pendiente,
+          'pagado_en': pagadaAnt
+              ? (anticipadaExistente.first['pagado_en'] ?? ahora)
+              : null,
+        });
       } else {
         idDeudaAnticipada = await tx.insert('hosteleria_cuentas', {
           'huesped_id': huespedId,
           'reserva_id': reservaId,
           'tipo': CuentaTipo.deuda,
-          'descripcion': descripcionAnticipada,
-          'monto': cargoAnticipada,
+          'descripcion': descAnt,
+          'monto': restanteAnt,
           'monto_original': cargoAnticipada,
-          'monto_pendiente': cargoAnticipada,
-          'estado': CuentaEstado.pendiente,
-          'creado_en': DateTime.now().toIso8601String(),
+          'monto_pendiente': restanteAnt,
+          'estado': pagadaAnt ? CuentaEstado.pagada : CuentaEstado.pendiente,
+          'creado_en': ahora,
+          if (pagadaAnt) 'pagado_en': ahora,
+        });
+      }
+    } else if (anticipadaExistente.isNotEmpty) {
+      final idAnt = anticipadaExistente.first['id'] as int;
+      final aplicadoAnt = await _aplicadoEnCuenta(tx, idAnt);
+      if (aplicadoAnt <= 0.005) {
+        await tx.deleteById('hosteleria_cuentas', idAnt);
+      } else {
+        await tx.updateById('hosteleria_cuentas', idAnt, {
+          'descripcion': baseAnticipada,
+          'monto': 0.0,
+          'monto_original': aplicadoAnt,
+          'monto_pendiente': 0.0,
+          'estado': CuentaEstado.pagada,
+          'pagado_en': anticipadaExistente.first['pagado_en'] ?? ahora,
         });
       }
     }
 
     final cobro = pago;
-    if (cobro == null || (cobro.montoRecibido <= 0 && !cobro.usarSaldoFavor)) {
-      return;
-    }
+    if (cobro == null || !cobro.tienePago) return;
+
     // Idempotencia: un segundo check-in de la misma reserva no cobra dos veces.
-    final pagosPrevios = await tx.executeSql(
-      'SELECT id FROM hosteleria_pagos WHERE reserva_id = \$1 LIMIT 1',
+    // Los anticipos de la reserva NO bloquean el cobro de la diferencia al
+    // ingresar: solo bloquean los pagos hechos durante un check-in previo.
+    final pagosCheckinPrevios = await tx.executeSql(
+      'SELECT id FROM hosteleria_pagos '
+      'WHERE reserva_id = \$1 '
+      "AND (notas IS NULL OR notas NOT LIKE '$patronNotasAnticipoReserva') "
+      'LIMIT 1',
       params: [reservaId],
     );
-    if (pagosPrevios.isNotEmpty) return;
+    if (pagosCheckinPrevios.isNotEmpty) return;
+
     // Legacy: `pagarDeudasAnteriores` sin IDs significa "todas las pendientes".
     final todas = cobro.cuentaIds == null && cobro.pagarDeudasAnteriores;
     final ids = <int>{
@@ -141,6 +208,27 @@ class HostelCuentasCheckin {
       if (idDeudaHabitacion != null) idDeudaHabitacion,
       if (idDeudaAnticipada != null) idDeudaAnticipada,
     };
+    // Si la reserva ya quedó saldada con anticipos no se llama a `registrarPago`:
+    // sin deuda pendiente convertiría el monto sugerido en un saldo a favor
+    // fantasma (el dinero ya está en caja desde el anticipo).
+    final paramsPend = <dynamic>[huespedId];
+    var filtroIds = '';
+    if (!todas) {
+      if (ids.isEmpty) return;
+      filtroIds =
+          ' AND id IN (${List.generate(ids.length, (i) => '\$${i + 2}').join(', ')})';
+      paramsPend.addAll(ids);
+    }
+    final pendientes = await tx.executeSql(
+      'SELECT COALESCE(SUM(COALESCE(monto_pendiente, monto)), 0) AS total '
+      "FROM hosteleria_cuentas WHERE tipo = 'deuda' AND estado = 'pendiente' "
+      'AND huesped_id = \$1$filtroIds',
+      params: paramsPend,
+    );
+    final pendienteTotal =
+        (pendientes.first['total'] as num?)?.toDouble() ?? 0.0;
+    if (pendienteTotal <= 0.005) return;
+
     await _pagos.registrarPago(
       txExistente: tx,
       pago: cobro,
@@ -148,6 +236,65 @@ class HostelCuentasCheckin {
       huespedId: huespedId,
       reservaId: reservaId,
     );
+  }
+
+  Future<double> _aplicadoEnCuenta(HostelDbBackend tx, int cuentaId) async {
+    final rows = await tx.executeSql(
+      'SELECT COALESCE(SUM(monto), 0) AS aplicado '
+      'FROM hosteleria_pago_aplicaciones WHERE cuenta_id = \$1',
+      params: [cuentaId],
+    );
+    return (rows.first['aplicado'] as num?)?.toDouble() ?? 0.0;
+  }
+
+  Future<void> _conciliarExcesoAnticipo(
+    HostelDbBackend tx, {
+    required int reservaId,
+    required int huespedId,
+    required int cuentaId,
+    required double exceso,
+    required String numero,
+    required String ahora,
+  }) async {
+    final refAjuste = 'AJUSTE-CARGO-$cuentaId';
+    final existentes = await tx.executeSql(
+      "SELECT id FROM hosteleria_cuentas WHERE tipo = 'favor' "
+      'AND referencia = \$1 LIMIT 1',
+      params: [refAjuste],
+    );
+    if (existentes.isNotEmpty) {
+      final id = existentes.first['id'] as int;
+      final usos = await tx.executeSql(
+        'SELECT COALESCE(SUM(monto), 0) AS usado '
+        'FROM hosteleria_pago_aplicaciones WHERE cuenta_id = \$1',
+        params: [id],
+      );
+      final usado = (usos.first['usado'] as num?)?.toDouble() ?? 0.0;
+      var restante = exceso - usado;
+      if (restante < 0 || exceso <= 0.005) restante = 0.0;
+      final pagada = restante <= 0.005;
+      await tx.updateById('hosteleria_cuentas', id, {
+        'monto': restante,
+        'monto_pendiente': restante,
+        'monto_original': exceso < 0 ? 0.0 : exceso,
+        'estado': pagada ? CuentaEstado.pagada : CuentaEstado.pendiente,
+        'pagado_en': pagada ? ahora : null,
+      });
+      return;
+    }
+    if (exceso <= 0.005) return;
+    await tx.insert('hosteleria_cuentas', {
+      'huesped_id': huespedId,
+      'reserva_id': reservaId,
+      'tipo': CuentaTipo.favor,
+      'descripcion': 'Saldo a favor · Ajuste de cargo Habitación $numero',
+      'monto': exceso,
+      'monto_original': exceso,
+      'monto_pendiente': exceso,
+      'referencia': refAjuste,
+      'estado': CuentaEstado.pendiente,
+      'creado_en': ahora,
+    });
   }
 
   /// Compatibilidad con llamadas anteriores: cargo sin pago.
@@ -223,10 +370,17 @@ class HostelCuentasCheckin {
     required int huespedId,
     PagoCheckin? pago,
   }) async {
+    // No se trasladan deudas de otras reservas que siguen siendo futuras
+    // (`estado = 'reservada'`): esas deudas pertenecen a esa reserva y podrían
+    // ya estar siendo abonadas como anticipo. Sí se trasladan las de estancias
+    // anteriores y las cargadas sin reserva (`reserva_id IS NULL`).
     final filas = await tx.executeSql(
-      'SELECT id, tipo, descripcion, monto, creado_en FROM hosteleria_cuentas '
+      'SELECT id, reserva_id, tipo, descripcion, monto, monto_pendiente, creado_en '
+      'FROM hosteleria_cuentas '
       'WHERE huesped_id = \$1 AND estado = \'pendiente\' '
       'AND (reserva_id IS NULL OR reserva_id != \$2) '
+      'AND (reserva_id IS NULL OR reserva_id NOT IN '
+      '  (SELECT id FROM hosteleria_reservas WHERE estado = \'reservada\')) '
       'ORDER BY creado_en, id',
       params: [huespedId, reservaId],
     );
@@ -238,6 +392,7 @@ class HostelCuentasCheckin {
         'tipo': fila['tipo'],
         'descripcion': fila['descripcion'],
         'monto': fila['monto'],
+        'monto_pendiente': fila['monto_pendiente'],
         'estado': CuentaEstado.pendiente,
         'creado_en': fila['creado_en'],
       });

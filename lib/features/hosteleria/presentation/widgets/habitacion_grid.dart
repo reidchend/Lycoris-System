@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/models/hosteleria_models.dart';
 import '../../../../core/models/pos_models.dart';
+import '../../data/hostel_cuentas_repository.dart';
 import 'habitacion_estado.dart';
 import 'habitacion_tile.dart';
 
@@ -20,6 +21,7 @@ class HabitacionGrid extends StatefulWidget {
     this.onMoverReserva,
     this.deudaPorReserva = const {},
     this.saldoAFavorPorReserva = const {},
+    this.pagoReservaPorReserva = const {},
     this.habitacionesConConsumo = const <int>{},
   });
 
@@ -41,6 +43,9 @@ class HabitacionGrid extends StatefulWidget {
   /// Saldo a favor pendiente por reserva, para mostrar en la tarjeta de
   /// habitación de forma paralela a la deuda.
   final Map<int, double> saldoAFavorPorReserva;
+
+  /// Pagos anticipados por reserva, para el indicador "Reserva paga".
+  final Map<int, ReservaPagoInfo> pagoReservaPorReserva;
 
   /// IDs de habitaciones con una comanda POS abierta (huésped consumiendo en
   /// el restaurante). Se muestra un icono en la tarjeta.
@@ -98,6 +103,13 @@ class _HabitacionGridState extends State<HabitacionGrid> {
   }
 
   Widget _celda(BuildContext context, Habitacion hab, HostelReserva? reserva) {
+    final pagoInfo =
+        reserva == null ? null : widget.pagoReservaPorReserva[reserva.id];
+    final reservaPaga = reserva != null &&
+        reserva.estado == HostelReservaEstado.reservada &&
+        pagoInfo != null &&
+        pagoInfo.pagada &&
+        pagoInfo.pendiente <= 0.005;
     final tile = HabitacionTile(
       habitacion: hab,
       reserva: reserva,
@@ -108,6 +120,7 @@ class _HabitacionGridState extends State<HabitacionGrid> {
           reserva == null ? null : widget.deudaPorReserva[reserva.id],
       saldoAFavor:
           reserva == null ? null : widget.saldoAFavorPorReserva[reserva.id],
+      reservaPaga: reservaPaga,
       consumoPos: widget.habitacionesConConsumo.contains(hab.id),
     );
 

@@ -25,6 +25,22 @@ Map<String, dynamic> camposTurnoDePago({PagoCheckin? pago}) {
   };
 }
 
+/// Origen registrado en `hosteleria_pagos.notas` para los pagos/anticipos
+/// entregados al dejar la reserva (antes del check-in).
+///
+/// Permite distinguirlos de los cobros hechos al ingresar: al anular un
+/// check-in se conservan los anticipos y solo se revierten los pagos del
+/// check-in.
+const String notaOrigenAnticipoReserva = 'Anticipo reserva';
+
+/// Prefijo SQL `LIKE` que identifica los anticipos de reserva en `notas`.
+const String patronNotasAnticipoReserva = '$notaOrigenAnticipoReserva%';
+
+String _notasConOrigen(String notas, String? notaOrigen) {
+  final origen = notaOrigen?.trim() ?? '';
+  return origen.isEmpty ? notas : '$origen · $notas';
+}
+
 /// Notas narradas de una línea de pago (monto original, tasa Bs, requisitos).
 String notasDeLineaPago(LineaPago linea, {double favorUsado = 0}) {
   final partes = <String>[
@@ -186,6 +202,16 @@ class HostelCuentasPagos {
 
     Future<({double aplicado, double exceso, double favorUsado})> ejecutar(
         HostelDbBackend tx) async {
+      // Todo pago recibido mientras la reserva sigue `'reservada'` (antes del
+      // check-in) es un anticipo, venga del checkbox "dejar reserva paga" o
+      // del modal de pago de cuentas. Así al ingresar y al anular check-in se
+      // distingue sin ambigüedad de los cobros hechos durante el check-in.
+      final notaOrigenEfectivo = await _origenAnticipoSiReservaVigente(
+        tx,
+        notaOrigen: pago.notaOrigen,
+        reservaId: reservaId,
+        cuentaIds: cuentaIds,
+      );
       var aplicado = 0.0;
       var exceso = 0.0;
       var favorUsado = 0.0;
@@ -206,6 +232,9 @@ class HostelCuentasPagos {
             usarSaldoFavor: primera && pago.usarSaldoFavor,
             cuentaIds: pago.cuentaIds,
             pagarDeudasAnteriores: pago.pagarDeudasAnteriores,
+            sesionId: pago.sesionId,
+            usuarioId: pago.usuarioId,
+            notaOrigen: notaOrigenEfectivo,
           ),
           linea: linea,
           cuentaIds: cuentaIds,
@@ -231,6 +260,36 @@ class HostelCuentasPagos {
 
     if (txExistente != null) return ejecutar(txExistente);
     return _db.transaction(ejecutar);
+  }
+
+  Future<String?> _origenAnticipoSiReservaVigente(
+    HostelDbBackend tx, {
+    required String? notaOrigen,
+    required int? reservaId,
+    List<int>? cuentaIds,
+  }) async {
+    final actual = notaOrigen?.trim() ?? '';
+    if (actual.isNotEmpty) return actual;
+    int? resId = reservaId;
+    if (resId == null && cuentaIds != null && cuentaIds.isNotEmpty) {
+      final marcas =
+          List.generate(cuentaIds.length, (i) => '\$${i + 1}').join(', ');
+      final filasC = await tx.executeSql(
+        'SELECT reserva_id FROM hosteleria_cuentas '
+        'WHERE id IN ($marcas) AND reserva_id IS NOT NULL LIMIT 1',
+        params: cuentaIds,
+      );
+      if (filasC.isNotEmpty) resId = filasC.first['reserva_id'] as int?;
+    }
+    if (resId == null) return null;
+    final filasR = await tx.executeSql(
+      'SELECT estado FROM hosteleria_reservas WHERE id = \$1 LIMIT 1',
+      params: [resId],
+    );
+    if (filasR.isNotEmpty && filasR.first['estado'] == 'reservada') {
+      return notaOrigenAnticipoReserva;
+    }
+    return null;
   }
 
   /// Registra una sola línea de pago. Puede ser la única (compatibilidad) o
@@ -348,7 +407,10 @@ class HostelCuentasPagos {
       'monto_favor': favorUsado,
       'referencia': 'Pago # temporal',
       'creado_en': ahora,
-      'notas': notasDeLineaPago(linea, favorUsado: favorUsado),
+      'notas': _notasConOrigen(
+        notasDeLineaPago(linea, favorUsado: favorUsado),
+        pago.notaOrigen,
+      ),
     });
     final referencia = 'PAGO-$pagoId · $nombreMetodo · $ahora';
     await tx.updateById('hosteleria_pagos', pagoId, {'referencia': referencia});
@@ -449,7 +511,7 @@ class HostelCuentasPagos {
       'monto_favor': 0,
       'referencia': 'Pago # temporal',
       'creado_en': ahora,
-      'notas': notasDeLineaPago(linea),
+      'notas': _notasConOrigen(notasDeLineaPago(linea), pago.notaOrigen),
     });
     final referencia = 'PAGO-$pagoId · $nombreMetodo · $ahora';
     await tx.updateById('hosteleria_pagos', pagoId, {'referencia': referencia});

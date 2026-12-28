@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/models/hosteleria_models.dart';
 import '../../../../core/models/pos_models.dart';
+import '../../../../core/utils/formato_moneda.dart';
 import '../../data/cuenta_models.dart';
+import '../../data/hostel_cuentas_repository.dart';
 import '../../data/hostel_estancia_calculos.dart';
 import '../../data/hosteleria_repository.dart';
 import '../../data/metodo_pago_models.dart';
@@ -14,6 +16,7 @@ import '../widgets/checkin_estadia_seccion.dart';
 import '../widgets/checkin_pago_paso.dart';
 import '../widgets/checkin_seccion_ui.dart';
 import '../widgets/huesped_form.dart';
+import '../widgets/reserva_pago_anticipado_seccion.dart';
 import 'acompanante_dialog.dart';
 import 'aviso_reserva_futura_dialog.dart';
 import 'grupo_form_dialog.dart';
@@ -164,6 +167,17 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
   String _tasaActualizadaEn = '';
   double _costoHabitacion = 0;
 
+  /// Estado de pago previo de una reserva existente (anticipos entregados).
+  ReservaPagoInfo? _infoPagoReserva;
+
+  /// Selección del checkbox "Dejar reserva paga" al crear una reserva nueva.
+  AnticipoReservaSeleccion _anticipoReserva = const AnticipoReservaSeleccion(
+    activo: false,
+    lineas: [],
+    usarSaldoFavor: false,
+    favorDisponible: 0,
+  );
+
   /// Saldos pendientes de estancias anteriores del titular.
   List<CuentaItem> _pendientesAnteriores = const [];
   bool _usarSaldoFavor = false;
@@ -217,13 +231,37 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
       .where((c) => c.esFavor)
       .fold(0.0, (sum, c) => sum + c.saldoPendiente);
 
-  /// Costo de la estancia más las deudas anteriores seleccionadas.
-  double get _montoBase {
-    final base = _modalidad == ModalidadEstancia.noche
+  double get _baseHabitacion {
+    return _modalidad == ModalidadEstancia.noche
         ? _costoHabitacion * (_noches < 1 ? 1 : _noches)
         : _costoHabitacion;
-    return base + _cargoAnticipada + _deudaAnterior +
-        (_colchonAdicional ? 10.0 : 0.0);
+  }
+
+  double get _colchonMonto => _colchonAdicional ? costoColchonAdicional : 0.0;
+
+  double get _costoHabitacionConColchon => _baseHabitacion + _colchonMonto;
+
+  double get _yaPagadoReservaBruto =>
+      widget.modo == CheckinModo.checkinDesdeReserva
+          ? (_infoPagoReserva?.pagado ?? 0.0)
+          : 0.0;
+
+  /// Lo que falta de habitación (+ colchón) después de descontar los anticipos.
+  double get _pendienteHabitacion {
+    final resto = _costoHabitacionConColchon - _yaPagadoReservaBruto;
+    return resto < 0 ? 0.0 : resto;
+  }
+
+  /// Porción del anticipo que realmente cubre el costo actual de habitación
+  /// (por ejemplo si quitó el colchón, el exceso queda a favor y aquí solo se
+  /// descuenta lo que cubre la estancia).
+  double get _yaPagadoAplicado =>
+      _costoHabitacionConColchon - _pendienteHabitacion;
+
+  /// Costo pendiente de habitación (descontando anticipos) + entrada
+  /// anticipada + deudas anteriores seleccionadas.
+  double get _montoBase {
+    return _pendienteHabitacion + _cargoAnticipada + _deudaAnterior;
   }
 
   /// Saldo a favor que se aplicará al cobro actual (sin pasarse del total).
@@ -238,12 +276,8 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
     return total < 0 ? 0 : total;
   }
 
-  double get _costoEstanciaActual {
-    final base = _modalidad == ModalidadEstancia.noche
-        ? _costoHabitacion * (_noches < 1 ? 1 : _noches)
-        : _costoHabitacion;
-    return base + _cargoAnticipada;
-  }
+  double get _costoEstanciaActual =>
+      _costoHabitacionConColchon + _cargoAnticipada;
 
   int get _capacidad => _habitacion?.maxPersonas ?? 1;
   int get _personas => 1 + _acompanantes.length;
@@ -304,9 +338,15 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
           : r.salidaOperativa;
       _modalidad = r.modalidad;
       _bloqueHoras = r.bloqueHoras ?? 3;
+      _colchonAdicional = r.colchonAdicional;
       _entradaAnticipada = hacerCheckin ? true : r.entradaAnticipada;
       _excepcionAnticipada = hacerCheckin ? false : r.excepcionAnticipada;
       _noches = nochesEntre(_ingreso, _salida);
+      try {
+        _infoPagoReserva = await widget.repo.cuentas.infoPagoReserva(r.id);
+      } catch (_) {
+        _infoPagoReserva = null;
+      }
       try {
         var huesped = widget.titularExistente;
         huesped ??= await widget.repo.getHuespedById(r.huespedId);
@@ -333,7 +373,33 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
     _grupoId = r?.grupoId;
     if (!mounted) return;
     setState(() => _cargado = true);
+    // No bloquea la apertura del formulario. Solo hace falta desde el paso 1
+    // en "Nueva reserva", donde se sugiere el total para el anticipo; en
+    // check-in las tarifas se cargan en _siguiente() como siempre.
+    if (widget.modo == CheckinModo.reserva) {
+      _cargarCostoEstancia();
+    }
     _cargarGrupos();
+  }
+
+  /// Carga las tarifas vigentes de la habitación/modalidad seleccionada para
+  /// calcular desde el paso 1 el importe de la reserva (incluido el anticipo).
+  Future<void> _cargarCostoEstancia() async {
+    final habId = _habitacion?.id;
+    if (habId == null) return;
+    try {
+      final costo =
+          await widget.repo.costoPorHabitacion(habId, modalidad: _modalidad);
+      final costoAnticipada =
+          await widget.repo.costoAnticipadoPorHabitacion(habId);
+      if (!mounted || _habitacion?.id != habId) return;
+      setState(() {
+        _costoHabitacion = costo;
+        _costoAnticipada = costoAnticipada;
+      });
+    } catch (_) {
+      // Si la tarifa no se pudo leer se conserva la que hubiera.
+    }
   }
 
   Future<void> _cargarGrupos() async {
@@ -557,6 +623,16 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
               _titular.huespedId!,
               excluirReservaId: widget.reservaExistente?.id,
             );
+      var infoPago = _infoPagoReserva;
+      if (widget.modo == CheckinModo.checkinDesdeReserva &&
+          widget.reservaExistente != null) {
+        try {
+          infoPago = await widget.repo.cuentas
+              .infoPagoReserva(widget.reservaExistente!.id);
+        } catch (_) {
+          // Conserva la lectura previa si falla la recarga.
+        }
+      }
       if (!mounted) return;
       setState(() {
         _metodosPago = metodos.where((m) => m.activo).toList();
@@ -569,8 +645,10 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
         _costoHabitacion = costo;
         _costoAnticipada = costoAnticipada;
         _pendientesAnteriores = anteriores;
-        // El saldo a favor se aplica por defecto; se puede desmarcar.
-        _usarSaldoFavor = anteriores.any((c) => c.esFavor);
+        _infoPagoReserva = infoPago;
+        // El saldo a favor se aplica por defecto solo si queda algo por pagar.
+        _usarSaldoFavor =
+            anteriores.any((c) => c.esFavor) && _montoBase > 0.005;
         _deudasAnterioresSeleccionadas.clear();
         _cargandoPago = false;
         _paso = 2;
@@ -616,6 +694,14 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
       setState(() => _error = 'Primero guarde los datos del cliente.');
       return;
     }
+    if (_paso == 2 && _montoBase <= 0.005 && _totalLineas > 0.005) {
+      setState(() {
+        _error = 'La reserva ya está pagada y no hay saldo pendiente por '
+            'cobrar. Quite las líneas de cobro adicionales para finalizar sin '
+            'duplicar el pago (o seleccione deudas anteriores).';
+      });
+      return;
+    }
     PagoCheckin? pago;
     // En el paso 2 solo se registra el cobro si hay líneas o saldo a favor.
     // Sin ninguno de los dos, "Finalizar" deja la cuenta pendiente.
@@ -652,6 +738,25 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
       if (!mounted) return;
       setState(() => _error = 'No se pudo guardar la tasa: $e');
     }
+  }
+
+  /// Confirma "Nueva reserva" incluyendo el anticipo si marcó "Dejar reserva
+  /// paga". El cobro se guarda junto con la reserva en una sola transacción.
+  Future<void> _confirmarReserva() async {
+    PagoCheckin? pago;
+    if (_anticipoReserva.activo) {
+      pago = _anticipoReserva.construirPago(
+        notaOrigen: notaOrigenAnticipoReserva,
+      );
+      if (pago == null) {
+        setState(() {
+          _error = 'Para dejar la reserva paga agregue un cobro (o use saldo a '
+              'favor), o desmarque la opción "Dejar reserva paga".';
+        });
+        return;
+      }
+    }
+    await _confirmar(pago: pago);
   }
 
   Future<void> _confirmar({PagoCheckin? pago}) async {
@@ -806,6 +911,8 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
                     }),
                     onUsarSaldoFavorChanged: (v) =>
                         setState(() => _usarSaldoFavor = v),
+                    yaPagadoEstancia: _yaPagadoAplicado,
+                    cargoColchon: _colchonMonto,
                   )
                 : SingleChildScrollView(
                     child: Column(
@@ -893,16 +1000,14 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
                                           children: [
                                             Checkbox(
                                               value: _colchonAdicional,
-                                              onChanged: (v) =>
-                                                  setState(() =>
-                                                      _colchonAdicional =
-                                                          v ?? false),
+                                              onChanged: (v) => setState(() =>
+                                                  _colchonAdicional =
+                                                      v ?? false),
                                             ),
                                             const SizedBox(width: 8),
                                             Expanded(
                                               child: Column(
-                                                mainAxisSize:
-                                                    MainAxisSize.min,
+                                                mainAxisSize: MainAxisSize.min,
                                                 crossAxisAlignment:
                                                     CrossAxisAlignment.start,
                                                 children: [
@@ -913,9 +1018,9 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
                                                     ),
                                                   ),
                                                   const SizedBox(width: 8),
-                                                  const Text(
-                                                    '+ \$10',
-                                                    style: TextStyle(
+                                                  Text(
+                                                    '+ ${formatoMoneda(costoColchonAdicional)}',
+                                                    style: const TextStyle(
                                                       fontSize: 11,
                                                       color: Colors.grey,
                                                     ),
@@ -948,19 +1053,24 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
                                       modalidad: _modalidad,
                                       bloqueHoras: _bloqueHoras,
                                       noches: _noches,
-                                      onHabitacionChanged: (id) => setState(
-                                          () => _habitacion = widget
-                                              .habitaciones
-                                              .firstWhere((h) => h.id == id)),
+                                      onHabitacionChanged: (id) {
+                                        setState(() => _habitacion = widget
+                                            .habitaciones
+                                            .firstWhere((h) => h.id == id));
+                                        _cargarCostoEstancia();
+                                      },
                                       onGrupoChanged: (id) =>
                                           setState(() => _grupoId = id),
                                       onNuevoGrupo: _nuevoGrupo,
-                                      onModalidadChanged: (m) => setState(() {
-                                        _modalidad = m;
-                                        if (m == ModalidadEstancia.noche) {
-                                          _syncSalidaDesdeNoches();
-                                        }
-                                      }),
+                                      onModalidadChanged: (m) {
+                                        setState(() {
+                                          _modalidad = m;
+                                          if (m == ModalidadEstancia.noche) {
+                                            _syncSalidaDesdeNoches();
+                                          }
+                                        });
+                                        _cargarCostoEstancia();
+                                      },
                                       onIngresoChanged: (d) => setState(() {
                                         _aplicarIngreso(d);
                                       }),
@@ -997,6 +1107,30 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
                               ),
                             ],
                           ),
+                          // Estado de pago de la reserva al ingresar desde
+                          // una reserva existente (con o sin anticipo).
+                          if (widget.modo == CheckinModo.checkinDesdeReserva &&
+                              _infoPagoReserva != null &&
+                              (_infoPagoReserva!.tieneAbono ||
+                                  _infoPagoReserva!.pagada)) ...[
+                            const SizedBox(height: 12),
+                            _BannerPagoReserva(
+                              info: _infoPagoReserva!,
+                              pendienteActual: _pendienteHabitacion,
+                            ),
+                          ],
+                          // Opción "Dejar reserva paga" al crear la reserva.
+                          if (widget.modo == CheckinModo.reserva) ...[
+                            const SizedBox(height: 12),
+                            ReservaPagoAnticipadoSeccion(
+                              repo: widget.repo,
+                              total: _costoHabitacionConColchon,
+                              titularId: _titular.huespedId,
+                              onChanged: (sel) => setState(() {
+                                _anticipoReserva = sel;
+                              }),
+                            ),
+                          ],
                           if (_error.isNotEmpty && !_errorCliente) ...[
                             const SizedBox(height: 12),
                             SelectableText(_error,
@@ -1022,7 +1156,7 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
             child: const Text('Cancelar'),
           ),
           FilledButton(
-            onPressed: bloqueado ? null : () => _confirmar(),
+            onPressed: bloqueado ? null : _confirmarReserva,
             child: Text(_guardando ? 'Guardando…' : _accion),
           ),
         ] else if (_paso == 1 && !_datosClienteGuardados) ...[
@@ -1054,6 +1188,89 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Aviso en el paso 1 de check-in desde reserva con el estado de anticipos.
+class _BannerPagoReserva extends StatelessWidget {
+  const _BannerPagoReserva({
+    required this.info,
+    required this.pendienteActual,
+  });
+
+  final ReservaPagoInfo info;
+  final double pendienteActual;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final saldada = info.pagada && pendienteActual <= 0.005;
+    final color = saldada ? Colors.green.shade700 : scheme.primary;
+    final fondo = saldada
+        ? Colors.green.withValues(alpha: 0.10)
+        : scheme.primaryContainer.withValues(alpha: 0.45);
+
+    final String titulo;
+    final String detalle;
+    if (saldada) {
+      titulo = 'Reserva paga';
+      detalle = 'El cliente ya pagó ${formatoMoneda(info.pagado)} de la '
+          'habitación. Al ingresar no se vuelve a cobrar.';
+    } else if (info.pagada && pendienteActual > 0.005) {
+      titulo = 'Reserva pagada · Hay diferencia por ajustes';
+      detalle = 'Abonó ${formatoMoneda(info.pagado)}. Por los cambios de '
+          'estancia queda por cobrar ${formatoMoneda(pendienteActual)} de '
+          'habitación.';
+    } else {
+      titulo = 'Abono en reserva: ${formatoMoneda(info.pagado)}';
+      detalle = pendienteActual > 0.005
+          ? 'Falta ${formatoMoneda(pendienteActual)} de habitación. Al '
+              'ingresar solo se cobra la diferencia.'
+          : 'El monto abonado cubre la habitación.';
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: fondo,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            saldada ? Icons.check_circle : Icons.payments_outlined,
+            color: color,
+            size: 22,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  titulo,
+                  style: TextStyle(
+                    color: color,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  detalle,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

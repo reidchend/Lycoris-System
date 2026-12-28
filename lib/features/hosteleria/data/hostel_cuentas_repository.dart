@@ -18,21 +18,27 @@ import 'hostel_cuentas_checkin.dart';
 import 'hostel_cuentas_pago_grupo.dart';
 import 'hostel_cuentas_pagos.dart';
 import 'hostel_cuentas_queries.dart';
+import 'hostel_cuentas_reserva.dart';
 import 'hostel_db_backend.dart';
 import 'hostel_tasa_cambio.dart';
 import 'metodo_pago_models.dart';
+
+export 'hostel_cuentas_pagos.dart' show notaOrigenAnticipoReserva;
+export 'hostel_cuentas_reserva.dart' show ReservaPagoInfo;
 
 class HostelCuentasRepository {
   HostelCuentasRepository(HostelDbBackend db)
       : _consultas = HostelCuentasQueries(db),
         _pagos = HostelCuentasPagos(db),
         _grupo = HostelCuentasPagoGrupo(db),
-        _tasa = HostelTasaCambio(db);
+        _tasa = HostelTasaCambio(db),
+        _reserva = HostelCuentasReserva(db);
 
   final HostelCuentasQueries _consultas;
   final HostelCuentasPagos _pagos;
   final HostelCuentasPagoGrupo _grupo;
   final HostelTasaCambio _tasa;
+  final HostelCuentasReserva _reserva;
   late final HostelCuentasCheckin _checkin = HostelCuentasCheckin(_pagos);
 
   // -------------------------------------------------------------------
@@ -51,8 +57,7 @@ class HostelCuentasRepository {
   Future<List<CuentaResumen>> resumenes({String? q}) =>
       _consultas.resumenes(q: q);
 
-  Future<CuentaResumen> resumen(int huespedId) =>
-      _consultas.resumen(huespedId);
+  Future<CuentaResumen> resumen(int huespedId) => _consultas.resumen(huespedId);
 
   /// Cuentas generadas dentro de una estancia, para el modal de habitación.
   Future<CuentaResumen> resumenPorReserva(int reservaId, int huespedId) =>
@@ -81,6 +86,15 @@ class HostelCuentasRepository {
   Future<Map<int, double>> saldoAFavorPorReserva() =>
       _consultas.saldoAFavorPorReserva();
 
+  /// Estado de pago (pagado / pendiente / reserva paga) de todas las reservas
+  /// que ya tienen cargo de habitación (por ejemplo por un anticipo).
+  Future<Map<int, ReservaPagoInfo>> estadoPagoReservas() =>
+      _reserva.estadoPagoReservas();
+
+  /// Estado de pago de una reserva puntual.
+  Future<ReservaPagoInfo> infoPagoReserva(int reservaId) =>
+      _reserva.infoPagoReserva(reservaId);
+
   /// Agrega una deuda o un saldo a favor escrito manualmente.
   Future<int> agregar({
     required int huespedId,
@@ -97,8 +111,7 @@ class HostelCuentasRepository {
         reservaId: reservaId,
       );
 
-  Future<void> marcarPagada(int cuentaId) =>
-      _consultas.marcarPagada(cuentaId);
+  Future<void> marcarPagada(int cuentaId) => _consultas.marcarPagada(cuentaId);
 
   /// Elimina físicamente una cuenta agregada manualmente.
   Future<void> eliminarCuentaManual(int cuentaId) =>
@@ -182,6 +195,7 @@ class HostelCuentasRepository {
     int? bloqueHoras,
     int noches = 1,
     double cargoAnticipada = 0,
+    double cargoColchon = 0,
     PagoCheckin? pago,
   }) =>
       _checkin.registrarCobroCheckIn(
@@ -193,6 +207,7 @@ class HostelCuentasRepository {
         bloqueHoras: bloqueHoras,
         noches: noches,
         cargoAnticipada: cargoAnticipada,
+        cargoColchon: cargoColchon,
         pago: pago,
       );
 
@@ -224,10 +239,8 @@ class HostelCuentasRepository {
   /// Tasa de cambio USD -> Bs (0 si no se configuró).
   Future<double> tasaCambio() => _tasa.tasaCambio();
 
-  Future<String> tasaCambioActualizadaEn() =>
-      _tasa.tasaCambioActualizadaEn();
+  Future<String> tasaCambioActualizadaEn() => _tasa.tasaCambioActualizadaEn();
 
   /// Guarda la tasa que se usará para mostrar/cobrar en bolívares.
-  Future<void> guardarTasaCambio(double tasa) =>
-      _tasa.guardarTasaCambio(tasa);
+  Future<void> guardarTasaCambio(double tasa) => _tasa.guardarTasaCambio(tasa);
 }

@@ -23,6 +23,7 @@ class HabitacionTile extends StatefulWidget {
     required this.onVerCuentas,
     this.deudaPendiente,
     this.saldoAFavor,
+    this.reservaPaga = false,
     this.consumoPos = false,
   });
 
@@ -40,6 +41,9 @@ class HabitacionTile extends StatefulWidget {
   /// Saldo a favor pendiente del huésped de esta estancia, para mostrar en la
   /// tarjeta de forma paralela a la deuda.
   final double? saldoAFavor;
+
+  /// La reserva ya fue pagada por adelantado ("dejar reserva paga").
+  final bool reservaPaga;
 
   /// Hay una comanda POS abierta para esta habitación: el huésped está
   /// consumiendo en el restaurante.
@@ -122,10 +126,9 @@ class _HabitacionTileState extends State<HabitacionTile> {
     );
     final color = visual.color;
     final restantes = visual.minutosRestantes;
-    final info =
-        [widget.habitacion.piso, widget.habitacion.tipo]
-            .whereType<String>()
-            .join(' · ');
+    final info = [widget.habitacion.piso, widget.habitacion.tipo]
+        .whereType<String>()
+        .join(' · ');
 
     final tieneDeuda = widget.deudaPendiente != null;
     final estadiaVencida = _estadiaVencida();
@@ -200,202 +203,239 @@ class _HabitacionTileState extends State<HabitacionTile> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                      // Número de la habitación (discreto; el color del borde
-                      // ya comunica el estado operativo).
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: catColor.withValues(alpha: 0.75),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              blurRadius: 6,
-                              color: catColor.withValues(alpha: 0.30),
-                              offset: const Offset(0, 2),
+                        // Número de la habitación (discreto; el color del borde
+                        // ya comunica el estado operativo).
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: catColor.withValues(alpha: 0.75),
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                blurRadius: 6,
+                                color: catColor.withValues(alpha: 0.30),
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            widget.habitacion.numero,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
                             ),
-                          ],
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          widget.habitacion.numero,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      // Nombre del huésped / estado libre: protagonista de la
-                      // tarjeta (el color del borde ya indica el estado).
-                      Tooltip(
-                        message: _ocupantesTooltip() ?? '',
-                        child: Text(
-                          _personasLabel(),
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: widget.reserva != null
-                                ? FontWeight.w700
-                                : FontWeight.w600,
-                            color: tinta,
+                        const SizedBox(height: 10),
+                        // Nombre del huésped / estado libre: protagonista de la
+                        // tarjeta (el color del borde ya indica el estado).
+                        Tooltip(
+                          message: _ocupantesTooltip() ?? '',
+                          child: Text(
+                            _personasLabel(),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: widget.reserva != null
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                              color: tinta,
+                            ),
                           ),
                         ),
-                      ),
-                      if (info.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          info.toUpperCase(),
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 9,
-                            color: tintaSuave,
+                        if (info.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            info.toUpperCase(),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 9,
+                              color: tintaSuave,
+                            ),
                           ),
-                        ),
-                      ],
-                      if (widget.deudaPendiente != null) ...[
-                        const SizedBox(height: 5),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.receipt_long_outlined,
-                                size: 12, color: scheme.error),
-                            const SizedBox(width: 3),
-                            Flexible(
-                              child: Text(
-                                formatoMoneda(widget.deudaPendiente!),
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.redAccent,
-                                ),
-                              ),
+                        ],
+                        if (widget.reservaPaga) ...[
+                          const SizedBox(height: 5),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.green.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                  color: Colors.green.withValues(alpha: 0.45)),
                             ),
-                          ],
-                        ),
-                      ],
-                      if (widget.saldoAFavor != null) ...[
-                        const SizedBox(height: 5),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.account_balance_wallet_outlined,
-                                size: 12, color: colorFavor),
-                            const SizedBox(width: 3),
-                            Flexible(
-                              child: Text(
-                                formatoMoneda(widget.saldoAFavor!),
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.green,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.check_circle,
+                                    size: 11, color: colorFavor),
+                                const SizedBox(width: 3),
+                                Flexible(
+                                  child: Text(
+                                    'Reserva paga',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: colorFavor,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ],
-                      if (_estadiaVencida()) ...[
-                        const SizedBox(height: 5),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.error_outline, size: 12,
-                                color: scheme.error),
-                            const SizedBox(width: 3),
-                            Flexible(
-                              child: Text(
-                                'Estadía vencida',
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: scheme.error,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ] else if (_esDiaDeSalida()) ...[
-                        const SizedBox(height: 5),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.logout, size: 12,
-                                color: appColor(context, 'info')),
-                            const SizedBox(width: 3),
-                            Flexible(
-                              child: Text(
-                                'Sale hoy',
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: appColor(context, 'info'),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                      if (widget.reserva?.colchonAdicional == true) ...[
-                        const SizedBox(height: 5),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.bed, size: 12,
-                                color: appColor(context, 'warning')),
-                            const SizedBox(width: 3),
-                            Flexible(
-                              child: Text(
-                                'Colchón adicional',
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: appColor(context, 'warning'),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                      if (restantes != null) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          restantes < 0 ? 'OP vencida' : 'OP · $restantes min',
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w600,
-                            color: restantes < 0 ? scheme.error : catColor,
                           ),
-                        ),
+                        ],
+                        if (widget.deudaPendiente != null) ...[
+                          const SizedBox(height: 5),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.receipt_long_outlined,
+                                  size: 12, color: scheme.error),
+                              const SizedBox(width: 3),
+                              Flexible(
+                                child: Text(
+                                  formatoMoneda(widget.deudaPendiente!),
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.redAccent,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (widget.saldoAFavor != null) ...[
+                          const SizedBox(height: 5),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.account_balance_wallet_outlined,
+                                  size: 12, color: colorFavor),
+                              const SizedBox(width: 3),
+                              Flexible(
+                                child: Text(
+                                  formatoMoneda(widget.saldoAFavor!),
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.green,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (_estadiaVencida()) ...[
+                          const SizedBox(height: 5),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.error_outline,
+                                  size: 12, color: scheme.error),
+                              const SizedBox(width: 3),
+                              Flexible(
+                                child: Text(
+                                  'Estadía vencida',
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: scheme.error,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ] else if (_esDiaDeSalida()) ...[
+                          const SizedBox(height: 5),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.logout,
+                                  size: 12, color: appColor(context, 'info')),
+                              const SizedBox(width: 3),
+                              Flexible(
+                                child: Text(
+                                  'Sale hoy',
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: appColor(context, 'info'),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (widget.reserva?.colchonAdicional == true) ...[
+                          const SizedBox(height: 5),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.bed,
+                                  size: 12,
+                                  color: appColor(context, 'warning')),
+                              const SizedBox(width: 3),
+                              Flexible(
+                                child: Text(
+                                  'Colchón adicional',
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: appColor(context, 'warning'),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (restantes != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            restantes < 0
+                                ? 'OP vencida'
+                                : 'OP · $restantes min',
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w600,
+                              color: restantes < 0 ? scheme.error : catColor,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
               // Franja inferior de borde a borde con el color del grupo:
               // nombre del cliente a la izquierda y etiqueta del grupo a la
               // derecha. Sin grupo no se muestra.
