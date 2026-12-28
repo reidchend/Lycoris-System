@@ -2,146 +2,154 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/utils/formato_moneda.dart';
+import '../../data/cuenta_models.dart';
 import '../../data/grupo_models.dart';
 import '../../data/hosteleria_providers.dart';
-import '../dialogs/grupo_detalle_dialog.dart';
 
 /// Tercera vista de Hostelería: grupos de habitaciones (empresas / eventos).
-class GruposPanel extends ConsumerWidget {
+class GruposPanel extends ConsumerStatefulWidget {
   const GruposPanel({super.key});
+
+  @override
+  ConsumerState<GruposPanel> createState() => _GruposPanelState();
+}
+
+class _GruposPanelState extends ConsumerState<GruposPanel> {
+  String q = '';
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final grupoAsync = ref.watch(hostelGruposResumenProvider);
-    final repo = ref.read(hosteleriaRepoProvider);
+    final repo = ref.watch(hosteleriaRepoProvider);
+    final grupoSeleccionadoId = ref.watch(grupoIdSeleccionadoProvider);
 
-    /// Muestra un diálogo para crear una cuenta manual (deuda o a favor) para el grupo.
-    Future<void> _mostrarDialogoCrearCuentaGrupo() async {
-      final result = await showDialog<
-          Map<String, dynamic>>(
-            context: context,
-            builder: (_) {
-              final TextEditingController montoCtrl = TextEditingController();
-              final TextEditingController descCtrl = TextEditingController();
-              CuentaTipo? _tipoSel = CuentaTipo.deuda;
-              return AlertDialog(
-                title: Text('Crear cuenta manual para el grupo'),
-                content: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+    Future<void> mostrarDialogoCrearCuentaGrupo() async {
+      final grupoId = grupoSeleccionadoId;
+      if (grupoId == 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Selecciona un grupo primero')),
+        );
+        return;
+      }
+
+      final result = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (_) {
+          final montoCtrl = TextEditingController();
+          final descCtrl = TextEditingController();
+          String tipoSel = CuentaTipo.deuda;
+          return AlertDialog(
+            title: const Text('Crear cuenta manual para el grupo'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SegmentedButton<String>(
+                    segments: const <ButtonSegment<String>>[
+                      ButtonSegment<String>(
+                        value: CuentaTipo.deuda,
+                        label: Text('Deuda'),
+                      ),
+                      ButtonSegment<String>(
+                        value: CuentaTipo.favor,
+                        label: Text('Saldo a favor'),
+                      ),
+                    ],
+                    selected: <String>{tipoSel},
+                    onSelectionChanged: (selected) {
+                      setState(() => tipoSel = selected.first);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: montoCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Monto',
+                      prefixIcon: Icon(Icons.money),
+                    ),
+                    keyboardType: TextInputType.numberWithOptions(decimal: true),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: descCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Descripción',
+                      hintText: 'Ej. Cargos adicionales, anticipo, etc.',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      /// Tipo de cuenta
-                      SegmentedButton<CuentaTipo>(
-                        segments: {
-                          CuentaTipo.deuda: const Text('Deuda'),
-                          CuentaTipo.favor: const Text('Saldo a favor'),
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Cancelar'),
+                      ),
+                      ElevatedButton(
+                        onPressed: () {
+                          final montoStr = montoCtrl.text.trim();
+                          final descStr = descCtrl.text.trim();
+                          if (montoStr.isEmpty ||
+                              double.tryParse(montoStr) == null) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Monto inválido')),
+                            );
+                            return;
+                          }
+                          final monto = double.parse(montoStr);
+                          Navigator.pop(context, {
+                            'favor': tipoSel == CuentaTipo.favor,
+                            'monto': monto,
+                            'descripcion': descStr,
+                            'confirmar': true,
+                          });
                         },
-                        selected: {CuentaTipo.deuda},
-                        onSelectionChanged: (selected) {
-                          // State managed via selected set
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      /// Monto
-                      TextField(
-                        controller: montoCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Monto',
-                          prefixIcon: Icon(Icons.money),
-                          keyboardType: TextInputType.numberWithOptions(decimal: true),
-                        ),
-                        keyboardType: TextInputType.numberWithOptions(decimal: true),
-                      ),
-                      const SizedBox(height: 8),
-                      /// Descripción
-                      TextField(
-                        controller: descCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Descripción',
-                          hintText: 'Ej. Cargos adicionales, anticipo, etc.',
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      /// Botones
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context),
-                            child: const Text('Cancelar'),
-                          ),
-                          ElevatedButton(
-                            onPressed: () {
-                              final montoStr = montoCtrl.text.trim();
-                              final descStr = descCtrl.text.trim();
-                              if (montoStr.isEmpty ||
-                                  double.tryParse(montoStr) == null) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Monto inválido')),
-                                );
-                                return;
-                              }
-                              final monto = double.parse(montoStr);
-                              // Determinar tipo de la selección actual
-                              final esFavor = CuentaTipo.favor ==
-                                  CuentaTipo.deuda; // Placeholder: usar lógica real
-                              Navigator.pop(context, {
-                                'favor': esFavor,
-                                'monto': monto,
-                                'descripcion': descStr,
-                                'confirmar': true,
-                              });
-                            },
-                            child: const Text('Crear'),
-                          ),
-                        ],
+                        child: const Text('Crear'),
                       ),
                     ],
                   ),
-                ),
+                ],
               ),
             ),
           );
-        if (result == null || !mounted) return;
-        final hasFavor = result['favor'] ?? false;
-        final monto = result['monto'] ?? 0.0;
-        final descripcion = result['descripcion'] ?? '';
+        },
+      );
 
-        if (!result['confirmar'] ?? false) return;
+      if (result == null || !mounted) return;
+      final hasFavor = result['favor'] ?? false;
+      final monto = result['monto'] ?? 0.0;
+      final descripcion = result['descripcion'] ?? '';
 
-        // Crear la cuenta en el repositorio
-        if (repo == null) {
-          if (!context.mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Base de datos no disponible')),
-          );
-          return;
-        }
+      if (!(result['confirmar'] ?? false)) return;
 
-        // Obtener el huespedId del líder del grupo
-        final liderId = ref.read(grupoLiderIdProvider) ?? 0;
-
-        await repo.crearCuentaGrupo(
-          grupoId: ref.read(grupoIdSeleccionadoProvider) ?? 0,
-          huespedId: liderId,
-          tipo: hasFavor ? CuentaTipo.favor : CuentaTipo.deuda,
-          monto: monto,
-          descripcion: descripcion,
-        );
-
+      if (repo == null) {
         if (!context.mounted) return;
-        ref.invalidate(hostelGruposResumenProvider);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-                '${hasFavor ? 'Saldo a favor' : 'Cuenta de deuda'} de $monto creado para el grupo'),
-          ),
+          const SnackBar(content: Text('Base de datos no disponible')),
         );
+        return;
       }
 
-    /// Indica qué grupo está seleccionado actualmente (para operations)
-    final grupoSeleccionadoId = ref.watch(grupoIdSeleccionadoProvider) ?? 0;
+      final liderId = ref.read(grupoLiderIdProvider);
+
+      await repo!.crearCuentaGrupo(
+        grupoId: grupoId,
+        huespedId: liderId,
+        tipo: hasFavor ? CuentaTipo.favor : CuentaTipo.deuda,
+        monto: monto,
+        descripcion: descripcion,
+      );
+
+      if (!context.mounted) return;
+      ref.invalidate(hostelGruposResumenProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+              '${hasFavor ? 'Saldo a favor' : 'Cuenta de deuda'} de $monto creado para el grupo'),
+        ),
+      );
+    }
 
     return Column(
       children: [
@@ -151,8 +159,7 @@ class GruposPanel extends ConsumerWidget {
             children: [
               Expanded(
                 child: TextField(
-                  controller: TextEditingController(),
-                  onChanged: (v) => setState(() {}),
+                  onChanged: (v) => setState(() => q = v),
                   decoration: const InputDecoration(
                     labelText: 'Buscar grupo o empresa',
                     prefixIcon: Icon(Icons.search),
@@ -163,7 +170,7 @@ class GruposPanel extends ConsumerWidget {
               ),
               const SizedBox(width: 12),
               FilledButton.icon(
-                onPressed: _mostrarDialogoCrearCuentaGrupo,
+                onPressed: mostrarDialogoCrearCuentaGrupo,
                 icon: const Icon(Icons.add),
                 label: const Text('Nuevo grupo'),
               ),
@@ -194,13 +201,24 @@ class GruposPanel extends ConsumerWidget {
               ),
             ),
             data: (lista) {
-              final grupoSel = lista
-                      .where((g) => g.id == grupoSeleccionadoId)
-                      .firstOrNull;
+              final grupoSel = lista.where((g) => g.grupo.id == grupoSeleccionadoId).firstOrNull;
+
+              final filtrados = grupoSeleccionadoId > 0
+                  ? [lista.firstWhere(
+                      (g) => g.grupo.id == grupoSeleccionadoId,
+                      orElse: () => lista.firstWhere((_) => false)!)]
+                  : lista;
+              final gruposFiltrados = q.isEmpty
+                  ? filtrados
+                  : filtrados
+                      .where((g) =>
+                          g.grupo.nombre
+                              .toLowerCase()
+                              .contains(q.toLowerCase()))
+                      .toList();
 
               return Column(
                 children: [
-                  // Tarjeta de grupo seleccionado si existe
                   if (grupoSel != null) ...[
                     Card(
                       margin: const EdgeInsets.only(bottom: 12),
@@ -223,45 +241,24 @@ class GruposPanel extends ConsumerWidget {
                                 Icon(
                                   Icons.money,
                                   size: 16,
-                                  color: hasFavorEnGrupo
-                                      ? scheme.primary
-                                      : scheme.onSurfaceVariant,
+                                  color: scheme.primary,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  'Saldo a favor: '
-                                      '${grupoSel.saldoFavorTotal ?? 0.00}
-                                      ${hasFavorEnGrupo ? '(disponible para todo el grupo)' : ''}',
+                                  'Deuda total: ${formatoMoneda(grupoSel.deudaTotal)}',
                                   style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: scheme.primary),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.arrow_downward,
-                                  size: 16,
-                                  color: scheme.error,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'Deuda total: ${grupoSel.deudaTotal ?? 0.00}',
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      color: scheme.error),
+                                      color: grupoSel.tieneDeuda ? scheme.error : scheme.primary),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 8),
                             Row(
-                              mainAxisAlignment: end,
+                              mainAxisAlignment: MainAxisAlignment.end,
                               children: [
                                 FilledButton(
-                                  onPressed: _mostrarDialogoCrearCuentaGrupo,
+                                  onPressed: mostrarDialogoCrearCuentaGrupo,
                                   child: const Text('Añadir saldo/cuenta'),
                                 ),
                               ],
@@ -269,68 +266,40 @@ class GruposPanel extends ConsumerWidget {
                           ],
                         ),
                       ),
-                  const SizedBox(height: 8),
-                  // Lista de grupos filtrados
-                  grupoAsync.when(
-                    loading: () => const Center(child: CircularProgressIndicator()),
-                    error: (e, _) => Center(
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (gruposFiltrados.isEmpty)
+                    Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.error_outline, size: 48, color: scheme.error),
-                          const SizedBox(height: 8),
-                          SelectableText('Error al cargar grupos: $e'),
+                          Icon(Icons.groups_2_outlined,
+                              size: 56, color: scheme.onSurfaceVariant),
+                          const SizedBox(height: 12),
+                          const Text('No hay grupos registrados'),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Cree un grupo para hospedar a varios empleados de una empresa.',
+                            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                          ),
                         ],
                       ),
-                    data: (lista) {
-                      final filtrados = grupoSeleccionadoId > 0
-                          ? [lista.firstWhere(
-                              (g) => g.id == grupoSeleccionadoId,
-                              orElse: () => lista.firstOrNull)] ??
-                          lista
-                      : lista;
-                      final gruposFiltrados = _q.isEmpty
-                          ? filtrados
-                          : filtrados
-                              .where((g) =>
-                                  g.grupo.nombre
-                                      .toLowerCase()
-                                      .contains(_q))
-                              .toList();
-                      if (gruposFiltrados.isEmpty) {
-                        return Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.groups_2_outlined,
-                                  size: 56, color: scheme.onSurfaceVariant),
-                              const SizedBox(height: 12),
-                              Text('No hay grupos registrados'),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Cree un grupo para hospedar a varios empleados de una empresa.',
-                                style:
-                                    TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-                              ),
-                            ],
-                          ),
-                        );
-                      }
-                      return ListView.builder(
+                    )
+                  else
+                    Expanded(
+                      child: ListView.builder(
                         padding: const EdgeInsets.all(16),
                         itemCount: gruposFiltrados.length,
                         itemBuilder: (context, i) => _GrupoCard(
                           resumen: gruposFiltrados[i],
                           onTap: () {
-                            ref
-                                .read(grupoIdSeleccionadoProvider)
-                                .value = gruposFiltrados[i].id;
-                            // No navigates, just selects for operations above
+                            ref.read(grupoIdSeleccionadoProvider.notifier).state =
+                                gruposFiltrados[i].grupo.id;
                           },
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    ),
                 ],
               );
             },
@@ -353,9 +322,9 @@ class _GrupoCard extends StatelessWidget {
     final grupo = resumen.grupo;
     final notas = (grupo.notas ?? '').trim();
     final lider = resumen.liderNombre;
-    final detalles = [
-      if (lider != null) 'Líder: $lider',
-      if (notas.isNotEmpty) notas,
+    final detalles = <Widget>[
+      if (lider != null) Text('Líder: $lider'),
+      if (notas.isNotEmpty) Text(notas),
     ];
 
     return Card(
@@ -394,7 +363,7 @@ class _GrupoCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 3),
-                    ...?detalles,
+                    ...detalles,
                   ],
                 ),
               ),

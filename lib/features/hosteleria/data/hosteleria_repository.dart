@@ -1016,7 +1016,7 @@ class HosteleriaRepository {
   Future<void> crearCuentaGrupo({
     required int grupoId,
     required int huespedId,
-    required CuentaTipo tipo,
+    required String tipo,
     required double monto,
     required String descripcion,
   }) async {
