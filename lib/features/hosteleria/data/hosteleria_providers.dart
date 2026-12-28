@@ -115,6 +115,14 @@ final hostelModoPruebasProvider = Provider<bool>((ref) {
   return backend is! PostgresDbBackend;
 });
 
+/// ID del grupo de habitaciones actualmente seleccionado en la UI.
+/// Se usa para operaciones grupales (ver saldos, crear cuentas, etc.).
+final grupoIdSeleccionadoProvider = StateProvider<int>((ref) => 0);
+
+/// ID del líder (huesped) del grupo seleccionado.
+/// Se usa al crear cuentas manuales asociadas al grupo.
+final grupoLiderIdProvider = StateProvider<int>((ref) => 0);
+
 /// Usuarios de recepción leídos desde SQLite local (modo pruebas sin Postgres).
 final hostelUsuariosSqliteProvider =
     FutureProvider.autoDispose<List<Usuario>>((ref) async {
