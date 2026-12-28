@@ -367,7 +367,7 @@ class HostelCuentasPagos {
       // huesped (saldo previo aplicado al check-in de una reserva nueva).
       final favores = await _favorPendientes(
         tx,
-        huespedId: filas.first['huesped_id'] as int,
+        huespedId: huespedId,
         reservaId: reservaId,
       );
       // El saldo a favor se suma al efectivo para cubrir la deuda completa,
@@ -475,7 +475,7 @@ class HostelCuentasPagos {
     if (exceso > 0.005) {
       // El sobrante es un asiento de haber generado por este mismo pago.
       await tx.insert('hosteleria_cuentas', {
-        'huesped_id': huesped,
+        'huesped_id': huespedId,
         if (reserva != null) 'reserva_id': reserva,
         'tipo': CuentaTipo.favor,
         'descripcion': 'Saldo a favor · Pago $nombreMetodo · $ahora',
