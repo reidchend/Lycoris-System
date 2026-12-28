@@ -280,10 +280,15 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
       return;
     }
     if (!context.mounted) return;
+    // Los activos tienen el campo `ubicacion` con formato "hab<N>" (ej. "hab02").
+    // El número de habitación de hostelería viene como "02", así que le agregamos
+    // el prefijo "hab" para que la coincidencia sea correcta.
+    final ubicacion = 'hab$numeroHabitacion';
     await showDialog<void>(
       context: context,
       builder: (_) => HabitacionActivosDialog(
         numeroHabitacion: numeroHabitacion,
+        ubicacion: ubicacion,
       ),
     );
   }

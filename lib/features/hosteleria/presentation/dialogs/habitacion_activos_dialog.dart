@@ -15,9 +15,11 @@ class HabitacionActivosDialog extends ConsumerWidget {
   const HabitacionActivosDialog({
     super.key,
     required this.numeroHabitacion,
+    this.ubicacion,
   });
 
   final String numeroHabitacion;
+  final String? ubicacion;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -37,7 +39,8 @@ class HabitacionActivosDialog extends ConsumerWidget {
       );
     }
 
-    final fut = repo.getActivosConFiltros(ubicacion: numeroHabitacion);
+    final filtroUbicacion = ubicacion ?? numeroHabitacion;
+    final fut = repo.getActivosConFiltros(ubicacion: filtroUbicacion);
 
     return AlertDialog(
       title: Text('Activos de la habitación $numeroHabitacion'),
