@@ -75,14 +75,25 @@ Future<bool> showCheckinReservaDialog(
         futuras = const [];
       }
       if (!context.mounted) return false;
-      if (futuras.isNotEmpty) {
+      
+      // Filtrar solo reservas para mañana (no para fechas futuras lejanas)
+      final hoy = DateTime.now();
+      final manana = DateTime(hoy.year, hoy.month, hoy.day + 1);
+      final reservasManana = futuras.where((r) {
+        final fechaIngreso = r.fechaIngreso;
+        return fechaIngreso.year == manana.year &&
+            fechaIngreso.month == manana.month &&
+            fechaIngreso.day == manana.day;
+      }).toList();
+      
+      if (reservasManana.isNotEmpty) {
         final numero = habitacion?.numero ??
             reservaExistente?.habitacionNumero ??
             '#$habitacionId';
         await showAvisoReservaFuturaDialog(
           context,
           habitacionNumero: numero,
-          reservas: futuras,
+          reservas: reservasManana,
         );
         if (!context.mounted) return false;
       }
