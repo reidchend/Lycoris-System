@@ -179,7 +179,7 @@ class ResumenGridBar extends StatelessWidget {
       _chip(
         id: 'ocupadas',
         color: colorOcupadas,
-        label: 'Ocupadas',
+        label: null,
         valor: '${r.ocupadas}',
         tooltip:
             'Total de habitaciones ocupadas (incluye OP por horas): ${r.ocupadas}',
@@ -187,21 +187,21 @@ class ResumenGridBar extends StatelessWidget {
       _chip(
         id: 'aseo',
         color: colorAseo,
-        label: 'Aseo',
+        label: null,
         valor: '${r.aseo}',
         tooltip: 'Total de habitaciones en aseo: ${r.aseo}',
       ),
       _chip(
         id: 'mantenimiento',
         color: colorMant,
-        label: 'Mantenimiento',
+        label: null,
         valor: '${r.mantenimiento}',
         tooltip: 'Total de habitaciones en mantenimiento: ${r.mantenimiento}',
       ),
       _chip(
         id: 'libres',
         color: scheme.primary,
-        label: 'Libres',
+        label: null,
         valor: '${r.libres}',
         tooltip:
             'Total de habitaciones libres / disponibles ahora: ${r.libres}',
@@ -212,7 +212,7 @@ class ResumenGridBar extends StatelessWidget {
       _chip(
         id: 'vendidas',
         color: colorVendidas,
-        label: 'Vendidas',
+        label: null,
         valor: '${r.vendidas}',
         tooltip: 'Total vendidas para hoy: ${r.vendidas} '
             '(${r.ocupadas} ocupadas + ${r.reservadasHoy} reservadas que cubren hoy)',
@@ -220,7 +220,7 @@ class ResumenGridBar extends StatelessWidget {
       _chip(
         id: 'reservas',
         color: colorReservas,
-        label: 'Reservas',
+        label: null,
         valor: '${r.reservasTotales}',
         tooltip: 'Total de reservas activas sin check-in: ${r.reservasTotales} '
             '(${r.reservadasHoy} cubren hoy)',
@@ -255,14 +255,16 @@ class ResumenGridBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.6)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          _filaChips(filaEstados),
-          const SizedBox(height: 4),
-          _filaChips(filaVendidasCuentas),
-        ],
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _filaChips(filaEstados),
+            const SizedBox(width: 12),
+            _filaChips(filaVendidasCuentas),
+          ],
+        ),
       ),
     );
   }
@@ -287,7 +289,7 @@ class ResumenGridBar extends StatelessWidget {
   Widget _chip({
     required String id,
     required Color color,
-    required String label,
+    required String? label,
     required String valor,
     required String tooltip,
     String? extra,
@@ -309,16 +311,18 @@ class ResumenGridBar extends StatelessWidget {
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 4),
-          Text(
-            label,
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: color,
+          if (label != null) ...[
+            Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
             ),
-          ),
-          const SizedBox(width: 4),
+            const SizedBox(width: 4),
+          ],
           Text(
             valor,
             key: ValueKey('resumen_valor_$id'),
