@@ -31,6 +31,7 @@ class HabitacionDetalleDialog extends StatefulWidget {
     this.onReservaCreada,
     this.onCheckinRealizado,
     this.onReservaPagadaCreada,
+    this.onRenovacionRealizada,
   });
 
   final Habitacion habitacion;
@@ -47,6 +48,9 @@ class HabitacionDetalleDialog extends StatefulWidget {
   /// pagada.
   final void Function(HostelReserva reserva, VentaHabitacionDatos datos)?
       onReservaPagadaCreada;
+
+  /// Aviso al grupo de habitaciones vendidas tras renovar una estancia.
+  final void Function(RenovacionEstanciaDatos datos)? onRenovacionRealizada;
 
   @override
   State<HabitacionDetalleDialog> createState() =>
@@ -310,6 +314,14 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
       }
       if (!mounted) return;
       Navigator.pop(context, true);
+      widget.onRenovacionRealizada?.call(RenovacionEstanciaDatos(
+        habitacionNumero: widget.habitacion.numero,
+        titularNombre: widget.reserva?.huespedNombre ?? '',
+        noches: resultado.noches,
+        costoNoche: widget.habitacion.costo ?? 0,
+        salidaAnterior: renovacion.fechaSalidaAnterior,
+        nuevaSalida: renovacion.reserva.fechaSalida,
+      ));
     } catch (e) {
       if (!mounted) return;
       setState(() => _cargando = false);

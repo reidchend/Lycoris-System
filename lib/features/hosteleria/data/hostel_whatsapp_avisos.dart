@@ -81,6 +81,10 @@ class HostelWhatsappAvisos {
   Future<bool> enviarReservaPagada(VentaHabitacionDatos datos) =>
       _wa.enviarHabitacionVendida(mensajeReservaPagada(datos));
 
+  /// Aviso de renovación de estancia al grupo de habitaciones vendidas.
+  Future<bool> enviarRenovacionEstancia(RenovacionEstanciaDatos datos) =>
+      _wa.enviarHabitacionVendida(mensajeRenovacionEstancia(datos));
+
   /// Saludo al abrir turno (grupo de Hostelería).
   Future<bool> enviarAperturaTurno({
     required DateTime apertura,

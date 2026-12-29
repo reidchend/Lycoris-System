@@ -204,3 +204,55 @@ String mensajeReservaPagada(VentaHabitacionDatos d) {
   }
   return sb.toString();
 }
+
+/// Datos para armar el aviso de renovación de estancia.
+class RenovacionEstanciaDatos {
+  const RenovacionEstanciaDatos({
+    required this.habitacionNumero,
+    required this.titularNombre,
+    required this.noches,
+    required this.costoNoche,
+    required this.salidaAnterior,
+    required this.nuevaSalida,
+  });
+
+  final String habitacionNumero;
+  final String titularNombre;
+  final int noches;
+  final double costoNoche;
+  final DateTime salidaAnterior;
+  final DateTime nuevaSalida;
+
+  double get costoTotal => costoNoche * noches;
+}
+
+String _fmtRenovacion(DateTime d) {
+  String p(int v) => v.toString().padLeft(2, '0');
+  return '${p(d.day)}/${p(d.month)}/${d.year}';
+}
+
+/// Aviso de renovación de estancia (grupo de habitaciones vendidas).
+///
+/// Ejemplo:
+/// ```
+/// 🏨 *RENOVACIÓN · HOSTELERÍA*
+/// 🚪 Habitación: 05
+/// 👤 Titular: Juan Pérez
+/// 📅 Salida anterior: 29/12/2026
+/// 📅 Nueva salida: 30/12/2026
+/// 🌙 +1 noche · 35$
+/// ```
+String mensajeRenovacionEstancia(RenovacionEstanciaDatos d) {
+  final sb = StringBuffer();
+  sb.writeln('🏨 *RENOVACIÓN · HOSTELERÍA*');
+  sb.writeln('🚪 Habitación: ${d.habitacionNumero}');
+  sb.writeln(
+      '👤 Titular: ${d.titularNombre.trim().isEmpty ? '—' : d.titularNombre}');
+  sb.writeln('📅 Salida anterior: ${_fmtRenovacion(d.salidaAnterior)}');
+  sb.writeln('📅 Nueva salida: ${_fmtRenovacion(d.nuevaSalida)}');
+  sb.writeln(
+      '🌙 +${d.noches} noche${d.noches > 1 ? 's' : ''} · ${fmtUsd(d.costoTotal)}\$');
+  sb.writeln('');
+  sb.writeln('_Lycoris Hostelería_');
+  return sb.toString();
+}

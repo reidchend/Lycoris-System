@@ -147,6 +147,8 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
             _avisarVendidos((a) => a.enviarCheckinVendido(datos)),
         onReservaPagadaCreada: (_, datos) =>
             _avisarVendidos((a) => a.enviarReservaPagada(datos)),
+        onRenovacionRealizada: (datos) =>
+            _avisarVendidos((a) => a.enviarRenovacionEstancia(datos)),
       ),
     );
     if (nueva == true) {
