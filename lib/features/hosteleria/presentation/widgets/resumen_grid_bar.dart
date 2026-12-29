@@ -168,13 +168,16 @@ class ResumenGridBar extends StatelessWidget {
         : scheme.onSurfaceVariant;
     final colorMant = scheme.onSurfaceVariant;
 
-    final filaEstados = <Widget>[
+    // Una sola fila compacta: el color identifica cada indicador y el nombre
+    // se muestra en el tooltip al pasar el cursor. Solo conservan etiqueta
+    // visible las cuentas pendientes y el saldo a favor.
+    final chips = <Widget>[
       _chip(
         id: 'total',
         color: scheme.onSurface,
-        label: 'Total',
+        label: null,
         valor: '${r.total}',
-        tooltip: 'Total de habitaciones activas: ${r.total}',
+        tooltip: 'Total: ${r.total} habitaciones activas',
       ),
       _chip(
         id: 'ocupadas',
@@ -182,47 +185,43 @@ class ResumenGridBar extends StatelessWidget {
         label: null,
         valor: '${r.ocupadas}',
         tooltip:
-            'Total de habitaciones ocupadas (incluye OP por horas): ${r.ocupadas}',
+            'Ocupadas: ${r.ocupadas} habitaciones (incluye OP por horas)',
       ),
       _chip(
         id: 'aseo',
         color: colorAseo,
         label: null,
         valor: '${r.aseo}',
-        tooltip: 'Total de habitaciones en aseo: ${r.aseo}',
+        tooltip: 'Aseo: ${r.aseo} habitaciones en limpieza',
       ),
       _chip(
         id: 'mantenimiento',
         color: colorMant,
         label: null,
         valor: '${r.mantenimiento}',
-        tooltip: 'Total de habitaciones en mantenimiento: ${r.mantenimiento}',
+        tooltip: 'Mantenimiento: ${r.mantenimiento} habitaciones',
       ),
       _chip(
         id: 'libres',
         color: scheme.primary,
         label: null,
         valor: '${r.libres}',
-        tooltip:
-            'Total de habitaciones libres / disponibles ahora: ${r.libres}',
+        tooltip: 'Libres: ${r.libres} habitaciones disponibles ahora',
       ),
-    ];
-
-    final filaVendidasCuentas = <Widget>[
       _chip(
         id: 'vendidas',
         color: colorVendidas,
         label: null,
         valor: '${r.vendidas}',
-        tooltip: 'Total vendidas para hoy: ${r.vendidas} '
-            '(${r.ocupadas} ocupadas + ${r.reservadasHoy} reservadas que cubren hoy)',
+        tooltip: 'Vendidas: ${r.vendidas} para hoy '
+            '(${r.ocupadas} ocupadas + ${r.reservadasHoy} reservadas hoy)',
       ),
       _chip(
         id: 'reservas',
         color: colorReservas,
         label: null,
         valor: '${r.reservasTotales}',
-        tooltip: 'Total de reservas activas sin check-in: ${r.reservasTotales} '
+        tooltip: 'Reservas: ${r.reservasTotales} activas sin check-in '
             '(${r.reservadasHoy} cubren hoy)',
       ),
       _chip(
@@ -241,7 +240,7 @@ class ResumenGridBar extends StatelessWidget {
         color: colorFavor,
         label: 'Saldo a favor',
         valor: formatoMoneda(r.montoAFavor),
-        tooltip: 'Saldo a favor disponible: ${formatoMoneda(r.montoAFavor)} en '
+        tooltip: 'Saldo a favor: ${formatoMoneda(r.montoAFavor)} disponible en '
             '${r.saldosAFavor} asientos de ${r.clientesConFavor} clientes'
             '${onVerCuentas != null ? ' · Clic para ver cuentas' : ''}',
         onTap: onVerCuentas,
@@ -255,33 +254,20 @@ class ResumenGridBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.6)),
       ),
+      // Un único scroll horizontal: se ve completa y centrada cuando cabe y,
+      // en ventanas muy angostas, se desplaza sin desbordar.
       child: SingleChildScrollView(
+        key: const ValueKey('resumen_scroll'),
         scrollDirection: Axis.horizontal,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _filaChips(filaEstados),
-            const SizedBox(width: 12),
-            _filaChips(filaVendidasCuentas),
+            for (var i = 0; i < chips.length; i++) ...[
+              if (i > 0) const SizedBox(width: 3),
+              chips[i],
+            ],
           ],
         ),
-      ),
-    );
-  }
-
-  /// Una fila de chips: se ve completa y centrada cuando cabe en el espacio
-  /// disponible y, si la ventana es muy angosta, se desplaza sin desbordar.
-  Widget _filaChips(List<Widget> chips) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < chips.length; i++) ...[
-            if (i > 0) const SizedBox(width: 4),
-            chips[i],
-          ],
-        ],
       ),
     );
   }
@@ -296,7 +282,7 @@ class ResumenGridBar extends StatelessWidget {
     VoidCallback? onTap,
   }) {
     final contenido = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.09),
         borderRadius: BorderRadius.circular(15),
@@ -306,11 +292,11 @@ class ResumenGridBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 7,
-            height: 7,
+            width: 6,
+            height: 6,
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 3),
           if (label != null) ...[
             Text(
               label,
@@ -321,7 +307,7 @@ class ResumenGridBar extends StatelessWidget {
                 color: color,
               ),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 3),
           ],
           Text(
             valor,
@@ -334,7 +320,7 @@ class ResumenGridBar extends StatelessWidget {
             ),
           ),
           if (extra != null) ...[
-            const SizedBox(width: 5),
+            const SizedBox(width: 4),
             Text(
               extra,
               key: ValueKey('resumen_extra_$id'),

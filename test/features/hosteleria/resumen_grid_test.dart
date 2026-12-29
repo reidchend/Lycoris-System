@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -449,6 +450,11 @@ void main() {
         findsNothing,
       );
 
+      // Solo cuentas pendientes y saldo a favor muestran etiqueta visible.
+      for (final label in ['Cuentas pend.', 'Saldo a favor']) {
+        expect(find.text(label), findsOneWidget,
+            reason: 'Debe verse la etiqueta $label');
+      }
       for (final label in [
         'Total',
         'Ocupadas',
@@ -457,14 +463,15 @@ void main() {
         'Libres',
         'Vendidas',
         'Reservas',
-        'Cuentas pend.',
-        'Saldo a favor',
       ]) {
-        expect(find.text(label), findsOneWidget,
-            reason: 'Falta etiqueta $label');
+        expect(find.text(label), findsNothing,
+            reason: 'No debe verse la etiqueta $label');
       }
 
-      // Todos los chips quedan dentro de la pantalla sin hacer scroll.
+      // Todos los chips quedan dentro de la pantalla, en UNA sola línea y
+      // sin quedar recortados por scroll.
+      final barRect = tester.getRect(find.byType(ResumenGridBar));
+      double? centroY;
       for (final id in [
         'total',
         'ocupadas',
@@ -477,8 +484,11 @@ void main() {
         'favor',
       ]) {
         final rect = tester.getRect(find.byKey(ValueKey('resumen_chip_$id')));
-        expect(rect.left, greaterThanOrEqualTo(0), reason: id);
-        expect(rect.right, lessThanOrEqualTo(1366), reason: id);
+        expect(rect.left, greaterThanOrEqualTo(barRect.left - 1), reason: id);
+        expect(rect.right, lessThanOrEqualTo(barRect.right + 1), reason: id);
+        centroY ??= rect.center.dy;
+        expect(rect.center.dy, closeTo(centroY, 1),
+            reason: '$id debe estar en la misma línea');
       }
 
       // Centrado dentro del espacio entre los botones de vista y Reservar.
@@ -610,7 +620,8 @@ void main() {
             reason: 'No está centrado en $vista');
 
         // Verificar que cada chip es completamente visible dentro de la
-        // barra (sin quedar recortado por scroll horizontal).
+        // barra (sin quedar recortado por scroll horizontal) y en una sola línea.
+        double? centroY;
         for (final id in [
           'total',
           'ocupadas',
@@ -624,13 +635,77 @@ void main() {
         ]) {
           final chipFinder = find.byKey(ValueKey('resumen_chip_$id'));
           final rect = tester.getRect(chipFinder);
-          final barRect = tester.getRect(find.byType(ResumenGridBar));
           expect(rect.left, greaterThanOrEqualTo(barRect.left - 1),
               reason: '$id izquierda fuera en $vista: $rect vs $barRect');
           expect(rect.right, lessThanOrEqualTo(barRect.right + 1),
               reason: '$id derecha fuera en $vista: $rect vs $barRect');
+          centroY ??= rect.center.dy;
+          expect(rect.center.dy, closeTo(centroY, 1),
+              reason: '$id fuera de la línea en $vista');
         }
       }
+    });
+
+    testWidgets('al pasar el cursor muestra el nombre de cada indicador',
+        (tester) async {
+      await montarEnFila(
+        tester,
+        anchoPantalla: 1366,
+        anchoIzq: 200,
+        anchoDer: 100,
+      );
+
+      // Cada chip tiene un Tooltip cuyo mensaje empieza con su nombre.
+      const nombres = {
+        'total': 'Total',
+        'ocupadas': 'Ocupadas',
+        'aseo': 'Aseo',
+        'mantenimiento': 'Mantenimiento',
+        'libres': 'Libres',
+        'vendidas': 'Vendidas',
+        'reservas': 'Reservas',
+        'cuentas': 'Cuentas pendientes',
+        'favor': 'Saldo a favor',
+      };
+      for (final entry in nombres.entries) {
+        final chip = find.byKey(ValueKey('resumen_chip_${entry.key}'));
+        final tooltipFinder = find.ancestor(
+          of: chip,
+          matching: find.byType(Tooltip),
+        );
+        expect(tooltipFinder, findsOneWidget, reason: entry.key);
+        final tooltip = tester.widget<Tooltip>(tooltipFinder);
+        expect(tooltip.message, isNotNull);
+        expect(tooltip.message!, startsWith('${entry.value}:'),
+            reason: 'Tooltip de ${entry.key}: ${tooltip.message}');
+      }
+
+      // Hover real con mouse sobre "Ocupadas" muestra el nombre en pantalla.
+      final gesto = await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+      );
+      await gesto.addPointer(location: const Offset(5, 5));
+      addTearDown(gesto.removePointer);
+      await tester.pump();
+      await gesto.moveTo(
+        tester.getCenter(find.byKey(const ValueKey('resumen_chip_ocupadas'))),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Ocupadas: 3', findRichText: true),
+        findsWidgets,
+      );
+
+      // Al pasar a "Libres" cambia el tooltip al nombre correspondiente.
+      await gesto.moveTo(
+        tester.getCenter(find.byKey(const ValueKey('resumen_chip_libres'))),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Libres: 3', findRichText: true),
+        findsWidgets,
+      );
+      expect(tester.takeException(), isNull);
     });
   });
 }
