@@ -314,6 +314,15 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
       }
       if (!mounted) return;
       Navigator.pop(context, true);
+      String? metodoPago;
+      if (pagado && resultado.cobrarAhora) {
+        try {
+          metodoPago =
+              await widget.repo.cuentas.ultimoMetodoPagoDeHuesped(r.huespedId);
+        } catch (_) {
+          metodoPago = null;
+        }
+      }
       widget.onRenovacionRealizada?.call(RenovacionEstanciaDatos(
         habitacionNumero: widget.habitacion.numero,
         titularNombre: widget.reserva?.huespedNombre ?? '',
@@ -322,6 +331,7 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
         salidaAnterior: renovacion.fechaSalidaAnterior,
         nuevaSalida: renovacion.reserva.fechaSalida,
         estaPagado: pagado,
+        metodoPago: metodoPago,
       ));
     } catch (e) {
       if (!mounted) return;

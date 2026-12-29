@@ -215,6 +215,7 @@ class RenovacionEstanciaDatos {
     required this.salidaAnterior,
     required this.nuevaSalida,
     required this.estaPagado,
+    this.metodoPago,
   });
 
   final String habitacionNumero;
@@ -224,6 +225,10 @@ class RenovacionEstanciaDatos {
   final DateTime salidaAnterior;
   final DateTime nuevaSalida;
   final bool estaPagado;
+
+  /// Código del método de pago (p. ej. `MetodoPago.pagoMovilBs`), solo cuando
+  /// `estaPagado` es true y se pagó en el momento de la renovación.
+  final String? metodoPago;
 
   double get costoTotal => costoNoche * noches;
 }
@@ -240,6 +245,7 @@ String _fmtRenovacion(DateTime d) {
 ///
 /// ```
 /// Hab05 35$ renovación 1 noche (29/12/2026 → 30/12/2026) PENDIENTE POR CANCELAR
+/// Hab05 35$ renovación 1 noche (29/12/2026 → 30/12/2026) cancelado · pago móvil
 /// ```
 String mensajeRenovacionEstancia(RenovacionEstanciaDatos d) {
   final sb = StringBuffer();
@@ -247,6 +253,10 @@ String mensajeRenovacionEstancia(RenovacionEstanciaDatos d) {
   sb.write('${fmtUsd(d.costoTotal)}\$ ');
   sb.write('renovación ${d.noches} noche${d.noches > 1 ? 's' : ''} ');
   sb.write('(${_fmtRenovacion(d.salidaAnterior)} → ${_fmtRenovacion(d.nuevaSalida)}) ');
-  sb.write(d.estaPagado ? 'cancelado' : 'PENDIENTE POR CANCELAR');
+  if (d.estaPagado && d.metodoPago != null) {
+    sb.write('cancelado · ${MetodoPago.nombreDe(d.metodoPago!)}');
+  } else {
+    sb.write('PENDIENTE POR CANCELAR');
+  }
   return sb.toString();
 }
