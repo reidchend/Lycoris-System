@@ -75,6 +75,20 @@ String fmtUsd(double v) {
   return s;
 }
 
+/// Extrae el monto de vuelto en dólares desde las notas del pago.
+///
+/// Las notas contienen algo como: `Vuelto: 45$ divisas caja chica`
+/// o `Vuelto: 20$ efectivo bolivares (18.000Bs) *caja chica* compra de divisa`.
+///
+/// Retorna el monto en USD (0 si no hay vuelto en divisas o no se encuentra).
+double montoVueltoDesdeNotas(String? notas) {
+  if (notas == null || notas.trim().isEmpty) return 0;
+  final m = RegExp(r'Vuelto:\s*([\d,.]+)\s*\$').firstMatch(notas);
+  if (m == null) return 0;
+  final texto = m.group(1)!.replaceAll('.', '').replaceAll(',', '.');
+  return double.tryParse(texto) ?? 0;
+}
+
 /// Formatea un monto en bolívares con punto de miles y coma decimal:
 /// 33251.69 → `33.251,69`; 3300 → `3.300`.
 String fmtBs(double v) {

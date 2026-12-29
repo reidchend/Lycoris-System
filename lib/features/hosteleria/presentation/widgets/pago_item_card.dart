@@ -3,6 +3,7 @@ import '../../../../core/utils/formato_hora.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formato_moneda.dart';
+import '../../data/vuelto_pago_models.dart';
 import '../../data/cuenta_models.dart';
 import '../../data/metodo_pago_models.dart';
 
@@ -68,6 +69,10 @@ class _PagoItemCardState extends State<PagoItemCard> {
       return sum + (despues ?? 0);
     });
     final saldoAFavor = pago.totalGenerado;
+    final vuelto = montoVueltoDesdeNotas(pago.notas);
+    final vueltoTexto = vuelto > 0.005 ? ' · Vuelto ${fmtUsd(vuelto)}\$' : '';
+    final saldoAFavorTexto =
+        saldoAFavor > 0.005 ? ' · A favor ${fmtUsd(saldoAFavor)}\$' : '';
     final saldoFinalColor = esDevolucion
         ? azul
         : (saldoDeudas > 0.005
@@ -124,6 +129,17 @@ class _PagoItemCardState extends State<PagoItemCard> {
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
                         color: esDevolucion ? azul : verde)),
+                if (!esDevolucion && (vuelto > 0.005 || saldoAFavor > 0.005))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      'Recibido ${formatoMoneda(pago.montoEfectivo)}$vueltoTexto$saldoAFavorTexto',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
               ],
             ),
             const SizedBox(height: 8),
@@ -146,6 +162,12 @@ class _PagoItemCardState extends State<PagoItemCard> {
                   valor: saldoFinalTexto,
                   color: saldoFinalColor,
                 ),
+                if (vuelto > 0.005)
+                  _ResumenChip(
+                    label: 'Vuelto entregado',
+                    valor: '${fmtUsd(vuelto)}\$',
+                    color: azul,
+                  ),
               ],
             ),
             if (!esDevolucion && pago.montoFavor > 0.005) ...[
