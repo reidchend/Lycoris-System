@@ -911,6 +911,12 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
         // Sin tarifa legible se conserva la que hubiera.
       }
     }
+    // Saldo a favor generado por este cobro: recibido - costo total - vuelto.
+    final totalRecibido = _totalLineas + _creditoFavor;
+    final costoTotal = base + _colchonMonto + _cargoAnticipada + _deudaAnterior;
+    final vueltoUsd = _vuelto?.divisasUsd ?? 0;
+    final saldoAFavorGenerado = totalRecibido - costoTotal - vueltoUsd;
+
     return VentaHabitacionDatos(
       habitacionNumero: _habitacion?.numero,
       tipoHabitacion: _habitacion?.tipo ?? '',
@@ -922,6 +928,7 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
       anticipoAplicado: _yaPagadoAplicado,
       lineas: _lineas,
       saldoAFavorUsado: _creditoFavor,
+      saldoAFavorGenerado: saldoAFavorGenerado > 0 ? saldoAFavorGenerado : 0,
       vuelto: _vueltoApliclicable ? _vuelto : null,
     );
   }

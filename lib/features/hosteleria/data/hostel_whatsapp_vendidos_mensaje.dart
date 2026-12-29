@@ -36,6 +36,7 @@ class VentaHabitacionDatos {
     this.anticipoAplicado = 0,
     this.lineas = const [],
     this.saldoAFavorUsado = 0,
+    this.saldoAFavorGenerado = 0,
     this.vuelto,
   });
 
@@ -51,7 +52,14 @@ class VentaHabitacionDatos {
   /// Porción del costo cubierta por anticipos de la reserva al hacer check-in.
   final double anticipoAplicado;
   final List<LineaPago> lineas;
+
+  /// Saldo a favor que el cliente YA TENÍA y usó para pagar este check-in.
   final double saldoAFavorUsado;
+
+  /// Saldo a favor que SE GENERÓ como resultado de este pago (monto recibido
+  /// mayor al costo de la estancia y al vuelto entregado).
+  final double saldoAFavorGenerado;
+
   final VueltoEntregado? vuelto;
 
   bool get _hayAdicionales =>
@@ -171,6 +179,9 @@ String mensajeCheckinVendido(VentaHabitacionDatos d) {
   final v = d.vuelto;
   if (v != null && v.tieneVuelto) {
     sb.write('\nSe entrego vuelto ${v.textoVuelto(marcar: true)}');
+  }
+  if (d.saldoAFavorGenerado > 0.005) {
+    sb.write('\nSaldo a favor: ${fmtUsd(d.saldoAFavorGenerado)}\$');
   }
   return sb.toString();
 }
