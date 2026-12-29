@@ -1,0 +1,192 @@
+/// Mensajes del grupo de "habitaciones vendidas" de WhatsApp.
+///
+/// Se envía uno por cada check-in y por cada reservación pagada (al crearse
+/// con anticipo o cuando un abono posterior completa el pago). El formato
+/// sigue los ejemplos acordados con la administración:
+///
+/// ```
+/// Hab20 35$ cancelado por pago móvil (33.251,69bs) Ref 1538 TLF 91
+/// Hab07 *OP* 15$ cancelado por punto de venta (14.250,73bs)
+/// Hab11 35$ PENDIENTE POR CANCELAR
+/// ```
+///
+/// El mensaje de reservación omite el número de habitación (puede cambiar al
+/// llegar el cliente) e incluye el tipo:
+///
+/// ```
+/// *Reservación*
+/// A nombre de Yusbelis Velázquez una habitación matrimonial 35$ cancelado
+/// por pago móvil (33.222,70bs) Ref 3147 TLF 93
+/// ```
+library;
+
+import 'metodo_pago_models.dart';
+import 'vuelto_pago_models.dart';
+
+/// Datos necesarios para armar el aviso de una habitación vendida.
+class VentaHabitacionDatos {
+  const VentaHabitacionDatos({
+    this.habitacionNumero,
+    this.tipoHabitacion = '',
+    this.titularNombre = '',
+    this.esOp = false,
+    this.costoHabitacion = 0,
+    this.entradaAnticipada = 0,
+    this.colchonAdicional = 0,
+    this.anticipoAplicado = 0,
+    this.lineas = const [],
+    this.saldoAFavorUsado = 0,
+    this.vuelto,
+  });
+
+  /// Número de la habitación. `null` en reservaciones (no se muestra).
+  final String? habitacionNumero;
+  final String tipoHabitacion;
+  final String titularNombre;
+  final bool esOp;
+  final double costoHabitacion;
+  final double entradaAnticipada;
+  final double colchonAdicional;
+
+  /// Porción del costo cubierta por anticipos de la reserva al hacer check-in.
+  final double anticipoAplicado;
+  final List<LineaPago> lineas;
+  final double saldoAFavorUsado;
+  final VueltoEntregado? vuelto;
+
+  bool get _hayAdicionales =>
+      entradaAnticipada > 0.005 || colchonAdicional > 0.005;
+
+  double get _total =>
+      costoHabitacion + entradaAnticipada + colchonAdicional;
+}
+
+/// Desglose de conceptos: `35$` o `40$ + entrada anticipada 5$ +
+/// colchón adicional 3$`.
+String _desglose(VentaHabitacionDatos d) {
+  final partes = <String>['${fmtUsd(d.costoHabitacion)}\$'];
+  if (d.entradaAnticipada > 0.005) {
+    partes.add('+ entrada anticipada ${fmtUsd(d.entradaAnticipada)}\$');
+  }
+  if (d.colchonAdicional > 0.005) {
+    partes.add('+ colchón adicional ${fmtUsd(d.colchonAdicional)}\$');
+  }
+  return partes.join(' ');
+}
+
+/// Descripción del pago: líneas de cobro, saldo a favor, anticipos o
+/// "PENDIENTE POR CANCELAR". Con varios métodos, solo el primero lleva el
+/// verbo "cancelado".
+String _pago(VentaHabitacionDatos d) {
+  final partes = <String>[];
+  if (d.saldoAFavorUsado > 0.005) {
+    partes.add(
+        'cancelado con saldo a favor (${fmtUsd(d.saldoAFavorUsado)}\$)');
+  }
+  if (d.anticipoAplicado > 0.005 && d.lineas.isEmpty) {
+    partes.add(
+        'cancelado con anticipo de reserva (${fmtUsd(d.anticipoAplicado)}\$)');
+  }
+  for (final linea in d.lineas) {
+    partes.add(_descripcionLinea(linea, conVerbo: partes.isEmpty));
+  }
+  if (partes.isEmpty) return 'PENDIENTE POR CANCELAR';
+  return partes.join(' + ');
+}
+
+/// Descripción de una línea de cobro con TODOS los datos capturados del
+/// método. [conVerbo] (primera parte del pago) antepone "cancelado por/con":
+/// `cancelado por pago móvil (33.251,69bs) Ref 1538`; encadenando varios
+/// pagos los siguientes quedan sin verbo: `+ pago móvil (…)`.
+String _descripcionLinea(LineaPago l, {required bool conVerbo}) {
+  final datos = _datosTexto(l);
+  final sufijo = datos.isEmpty ? '' : ' $datos';
+  if (l.metodo == MetodoPago.efectivo) {
+    final recibido = double.tryParse(l.datos['monto_recibido'] ?? '') ??
+        l.montoOriginal;
+    final verbo = conVerbo ? 'cancelado con ' : 'con ';
+    return '$verbo${fmtUsd(recibido)}\$ divisas$sufijo';
+  }
+  final nombre = _nombreMetodo(l.metodo);
+  final verbo = conVerbo ? 'cancelado por ' : '';
+  if (l.esBs) {
+    return '$verbo$nombre (${fmtBs(l.montoOriginal)}bs)$sufijo';
+  }
+  return '$verbo$nombre (${fmtUsd(l.montoUsd)}\$)$sufijo';
+}
+
+String _nombreMetodo(String codigo) => switch (codigo) {
+      MetodoPago.pagoMovilBs => 'pago móvil',
+      MetodoPago.puntoVentaBs => 'punto de venta',
+      MetodoPago.transferenciaBs => 'transferencia',
+      MetodoPago.efectivoBs => 'efectivo en bolívares',
+      MetodoPago.zelle => 'Zelle',
+      MetodoPago.binance => 'Binance',
+      _ => MetodoPago.nombreDe(codigo).toLowerCase(),
+    };
+
+/// Etiquetas cortas de los datos capturados, en orden fijo.
+const _ordenDatos = [
+  'referencia',
+  'telefono',
+  'cedula',
+  'banco',
+  'titular',
+  'correo',
+  'ultimos_digitos',
+];
+
+const _etiquetasDatos = <String, String>{
+  'referencia': 'Ref',
+  'telefono': 'TLF',
+  'cedula': 'CI',
+  'banco': 'Banco',
+  'titular': 'Titular',
+  'correo': 'Correo',
+  'ultimos_digitos': 'Tarjeta',
+};
+
+String _datosTexto(LineaPago l) {
+  final partes = <String>[];
+  for (final key in _ordenDatos) {
+    final valor = (l.datos[key] ?? '').trim();
+    if (valor.isEmpty) continue;
+    partes.add('${_etiquetasDatos[key]} $valor');
+  }
+  return partes.join(' ');
+}
+
+/// Aviso de check-in: habitación vendida.
+String mensajeCheckinVendido(VentaHabitacionDatos d) {
+  final sb = StringBuffer();
+  final prefijo =
+      d.habitacionNumero != null ? 'Hab${d.habitacionNumero}' : 'Habitación';
+  final op = d.esOp ? ' *OP*' : '';
+  sb.write('$prefijo$op ${_desglose(d)}');
+  if (d._hayAdicionales) {
+    sb.write('\nTOTAL A CANCELAR ${fmtUsd(d._total)}\$ ${_pago(d)}');
+  } else {
+    sb.write(' ${_pago(d)}');
+  }
+  final v = d.vuelto;
+  if (v != null && v.tieneVuelto) {
+    sb.write('\nSe entrego vuelto ${v.textoVuelto(marcar: true)}');
+  }
+  return sb.toString();
+}
+
+/// Aviso de reservación pagada (sin número de habitación: puede cambiar).
+String mensajeReservaPagada(VentaHabitacionDatos d) {
+  final sb = StringBuffer('*Reservación*\n');
+  final titular = d.titularNombre.trim();
+  final tipo = d.tipoHabitacion.trim();
+  final quien = titular.isEmpty ? '' : 'A nombre de $titular ';
+  final hab = tipo.isEmpty ? 'una habitación' : 'una habitación $tipo';
+  sb.write('$quien$hab ${_desglose(d)}');
+  if (d._hayAdicionales) {
+    sb.write('\nTOTAL A CANCELAR ${fmtUsd(d._total)}\$ ${_pago(d)}');
+  } else {
+    sb.write(' ${_pago(d)}');
+  }
+  return sb.toString();
+}

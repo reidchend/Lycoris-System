@@ -5,6 +5,7 @@ import '../../../core/models/pos_cierre_models.dart';
 import '../../whatsapp/data/whatsapp_providers.dart';
 import '../../whatsapp/data/whatsapp_repository.dart';
 import 'hostel_reporte_cierre_texto.dart';
+import 'hostel_whatsapp_vendidos_mensaje.dart';
 
 /// Avisos automáticos de Hostelería al tercer grupo del bot de WhatsApp.
 ///
@@ -21,6 +22,14 @@ class HostelWhatsappAvisos {
 
   Future<bool> enviarReservaNueva(HostelReserva reserva) =>
       _wa.enviarHosteleria(mensajeNuevaReservaWhatsapp(reserva));
+
+  /// Aviso de habitación vendida por check-in (grupo dedicado).
+  Future<bool> enviarCheckinVendido(VentaHabitacionDatos datos) =>
+      _wa.enviarHabitacionVendida(mensajeCheckinVendido(datos));
+
+  /// Aviso de reservación pagada (grupo dedicado de habitaciones vendidas).
+  Future<bool> enviarReservaPagada(VentaHabitacionDatos datos) =>
+      _wa.enviarHabitacionVendida(mensajeReservaPagada(datos));
 
   /// Envía el libro diario de huéspedes al grupo de Hostelería.
   /// Devuelve `true` si se envió directamente, `false` si se encoló.

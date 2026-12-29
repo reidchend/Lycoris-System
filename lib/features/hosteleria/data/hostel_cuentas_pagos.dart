@@ -240,6 +240,10 @@ class HostelCuentasPagos {
           cuentaIds: cuentaIds,
           huespedId: huespedId,
           reservaId: reservaId,
+          // El vuelto se anota una sola vez, en la primera línea de cobro.
+          extraNota: primera && pago.vuelto?.tieneVuelto == true
+              ? pago.vuelto!.notasDeVuelto()
+              : null,
         );
         aplicado += resultado.aplicado;
         exceso += resultado.exceso;
@@ -302,6 +306,7 @@ class HostelCuentasPagos {
     List<int>? cuentaIds,
     int? huespedId,
     int? reservaId,
+    String? extraNota,
   }) async {
     final ahora = DateTime.now().toIso8601String();
     final condiciones = <String>["tipo = 'deuda'", "estado = 'pendiente'"];
@@ -418,7 +423,9 @@ class HostelCuentasPagos {
       'referencia': 'Pago # temporal',
       'creado_en': ahora,
       'notas': _notasConOrigen(
-        notasDeLineaPago(linea, favorUsado: favorUsado),
+        extraNota == null
+            ? notasDeLineaPago(linea, favorUsado: favorUsado)
+            : '${notasDeLineaPago(linea, favorUsado: favorUsado)} · $extraNota',
         pago.notaOrigen,
       ),
     });

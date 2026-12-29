@@ -8,6 +8,8 @@ library;
 
 import 'dart:convert';
 
+import 'vuelto_pago_models.dart';
+
 /// Monedas que acepta el modal de pagos.
 abstract final class PagoMoneda {
   static const usd = 'USD';
@@ -246,10 +248,15 @@ class PagoCheckin {
     this.sesionId,
     this.usuarioId,
     this.notaOrigen,
+    this.vuelto,
   });
 
   final String metodo;
   final double montoRecibido;
+
+  /// Vuelto entregado al cliente al cobrar en divisas (opcional). Se registra
+  /// en las notas del pago para auditoría y en el aviso de habitación vendida.
+  final VueltoEntregado? vuelto;
 
   /// Turno y operador que registran el cobro. Si se omiten, el repositorio usa
   /// la sesión activa ([HostelTurnoSesion]); permiten fijarlos en pruebas.

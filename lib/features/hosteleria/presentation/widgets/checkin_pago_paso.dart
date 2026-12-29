@@ -5,8 +5,10 @@ import '../../../../core/models/hosteleria_models.dart';
 import '../../../../core/utils/formato_moneda.dart';
 import '../../data/cuenta_models.dart';
 import '../../data/metodo_pago_models.dart';
+import '../../data/vuelto_pago_models.dart';
 import 'checkin_seccion_ui.dart';
 import 'checkin_estancias_anteriores_card.dart';
+import 'checkin_vuelto_seccion.dart';
 import 'pago_columnas.dart';
 import 'pago_lineas_lista.dart';
 import 'pago_multi_form.dart';
@@ -46,6 +48,8 @@ class CheckinPagoPaso extends StatelessWidget {
     required this.onUsarSaldoFavorChanged,
     this.yaPagadoEstancia = 0,
     this.cargoColchon = 0,
+    this.vuelto,
+    this.onVueltoChanged,
   });
 
   final Habitacion? habitacion;
@@ -77,11 +81,24 @@ class CheckinPagoPaso extends StatelessWidget {
   /// Cargo por colchón adicional incluido en [costoEstanciaActual].
   final double cargoColchon;
 
+  /// Vuelto ya registrado (para reconstruir la sección sin perder datos).
+  final VueltoEntregado? vuelto;
+
+  /// Cuando no es null, muestra la sección de vuelto entregado si hubo
+  /// cobro en divisas con exceso.
+  final ValueChanged<VueltoEntregado?>? onVueltoChanged;
+
   double get _totalLineas =>
       lineas.fold<double>(0, (sum, linea) => sum + linea.montoUsd);
 
   double get _restante => montoBase - creditoFavor - _totalLineas;
   double get _sobra => _restante < 0 ? -_restante : 0;
+
+  /// El vuelto aplica cuando se cobró en divisas y sobra efectivo.
+  bool get _aplicaVuelto =>
+      onVueltoChanged != null &&
+      _sobra > 0.005 &&
+      lineas.any((l) => l.metodo == MetodoPago.efectivo);
 
   /// Panel izquierdo: resumen de la habitación, costo de la estancia y
   /// selección de deudas de estancias anteriores con saldo a favor.
@@ -235,6 +252,15 @@ class CheckinPagoPaso extends StatelessWidget {
           restante: _restante,
           sobra: _sobra,
         ),
+        if (_aplicaVuelto) ...[
+          const SizedBox(height: 12),
+          CheckinVueltoSeccion(
+            divisasSugeridas: _sobra,
+            tasa: tasaCambio,
+            inicial: vuelto,
+            onChanged: onVueltoChanged!,
+          ),
+        ],
       ],
     );
   }

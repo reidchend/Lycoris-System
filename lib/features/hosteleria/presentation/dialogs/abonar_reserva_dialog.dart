@@ -15,16 +15,31 @@ import '../../../../core/utils/formato_moneda.dart';
 import '../../data/hostel_cuentas_repository.dart';
 import '../../data/hostel_estancia_calculos.dart';
 import '../../data/hosteleria_repository.dart';
+import '../../data/metodo_pago_models.dart';
 import '../widgets/reserva_pago_anticipado_seccion.dart';
 import '../widgets/reserva_pago_resumen_card.dart';
 
-Future<bool> showAbonarReservaDialog(
+/// Resultado del cobro de una reserva: permite al llamador avisar al grupo
+/// de habitaciones vendidas cuando el abono completó el pago.
+class AbonoReservaResultado {
+  const AbonoReservaResultado({
+    required this.huboCobro,
+    this.lineas = const [],
+    this.saldoAFavorUsado = 0,
+  });
+
+  final bool huboCobro;
+  final List<LineaPago> lineas;
+  final double saldoAFavorUsado;
+}
+
+Future<AbonoReservaResultado?> showAbonarReservaDialog(
   BuildContext context, {
   required HosteleriaRepository repo,
   required HostelReserva reserva,
   required Habitacion habitacion,
 }) async {
-  final ok = await showDialog<bool>(
+  final resultado = await showDialog<AbonoReservaResultado>(
     context: context,
     builder: (_) => AbonarReservaDialog(
       repo: repo,
@@ -32,7 +47,7 @@ Future<bool> showAbonarReservaDialog(
       habitacion: habitacion,
     ),
   );
-  return ok ?? false;
+  return resultado;
 }
 
 class AbonarReservaDialog extends StatefulWidget {
@@ -64,6 +79,7 @@ class _AbonarReservaDialogState extends State<AbonarReservaDialog> {
   bool _cargando = true;
   bool _guardando = false;
   bool _huboCobro = false;
+  AbonoReservaResultado? _resultado;
   int _version = 0;
   String _error = '';
 
@@ -131,12 +147,26 @@ class _AbonarReservaDialogState extends State<AbonarReservaDialog> {
       _error = '';
     });
     try {
+      // Saldo a favor que este cobro puede consumir (lo que falta de cargo).
+      final bruto = _totalReferencia - (_info?.pagado ?? 0);
+      final restanteAntes = bruto < 0 ? 0.0 : bruto;
+      final saldoUsado = _sel.usarSaldoFavor && _sel.favorDisponible > 0.005
+          ? (_sel.favorDisponible < restanteAntes
+              ? _sel.favorDisponible
+              : restanteAntes)
+          : 0.0;
+      final resultado = AbonoReservaResultado(
+        huboCobro: true,
+        lineas: [..._sel.lineas],
+        saldoAFavorUsado: saldoUsado,
+      );
       await widget.repo.registrarAbonoReserva(
         widget.reserva.id,
         pago: pago,
       );
       if (!mounted) return;
       _huboCobro = true;
+      _resultado = resultado;
       setState(() {
         _guardando = false;
         _version++;
@@ -234,8 +264,10 @@ class _AbonarReservaDialogState extends State<AbonarReservaDialog> {
       ),
       actions: [
         TextButton(
-          onPressed:
-              _guardando ? null : () => Navigator.pop(context, _huboCobro),
+          onPressed: _guardando
+              ? null
+              : () => Navigator.pop(
+                  context, _huboCobro ? _resultado : null),
           child: Text(_huboCobro ? 'Listo' : 'Cancelar'),
         ),
         FilledButton.icon(

@@ -122,6 +122,8 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
                 const <Habitacion>[],
         modo: CheckinModo.checkinDirecto,
         habitacionFija: hab,
+        onCheckinRealizado: (_, datos) =>
+            _avisarVendidos((a) => a.enviarCheckinVendido(datos)),
       );
       if (ok) {
         _invalidar(ref);
@@ -140,6 +142,10 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
                 const <Habitacion>[],
         onReservaCreada: (reserva) =>
             _avisarHosteleria((a) => a.enviarReservaNueva(reserva)),
+        onCheckinRealizado: (_, datos) =>
+            _avisarVendidos((a) => a.enviarCheckinVendido(datos)),
+        onReservaPagadaCreada: (_, datos) =>
+            _avisarVendidos((a) => a.enviarReservaPagada(datos)),
       ),
     );
     if (nueva == true) {
@@ -167,6 +173,14 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
     final avisos = ref.read(hostelWhatsappAvisosProvider);
     if (avisos == null) return;
     unawaited(enviar(avisos).catchError((_) => false));
+  }
+
+  /// Aviso de habitación vendida (check-in o reservación pagada) al grupo
+  /// dedicado de WhatsApp. Mismo mecanismo de encola-y-reintenta.
+  void _avisarVendidos(
+    Future<bool> Function(HostelWhatsappAvisos avisos) enviar,
+  ) {
+    _avisarHosteleria(enviar);
   }
 
   /// Cierra el turno actual: genera el corte, pide confirmación, lo persiste,
@@ -659,6 +673,8 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
       habitaciones: filtradas,
       onReservaCreada: (reserva) =>
           _avisarHosteleria((a) => a.enviarReservaNueva(reserva)),
+      onReservaPagadaCreada: (_, datos) =>
+          _avisarVendidos((a) => a.enviarReservaPagada(datos)),
     );
     if (ok) {
       ref.invalidate(hostelReservasActivasProvider);

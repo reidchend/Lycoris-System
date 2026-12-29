@@ -6,8 +6,10 @@ import '../../../../core/utils/formato_moneda.dart';
 import '../../data/cuenta_models.dart';
 import '../../data/hostel_cuentas_repository.dart';
 import '../../data/hostel_estancia_calculos.dart';
+import '../../data/hostel_whatsapp_vendidos_mensaje.dart';
 import '../../data/hosteleria_repository.dart';
 import '../../data/metodo_pago_models.dart';
+import '../../data/vuelto_pago_models.dart';
 import '../forms/huesped_draft.dart';
 import '../widgets/checkin_acompanantes_seccion.dart';
 import '../widgets/checkin_cliente_seccion.dart';
@@ -51,6 +53,16 @@ Future<bool> showCheckinReservaDialog(
   HostelReserva? reservaExistente,
   HostelHuesped? titularExistente,
   void Function(HostelReserva reserva)? onReservaCreada,
+
+  /// Se invoca cuando se concreta un check-in (directo o desde reserva) para
+  /// avisar al grupo de habitaciones vendidas por WhatsApp.
+  void Function(HostelReserva reserva, VentaHabitacionDatos datos)?
+      onCheckinRealizado,
+
+  /// Se invoca cuando una reserva nace pagada (anticipo) para avisar al
+  /// grupo de habitaciones vendidas.
+  void Function(HostelReserva reserva, VentaHabitacionDatos datos)?
+      onReservaPagadaCreada,
 }) async {
   if (modo != CheckinModo.reserva) {
     Habitacion? habitacion = habitacionFija;
@@ -109,6 +121,8 @@ Future<bool> showCheckinReservaDialog(
       reservaExistente: reservaExistente,
       titularExistente: titularExistente,
       onReservaCreada: onReservaCreada,
+      onCheckinRealizado: onCheckinRealizado,
+      onReservaPagadaCreada: onReservaPagadaCreada,
     ),
   );
   return ok ?? false;
@@ -123,6 +137,8 @@ class _CheckinReservaDialog extends StatefulWidget {
     this.reservaExistente,
     this.titularExistente,
     this.onReservaCreada,
+    this.onCheckinRealizado,
+    this.onReservaPagadaCreada,
   });
 
   final HosteleriaRepository repo;
@@ -135,6 +151,14 @@ class _CheckinReservaDialog extends StatefulWidget {
   /// Se invoca solo cuando se crea una reserva nueva a futuro (no un check-in),
   /// para avisar al grupo de Hostelería por WhatsApp.
   final void Function(HostelReserva reserva)? onReservaCreada;
+
+  /// Aviso al grupo de habitaciones vendidas tras un check-in concretado.
+  final void Function(HostelReserva reserva, VentaHabitacionDatos datos)?
+      onCheckinRealizado;
+
+  /// Aviso al grupo de habitaciones vendidas cuando la reserva nace pagada.
+  final void Function(HostelReserva reserva, VentaHabitacionDatos datos)?
+      onReservaPagadaCreada;
 
   @override
   State<_CheckinReservaDialog> createState() => _CheckinReservaDialogState();
@@ -194,6 +218,9 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
   bool _usarSaldoFavor = false;
   final Set<int> _deudasAnterioresSeleccionadas = <int>{};
   bool _buscandoDocumento = false;
+
+  /// Vuelto entregado al cliente (solo check-in con cobro en divisas).
+  VueltoEntregado? _vuelto;
 
   /// `true` si el error actual proviene del buscador de documento y debe
   /// mostrarse junto a ese campo (en vez de junto al botón de confirmar).
@@ -724,6 +751,7 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
         pagarDeudasAnteriores: _deudasAnterioresSeleccionadas.isNotEmpty,
         cuentaIds: _deudasAnterioresSeleccionadas.toList(),
         lineas: _lineas,
+        vuelto: _vueltoApliclicable ? _vuelto : null,
       );
     }
     await _confirmar(pago: pago);
@@ -781,8 +809,9 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
       }
       final r = widget.reservaExistente;
       final esHoras = _modalidad == ModalidadEstancia.horas;
+      final HostelReserva reserva;
       if (widget.modo == CheckinModo.checkinDesdeReserva && r != null) {
-        await widget.repo.realizarCheckInCompleto(
+        reserva = await widget.repo.realizarCheckInCompleto(
           reservaId: r.id,
           titular: titular,
           acompanantes: acompanantes,
@@ -803,7 +832,7 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
           colchonAdicional: _colchonAdicional,
         );
       } else {
-        final reserva = await widget.repo.crearEstancia(
+        reserva = await widget.repo.crearEstancia(
           habitacionId: _habitacion!.id,
           fechaIngreso: _ingreso,
           fechaSalida: esHoras ? _ingreso : _salida,
@@ -826,6 +855,16 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
           widget.onReservaCreada?.call(reserva);
         }
       }
+      // Avisos al grupo de habitaciones vendidas (WhatsApp): el check-in
+      // siempre se avisa (con o sin cobro); la reservación solo cuando nace
+      // pagada con anticipo.
+      if (widget.modo == CheckinModo.reserva) {
+        if (pago != null && pago.tienePago) {
+          widget.onReservaPagadaCreada?.call(reserva, await _datosVenta());
+        }
+      } else {
+        widget.onCheckinRealizado?.call(reserva, await _datosVenta());
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
@@ -834,6 +873,46 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
         _error = 'Error al guardar: $e';
       });
     }
+  }
+
+  /// El vuelto solo aplica cuando hubo cobro en divisas con exceso; si las
+  /// líneas cambian y el exceso desaparece, se descarta lo registrado.
+  bool get _vueltoApliclicable =>
+      _esCheckin &&
+      _totalLineas > _totalAPagar + 0.005 &&
+      _lineas.any((l) => l.metodo == MetodoPago.efectivo);
+
+  /// Datos del aviso de habitación vendida con el estado actual del cobro.
+  /// Si la tarifa aún no se cargó (check-in finalizado en el paso 1), se lee
+  /// del repositorio para que el aviso no salga con costo 0.
+  Future<VentaHabitacionDatos> _datosVenta() async {
+    var base = _baseHabitacion;
+    if (base <= 0.005 && _habitacion != null) {
+      try {
+        final costo = await widget.repo.costoPorHabitacion(
+          _habitacion!.id,
+          modalidad: _modalidad,
+        );
+        base = _modalidad == ModalidadEstancia.horas
+            ? costo
+            : costo * (_noches < 1 ? 1 : _noches);
+      } catch (_) {
+        // Sin tarifa legible se conserva la que hubiera.
+      }
+    }
+    return VentaHabitacionDatos(
+      habitacionNumero: _habitacion?.numero,
+      tipoHabitacion: _habitacion?.tipo ?? '',
+      titularNombre: '${_titular.nombre} ${_titular.apellido}'.trim(),
+      esOp: _modalidad == ModalidadEstancia.horas,
+      costoHabitacion: base,
+      entradaAnticipada: _cargoAnticipada,
+      colchonAdicional: _colchonMonto,
+      anticipoAplicado: _yaPagadoAplicado,
+      lineas: _lineas,
+      saldoAFavorUsado: _creditoFavor,
+      vuelto: _vueltoApliclicable ? _vuelto : null,
+    );
   }
 
   Future<void> _nuevoGrupo() async {
@@ -924,6 +1003,8 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
                         setState(() => _usarSaldoFavor = v),
                     yaPagadoEstancia: _yaPagadoAplicado,
                     cargoColchon: _colchonMonto,
+                    vuelto: _vuelto,
+                    onVueltoChanged: (v) => setState(() => _vuelto = v),
                   )
                 : SingleChildScrollView(
                     child: Column(

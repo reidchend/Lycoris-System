@@ -209,6 +209,10 @@ app.get('/qr', (req, res) => {
             `<div class="info">🏨 Grupo de hostelería: ${bot.getHosteleriaGroupId()}</div>` : 
             ''
         }
+        ${bot.getHabitacionesVendidasGroupId() ? 
+            `<div class="info">🛒 Grupo de habitaciones vendidas: ${bot.getHabitacionesVendidasGroupId()}</div>` : 
+            ''
+        }
         
         <div class="info">
             <strong>📋 Endpoints disponibles:</strong><br>
@@ -219,10 +223,12 @@ app.get('/qr', (req, res) => {
             POST /set-group     → Configurar grupo            <br>
             POST /set-report-group → Configurar grupo reportes<br>
             POST /set-hosteleria-group → Configurar grupo hostelería<br>
+            POST /set-habitaciones-vendidas-group → Configurar grupo habs. vendidas<br>
             POST /send-report   → Enviar reporte (texto)      <br>
             POST /send-document → Enviar documento .txt       <br>
             POST /send-hosteleria → Enviar aviso a hostelería <br>
             POST /send-hosteleria-document → Documento a hostelería<br>
+            POST /send-habitaciones-vendidas → Aviso habitación vendida<br>
             GET  /recordatorio  → Estado del recordatorio     <br>
             POST /set-recordatorio → Activar/desactivar       <br>
             POST /set-recordatorio-texto → Editar el mensaje  <br>
@@ -242,7 +248,8 @@ app.get('/', (req, res) => {
         whatsapp_connected: bot.isConnected(),
         group_id: bot.getGroupId(),
         report_group_id: bot.getReportGroupId(),
-        hosteleria_group_id: bot.getHosteleriaGroupId()
+        hosteleria_group_id: bot.getHosteleriaGroupId(),
+        habitaciones_vendidas_group_id: bot.getHabitacionesVendidasGroupId()
     });
 });
 
@@ -500,6 +507,47 @@ app.post('/send-hosteleria-document', async (req, res) => {
     }
 });
 
+// Endpoint para configurar el grupo de habitaciones vendidas (check-in y
+// reservaciones pagadas)
+app.post('/set-habitaciones-vendidas-group', (req, res) => {
+    try {
+        const { habitacionesVendidasGroupId } = req.body;
+
+        if (!habitacionesVendidasGroupId) {
+            return res.status(400).json({ error: 'El campo "habitacionesVendidasGroupId" es requerido' });
+        }
+
+        bot.setHabitacionesVendidasGroupId(habitacionesVendidasGroupId);
+
+        res.json({ success: true, message: `Grupo de habitaciones vendidas configurado: ${habitacionesVendidasGroupId}` });
+    } catch (error) {
+        console.error('Error:', error.message);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Endpoint para enviar un mensaje de texto al grupo de habitaciones vendidas
+app.post('/send-habitaciones-vendidas', async (req, res) => {
+    try {
+        const { message } = req.body;
+
+        if (!message) {
+            return res.status(400).json({ error: 'El campo "message" es requerido' });
+        }
+
+        if (!bot.isConnected()) {
+            return res.status(503).json({ error: 'WhatsApp no conectado' });
+        }
+
+        await bot.sendHabitacionesVendidasToGroup(message);
+
+        res.json({ success: true, message: 'Aviso enviado al grupo de habitaciones vendidas' });
+    } catch (error) {
+        console.error('Error:', error.message);
+        res.status(500).json({ error: error.message });
+    }
+});
+
 // Endpoint para obtener la configuración actual
 app.get('/config', async (req, res) => {
     const groupId = bot.getGroupId();
@@ -517,6 +565,11 @@ app.get('/config', async (req, res) => {
     if (hosteleriaGroupId && bot.isConnected()) {
         hosteleriaGroup = await bot.getGroupMetadata(hosteleriaGroupId);
     }
+    const habitacionesVendidasGroupId = bot.getHabitacionesVendidasGroupId();
+    let habitacionesVendidasGroup = null;
+    if (habitacionesVendidasGroupId && bot.isConnected()) {
+        habitacionesVendidasGroup = await bot.getGroupMetadata(habitacionesVendidasGroupId);
+    }
     res.json({
         group_id: groupId,
         group_name: group ? group.name : null,
@@ -527,6 +580,9 @@ app.get('/config', async (req, res) => {
         hosteleria_group_id: hosteleriaGroupId,
         hosteleria_group_name: hosteleriaGroup ? hosteleriaGroup.name : null,
         hosteleria_group_participants: hosteleriaGroup ? hosteleriaGroup.participants : null,
+        habitaciones_vendidas_group_id: habitacionesVendidasGroupId,
+        habitaciones_vendidas_group_name: habitacionesVendidasGroup ? habitacionesVendidasGroup.name : null,
+        habitaciones_vendidas_group_participants: habitacionesVendidasGroup ? habitacionesVendidasGroup.participants : null,
         whatsapp_connected: bot.isConnected()
     });
 });
@@ -710,6 +766,7 @@ async function startServer() {
 ║  Grupo:        ${bot.getGroupId() || '❌ No configurado'}
 ║  Reportes:     ${bot.getReportGroupId() || '❌ No configurado'}
 ║  Hostelería:   ${bot.getHosteleriaGroupId() || '❌ No configurado'}
+║  Hab. vendidas: ${bot.getHabitacionesVendidasGroupId() || '❌ No configurado'}
 ╠══════════════════════════════════════════════════╣
 ║  Endpoints disponibles:                            ║
 ║  - GET  /qr          → Ver código QR                ║
@@ -719,6 +776,7 @@ async function startServer() {
 ║  - POST /set-group   → Configurar grupo            ║
 ║  - POST /set-report-group → Configurar reportes   ║
 ║  - POST /set-hosteleria-group → Config. hostelería║
+║  - POST /set-habitaciones-vendidas-group → Config. habs. vendidas ║
 ║  - GET  /config      → Ver configuración           ║
 ╚══════════════════════════════════════════════════╝
 `);

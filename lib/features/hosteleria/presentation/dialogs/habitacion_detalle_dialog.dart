@@ -5,6 +5,7 @@ import '../../../../core/models/pos_models.dart';
 import '../../../../core/utils/formato_moneda.dart';
 import '../../data/hostel_cuentas_repository.dart';
 import '../../data/hostel_estancia_calculos.dart';
+import '../../data/hostel_whatsapp_vendidos_mensaje.dart';
 import '../../data/hosteleria_repository.dart';
 import '../widgets/cuentas_estancia_card.dart';
 import '../widgets/habitacion_detalle_cards.dart';
@@ -28,6 +29,8 @@ class HabitacionDetalleDialog extends StatefulWidget {
     required this.habitaciones,
     this.reserva,
     this.onReservaCreada,
+    this.onCheckinRealizado,
+    this.onReservaPagadaCreada,
   });
 
   final Habitacion habitacion;
@@ -35,6 +38,15 @@ class HabitacionDetalleDialog extends StatefulWidget {
   final List<Habitacion> habitaciones;
   final HostelReserva? reserva;
   final void Function(HostelReserva reserva)? onReservaCreada;
+
+  /// Aviso al grupo de habitaciones vendidas tras un check-in concretado.
+  final void Function(HostelReserva reserva, VentaHabitacionDatos datos)?
+      onCheckinRealizado;
+
+  /// Aviso al grupo de habitaciones vendidas cuando la reserva nace o queda
+  /// pagada.
+  final void Function(HostelReserva reserva, VentaHabitacionDatos datos)?
+      onReservaPagadaCreada;
 
   @override
   State<HabitacionDetalleDialog> createState() =>
@@ -94,15 +106,31 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
   Future<void> _abrirAbonoReserva() async {
     final r = widget.reserva;
     if (r == null) return;
-    final ok = await showAbonarReservaDialog(
+    final resultado = await showAbonarReservaDialog(
       context,
       repo: widget.repo,
       reserva: r,
       habitacion: widget.habitacion,
     );
-    if (ok && mounted) {
-      setState(() => _cambios = true);
-      await _cargarPagoReserva();
+    if (resultado == null || !mounted) return;
+    setState(() => _cambios = true);
+    await _cargarPagoReserva();
+    // Si el abono completó el pago de la reserva, avisar al grupo de
+    // habitaciones vendidas.
+    final info = _infoPagoReserva;
+    if (resultado.huboCobro && info != null && info.pagada) {
+      widget.onReservaPagadaCreada?.call(
+        r,
+        VentaHabitacionDatos(
+          habitacionNumero: null,
+          tipoHabitacion: widget.habitacion.tipo ?? '',
+          titularNombre: r.huespedNombre ?? '',
+          esOp: r.modalidad == ModalidadEstancia.horas,
+          costoHabitacion: info.pagado + info.pendiente,
+          lineas: resultado.lineas,
+          saldoAFavorUsado: resultado.saldoAFavorUsado,
+        ),
+      );
     }
   }
 
@@ -138,6 +166,8 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
       habitacionFija: widget.habitacion,
       reservaExistente: widget.reserva,
       onReservaCreada: widget.onReservaCreada,
+      onCheckinRealizado: widget.onCheckinRealizado,
+      onReservaPagadaCreada: widget.onReservaPagadaCreada,
     );
     if (!mounted) return;
     setState(() => _cargando = false);

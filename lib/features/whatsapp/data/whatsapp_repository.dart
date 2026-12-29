@@ -352,6 +352,32 @@ class WhatsappRepository {
     return false;
   }
 
+  Future<bool> _enviarHabitacionesVendidasDirecto(String mensaje) async {
+    try {
+      final url = await botUrl;
+      final resp = await http
+          .post(
+            Uri.parse('$url/send-habitaciones-vendidas'),
+            headers: {..._headers, 'Content-Type': 'application/json'},
+            body: jsonEncode({'message': mensaje}),
+          )
+          .timeout(const Duration(seconds: 30));
+      return resp.statusCode == 200;
+    } catch (e) {
+      debugPrint('[WA] send habitaciones vendidas error: $e');
+      return false;
+    }
+  }
+
+  /// Envía un aviso de habitación vendida (check-in o reservación pagada) al
+  /// grupo dedicado. Si el bot no responde (o el grupo aún no está
+  /// configurado), encola para reintentar.
+  Future<bool> enviarHabitacionVendida(String mensaje) async {
+    if (await _enviarHabitacionesVendidasDirecto(mensaje)) return true;
+    await saveToQueue(tipo: 'habitaciones_vendidas', mensaje: mensaje);
+    return false;
+  }
+
   /// Envía un documento al grupo de Hostelería.
   Future<bool> enviarHosteleriaDocumento({
     required String fileName,
@@ -507,6 +533,7 @@ class WhatsappRepository {
     // - image → foto (grupo principal)
     // - report_simple / report_detail → grupo de reportes/cierres POS
     // - hosteleria_texto → grupo de hostelería (cierres y reservaciones)
+    // - habitaciones_vendidas → grupo de habitaciones vendidas (check-in)
     // - resto → texto del grupo principal
     final bool success;
     // El motivo real del fallo, para que la bandeja no muestre siempre
@@ -526,6 +553,9 @@ class WhatsappRepository {
         success = await _enviarReporteDirecto(msg.mensaje ?? '');
       case 'hosteleria_texto':
         success = await _enviarHosteleriaDirecto(msg.mensaje ?? '');
+      case 'habitaciones_vendidas':
+        success =
+            await _enviarHabitacionesVendidasDirecto(msg.mensaje ?? '');
       case 'hosteleria_document':
         String content = '';
         final b64 = msg.imagenBase64;

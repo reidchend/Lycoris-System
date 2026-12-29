@@ -23,13 +23,14 @@ let currentQR = null;
 
 // Cargar configuración
 const configPath = path.join(__dirname, 'config.json');
-let config = { groupId: null, reportGroupId: null, hosteleriaGroupId: null };
+let config = { groupId: null, reportGroupId: null, hosteleriaGroupId: null, habitacionesVendidasGroupId: null };
 
 if (fs.existsSync(configPath)) {
     config = {
         groupId: null,
         reportGroupId: null,
         hosteleriaGroupId: null,
+        habitacionesVendidasGroupId: null,
         ...JSON.parse(fs.readFileSync(configPath, 'utf8')),
     };
 } else {
@@ -223,6 +224,42 @@ async function sendHosteleriaDocumentToGroup(buffer, fileName, caption = '') {
 }
 
 /**
+ * Configura el ID del grupo de habitaciones vendidas (avisos de check-in y
+ * reservaciones pagadas)
+ */
+function setHabitacionesVendidasGroupId(habitacionesVendidasGroupId) {
+    saveConfig({ habitacionesVendidasGroupId });
+    console.log(`✅ Grupo de habitaciones vendidas configurado: ${habitacionesVendidasGroupId}`);
+}
+
+/**
+ * Obtiene el ID del grupo de habitaciones vendidas
+ */
+function getHabitacionesVendidasGroupId() {
+    return config.habitacionesVendidasGroupId;
+}
+
+/**
+ * Envía un mensaje de texto al grupo de habitaciones vendidas
+ */
+async function sendHabitacionesVendidasToGroup(message) {
+    if (!config.habitacionesVendidasGroupId) {
+        throw new Error('No hay grupo de habitaciones vendidas configurado.');
+    }
+    if (!sock || !isConnected) {
+        throw new Error('WhatsApp no conectado');
+    }
+    try {
+        await sock.sendMessage(config.habitacionesVendidasGroupId, { text: message });
+        console.log(`✅ Aviso de habitación vendida enviado a ${config.habitacionesVendidasGroupId}`);
+        return true;
+    } catch (error) {
+        console.error('Error enviando aviso de habitación vendida:', error);
+        throw error;
+    }
+}
+
+/**
  * Envía un mensaje de texto a un grupo o número
  */
 async function sendMessage(jid, message) {
@@ -365,6 +402,7 @@ async function connect() {
                     console.log(`\n📢 Grupo general: ${config.groupId || 'sin configurar'}`);
                     console.log(`📊 Grupo de reportes: ${config.reportGroupId || 'sin configurar'}`);
                     console.log(`🏨 Grupo de hostelería: ${config.hosteleriaGroupId || 'sin configurar'}`);
+                    console.log(`🛒 Grupo de habitaciones vendidas: ${config.habitacionesVendidasGroupId || 'sin configurar'}`);
                 }, 2000);
             }
         });
@@ -401,6 +439,9 @@ module.exports = {
     getHosteleriaGroupId,
     sendHosteleriaToGroup,
     sendHosteleriaDocumentToGroup,
+    setHabitacionesVendidasGroupId,
+    getHabitacionesVendidasGroupId,
+    sendHabitacionesVendidasToGroup,
     isConnected: isWAConnected,
     getCurrentQR: () => currentQR
 };
