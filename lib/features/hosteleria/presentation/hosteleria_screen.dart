@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/hosteleria_models.dart';
 import '../../../core/models/pos_models.dart';
 import '../../activos/data/activos_providers.dart';
+import '../data/hostel_cierre_turno_mensaje.dart';
 import '../data/hostel_reporte_cierre_texto.dart';
 import '../data/hostel_libro_huespedes.dart';
 import '../data/hostel_reporte_providers.dart';
@@ -202,11 +203,22 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
         mostrarOpcionLibro: true, // Mostrar opción de envío del libro
       );
       if (!resultado.confirmed || !context.mounted) return;
+
+      // Datos del aviso mejorado (habitaciones por estado y cuentas por
+      // pagar/cobrar). Se recolectan antes de persistir el cierre; si fallan,
+      // el aviso cae al texto clásico sin bloquear nada.
+      CierreHosteleriaDatos? datosCierre;
+      try {
+        datosCierre = await repo.datosCierreHosteleria();
+      } catch (_) {}
+      if (!context.mounted) return;
+
       await ref.read(hostelSessionProvider.notifier).finalizarTurno(cierre);
       if (!context.mounted) return;
 
       // Enviar cierre al grupo de Hostelería
-      _avisarHosteleria((a) => a.enviarCierreTurno(cierre));
+      _avisarHosteleria(
+          (a) => a.enviarCierreTurno(cierre, datos: datosCierre));
 
       // Si el usuario pidió enviar el libro, enviarlo
       if (resultado.enviarLibro) {

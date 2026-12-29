@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/models/pos_cierre_models.dart';
+import 'hostel_cierre_turno_mensaje.dart';
 import 'hostel_db_backend.dart';
 import 'hostel_turno_models.dart';
 import 'metodo_pago_models.dart';
@@ -388,6 +389,74 @@ class HostelTurnosRepository {
       cerradoPorId: cerradoPorId ?? sesion.usuarioId,
       cerradoPorNombre:
           cerradoPorNombre.isEmpty ? usuarioNombre : cerradoPorNombre,
+    );
+  }
+
+  /// Datos de habitaciones y cuentas pendientes para el aviso de cierre
+  /// mejorado. Se llama al cerrar el turno:
+  /// - Habitaciones activas agrupadas por estado; las que tienen una estancia
+  ///   `ocupada` cuentan como ocupadas (el estado operativo dice
+  ///   libre/aseo/mantenimiento).
+  /// - Deudas pendientes por cliente: las de estancias activas (ocupada o
+  ///   reservada) van a "por pagar" y las de estancias cerradas/sin reserva
+  ///   a "por cobrar".
+  Future<CierreHosteleriaDatos> datosCierreHosteleria() async {
+    final habs = await _db.executeSql(
+      'SELECT h.numero, h.estado, '
+      "CASE WHEN EXISTS (SELECT 1 FROM hosteleria_reservas r "
+      "WHERE r.habitacion_id = h.id AND r.estado = 'ocupada') "
+      "THEN 'ocupada' ELSE h.estado END AS estado_final "
+      'FROM habitaciones h WHERE h.activo = 1',
+    );
+    final porEstado = <String, List<String>>{};
+    for (final f in habs) {
+      final estado = (f['estado_final'] as String?) ?? 'libre';
+      final numero = (f['numero'] as String?) ?? '';
+      if (numero.isEmpty) continue;
+      // Sin ceros a la izquierda para el mensaje: '02' → '2'.
+      final n = int.tryParse(numero);
+      porEstado.putIfAbsent(estado, () => []).add(n?.toString() ?? numero);
+    }
+    for (final lista in porEstado.values) {
+      lista.sort(
+          (a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0));
+    }
+
+    final cuentas = await _db.executeSql(
+      'SELECT TRIM(h.nombre || \' \' || COALESCE(h.apellido, \'\')) '
+      'AS cliente, '
+      'COALESCE(SUM(COALESCE(c.monto_pendiente, c.monto)), 0) AS total, '
+      "CASE WHEN r.estado IN ('ocupada', 'reservada') THEN 1 ELSE 0 END "
+      'AS activo '
+      'FROM hosteleria_cuentas c '
+      'JOIN hosteleria_huespedes h ON h.id = c.huesped_id '
+      'LEFT JOIN hosteleria_reservas r ON r.id = c.reserva_id '
+      "WHERE c.tipo = 'deuda' AND c.estado = 'pendiente' "
+      'GROUP BY c.huesped_id, h.nombre, h.apellido, '
+      "CASE WHEN r.estado IN ('ocupada', 'reservada') THEN 1 ELSE 0 END "
+      'HAVING COALESCE(SUM(COALESCE(c.monto_pendiente, c.monto)), 0) > 0',
+    );
+    final porPagar = <CuentaPendienteCierre>[];
+    final porCobrar = <CuentaPendienteCierre>[];
+    for (final f in cuentas) {
+      final nombre = (f['cliente'] as String?)?.trim() ?? '';
+      final item = CuentaPendienteCierre(
+        cliente: nombre.isEmpty ? '—' : nombre,
+        total: ((f['total'] as num?) ?? 0).toDouble(),
+      );
+      if (((f['activo'] as num?) ?? 0).toInt() == 1) {
+        porPagar.add(item);
+      } else {
+        porCobrar.add(item);
+      }
+    }
+    porPagar.sort((a, b) => b.total.compareTo(a.total));
+    porCobrar.sort((a, b) => b.total.compareTo(a.total));
+
+    return CierreHosteleriaDatos(
+      habitaciones: porEstado,
+      porPagar: porPagar,
+      porCobrar: porCobrar,
     );
   }
 

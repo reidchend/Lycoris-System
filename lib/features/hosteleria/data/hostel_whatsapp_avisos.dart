@@ -5,6 +5,7 @@ import '../../../core/models/pos_cierre_models.dart';
 import '../../whatsapp/data/whatsapp_providers.dart';
 import '../../whatsapp/data/whatsapp_repository.dart';
 import 'hostel_apertura_turno_mensaje.dart';
+import 'hostel_cierre_turno_mensaje.dart';
 import 'hostel_reporte_cierre_texto.dart';
 import 'hostel_whatsapp_vendidos_mensaje.dart';
 
@@ -19,8 +20,34 @@ class HostelWhatsappAvisos {
 
   final WhatsappRepository _wa;
 
-  Future<bool> enviarCierreTurno(CierreCaja cierre) =>
-      _wa.enviarHosteleria(hostelReporteCierreTexto(cierre));
+  /// Cierre de turno al grupo de Hostelería en el formato acordado con
+  /// administración: habitaciones por estado y cuentas por pagar/cobrar.
+  /// Si no se lograron recolectar los datos, cae al texto clásico.
+  Future<bool> enviarCierreTurno(
+    CierreCaja cierre, {
+    CierreHosteleriaDatos? datos,
+  }) {
+    if (datos == null) {
+      return _wa.enviarHosteleria(hostelReporteCierreTexto(cierre));
+    }
+    final apertura =
+        DateTime.tryParse(cierre.abiertaEn)?.toLocal() ?? DateTime.now();
+    final momentoCierre =
+        DateTime.tryParse(cierre.cerradaEn)?.toLocal() ?? DateTime.now();
+    final operador = cierre.cerradoPorNombre.trim().isNotEmpty
+        ? cierre.cerradoPorNombre
+        : cierre.usuarioNombre;
+    return _wa.enviarHosteleria(mensajeCierreTurnoWhatsapp(
+      apertura: apertura,
+      cierre: momentoCierre,
+      operador: operador,
+      datos: datos,
+      cobrosPorMetodo: [
+        for (final l in cierre.reporteSimple.lineas)
+          (nombre: l.nombre, cantidad: l.cantidad.toDouble()),
+      ],
+    ));
+  }
 
   /// Envía el aviso `🏨 NUEVA RESERVA` al grupo de Hostelería SOLO si la fecha
   /// de entrada es de mañana en adelante.
