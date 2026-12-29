@@ -215,7 +215,7 @@ class RenovacionEstanciaDatos {
     required this.salidaAnterior,
     required this.nuevaSalida,
     required this.estaPagado,
-    this.metodoPago,
+    this.detallesPago,
   });
 
   final String habitacionNumero;
@@ -226,9 +226,9 @@ class RenovacionEstanciaDatos {
   final DateTime nuevaSalida;
   final bool estaPagado;
 
-  /// Código del método de pago (p. ej. `MetodoPago.pagoMovilBs`), solo cuando
-  /// `estaPagado` es true y se pagó en el momento de la renovación.
-  final String? metodoPago;
+  /// Detalles del pago ya formateados (método + referencia, TLF, etc.), solo
+  /// cuando `estaPagado` es true y se pagó en el momento de la renovación.
+  final String? detallesPago;
 
   double get costoTotal => costoNoche * noches;
 }
@@ -238,14 +238,84 @@ String _fmtRenovacion(DateTime d) {
   return '${p(d.day)}/${p(d.month)}/${d.year}';
 }
 
+/// Extrae los detalles de pago (referencia, teléfono, banco, etc.) de las
+/// notas narradas de `hosteleria_pagos.notas`.
+///
+/// Las notas usan el formato de `notasDeLineaPago`:
+/// `Monto · Número de referencia: 1234 · Teléfono emisor: 0412... · ...`
+/// y se devuelven con las etiquetas cortas del grupo de WhatsApp:
+/// `Ref 1234 TLF 0412... Banco: Banesco`.
+///
+/// Retorna `''` cuando no hay notas ni detalles aprovechables.
+String detallesPagoDesdeNotas(String? notas) {
+  if (notas == null || notas.trim().isEmpty) return '';
+
+  final datos = <String, String>{};
+
+  // Etiquetas largas usadas en `notasDeLineaPago` (metodo_pago_models.dart)
+  final etiquetasLargas = {
+    'Número de referencia:': 'referencia',
+    'Teléfono emisor:': 'telefono',
+    'Cédula del emisor:': 'cedula',
+    'Banco emisor:': 'banco',
+    'Nombre del titular:': 'titular',
+    'Correo de la cuenta:': 'correo',
+    'Últimos 4 dígitos de la tarjeta:': 'ultimos_digitos',
+  };
+
+  // Las notas están separadas por " · "; cada trozo puede ser una etiqueta.
+  final partes = notas.split(' · ');
+  for (final parte in partes) {
+    final trimmed = parte.trim();
+    for (final entry in etiquetasLargas.entries) {
+      if (trimmed.startsWith(entry.key)) {
+        datos[entry.value] = trimmed.substring(entry.key.length).trim();
+        break;
+      }
+    }
+  }
+
+  if (datos.isEmpty) return '';
+
+  final resultado = <String>[];
+  final orden = [
+    'referencia',
+    'telefono',
+    'cedula',
+    'banco',
+    'titular',
+    'correo',
+    'ultimos_digitos',
+  ];
+  final etiquetasCortas = {
+    'referencia': 'Ref',
+    'telefono': 'TLF',
+    'cedula': 'CI',
+    'banco': 'Banco',
+    'titular': 'Titular',
+    'correo': 'Correo',
+    'ultimos_digitos': 'Tarjeta',
+  };
+
+  for (final key in orden) {
+    final valor = datos[key];
+    if (valor != null && valor.isNotEmpty) {
+      resultado.add('${etiquetasCortas[key]} $valor');
+    }
+  }
+
+  return resultado.join(' ');
+}
+
 /// Aviso de renovación de estancia (grupo de habitaciones vendidas).
 ///
 /// Sigue el mismo formato de línea única que los mensajes de check-in y
-/// reservación pagada, p. ej.:
+/// reservación pagada, incluyendo los detalles del pago cuando los hay,
+/// p. ej.:
 ///
 /// ```
 /// Hab05 35$ renovación 1 noche (29/12/2026 → 30/12/2026) PENDIENTE POR CANCELAR
-/// Hab05 35$ renovación 1 noche (29/12/2026 → 30/12/2026) cancelado · pago móvil
+/// Hab05 35$ renovación 1 noche (29/12/2026 → 30/12/2026) cancelado · pago móvil Ref 1538 TLF 91
 /// ```
 String mensajeRenovacionEstancia(RenovacionEstanciaDatos d) {
   final sb = StringBuffer();
@@ -253,8 +323,8 @@ String mensajeRenovacionEstancia(RenovacionEstanciaDatos d) {
   sb.write('${fmtUsd(d.costoTotal)}\$ ');
   sb.write('renovación ${d.noches} noche${d.noches > 1 ? 's' : ''} ');
   sb.write('(${_fmtRenovacion(d.salidaAnterior)} → ${_fmtRenovacion(d.nuevaSalida)}) ');
-  if (d.estaPagado && d.metodoPago != null) {
-    sb.write('cancelado · ${MetodoPago.nombreDe(d.metodoPago!)}');
+  if (d.estaPagado && d.detallesPago != null) {
+    sb.write('cancelado · ${d.detallesPago}');
   } else {
     sb.write('PENDIENTE POR CANCELAR');
   }

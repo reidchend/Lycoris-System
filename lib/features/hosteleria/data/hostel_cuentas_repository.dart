@@ -77,12 +77,9 @@ class HostelCuentasRepository {
   Future<List<PagoItem>> historialPagos(int huespedId) =>
       _consultas.historialPagos(huespedId);
 
-  /// Código del método de pago del pago más reciente de [huespedId].
-  ///
-  /// Retorna `null` cuando no hay pagos. Usar `MetodoPago.nombreDe(codigo)`
-  /// para obtener el nombre legible.
-  Future<String?> ultimoMetodoPagoDeHuesped(int huespedId) =>
-      _consultas.ultimoMetodoPago(huespedId);
+  /// Detalles del pago más reciente de [huespedId]: método y notas.
+  Future<({String? metodo, String? notas})?> ultimoPagoDeHuesped(int huespedId) =>
+      _consultas.ultimoPago(huespedId);
 
   /// Montos pendientes de deuda por reserva, para pintar la casilla en amarillo.
   Future<Map<int, double>> deudaPendientePorReserva() =>

@@ -122,19 +122,22 @@ class HostelCuentasQueries {
     }
   }
 
-  /// Código del método de pago del pago más reciente de [huespedId].
+  /// Detalles del pago más reciente de [huespedId]: método de pago y notas
+  /// narradas (referencia, teléfono, banco, etc.).
   ///
-  /// Retorna `null` cuando no hay pagos registrados. El código se puede
-  /// convertir a nombre legible con `MetodoPago.nombreDe(codigo)`.
-  Future<String?> ultimoMetodoPago(int huespedId) async {
+  /// Retorna `null` cuando no hay pagos registrados.
+  Future<({String? metodo, String? notas})?> ultimoPago(int huespedId) async {
     try {
       final filas = await _db.executeSql(
-        'SELECT metodo FROM hosteleria_pagos WHERE huesped_id = \$1 '
+        'SELECT metodo, notas FROM hosteleria_pagos WHERE huesped_id = \$1 '
         'ORDER BY creado_en DESC, id DESC LIMIT 1',
         params: [huespedId],
       );
       if (filas.isEmpty) return null;
-      return filas.first['metodo'] as String?;
+      return (
+        metodo: filas.first['metodo'] as String?,
+        notas: filas.first['notas'] as String?,
+      );
     } catch (_) {
       // BD de producción sin la migración aplicada todavía.
       return null;

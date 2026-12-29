@@ -6,6 +6,7 @@ import '../../../../core/utils/formato_moneda.dart';
 import '../../data/hostel_cuentas_repository.dart';
 import '../../data/hostel_estancia_calculos.dart';
 import '../../data/hostel_whatsapp_vendidos_mensaje.dart';
+import '../../data/metodo_pago_models.dart';
 import '../../data/hosteleria_repository.dart';
 import '../widgets/cuentas_estancia_card.dart';
 import '../widgets/habitacion_detalle_cards.dart';
@@ -314,13 +315,21 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
       }
       if (!mounted) return;
       Navigator.pop(context, true);
-      String? metodoPago;
+      String? detallesPago;
       if (pagado && resultado.cobrarAhora) {
         try {
-          metodoPago =
-              await widget.repo.cuentas.ultimoMetodoPagoDeHuesped(r.huespedId);
+          final pago = await widget.repo.cuentas.ultimoPagoDeHuesped(
+              r.huespedId);
+          if (pago != null) {
+            final notasDetalles =
+                detallesPagoDesdeNotas(pago.notas);
+            if (notasDetalles.isNotEmpty) {
+              detallesPago =
+                  '${MetodoPago.nombreDe(pago.metodo ?? '')} $notasDetalles';
+            }
+          }
         } catch (_) {
-          metodoPago = null;
+          detallesPago = null;
         }
       }
       widget.onRenovacionRealizada?.call(RenovacionEstanciaDatos(
@@ -331,7 +340,7 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
         salidaAnterior: renovacion.fechaSalidaAnterior,
         nuevaSalida: renovacion.reserva.fechaSalida,
         estaPagado: pagado,
-        metodoPago: metodoPago,
+        detallesPago: detallesPago,
       ));
     } catch (e) {
       if (!mounted) return;
