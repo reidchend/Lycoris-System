@@ -55,6 +55,12 @@ class CierreDetalleDialog extends StatelessWidget {
                   valor: '\$${cierre.cajaFinal.toStringAsFixed(2)}',
                   bold: true,
                   color: Colors.green),
+              if (cierre.reporteSimple.cuentasPendientes > 0)
+                _Fila(
+                    label:
+                        'Cuentas pendientes (${cierre.reporteSimple.cuentasPendientes})',
+                    valor:
+                        '\$${cierre.reporteSimple.montoCuentasPendientes.toStringAsFixed(2)}'),
               const Divider(),
               Text('Reporte simple', style: texto.titleMedium),
               const SizedBox(height: 8),

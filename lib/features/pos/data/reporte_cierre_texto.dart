@@ -90,6 +90,15 @@ String reporteSimpleTexto(CierreCaja c) {
     }
     sb.writeln('');
   }
+
+  if (c.reporteSimple.cuentasPendientes > 0) {
+    sb.writeln('🏨 *CUENTAS PENDIENTES*');
+    sb.writeln('  ${c.reporteSimple.cuentasPendientes} '
+        'comanda(s) cargada(s) a habitación');
+    sb.writeln('  _Incluidas en el conteo de productos e ingredientes; '
+        'se cobran aparte y no suman a la caja._');
+    sb.writeln('');
+  }
   sb.writeln('_Lycoris POS_');
   return sb.toString();
 }
@@ -118,6 +127,14 @@ String reporteDetalladoTexto(CierreCaja c) {
     sb.writeln('---------------------');
     sb.writeln('${c.reporteSimple.ventasFueraTurno} ventas cobradas con un turno '
         'ya cerrado; NO están incluidas en este cierre.');
+    sb.writeln('');
+  }
+  if (c.reporteSimple.cuentasPendientes > 0) {
+    sb.writeln('CUENTAS PENDIENTES');
+    sb.writeln('------------------');
+    sb.writeln('${c.reporteSimple.cuentasPendientes} comanda(s) cargada(s) a '
+        'habitación. Su consumo ya está incluido en el desglose por '
+        'ingrediente; se cobra aparte y no suma a la caja.');
     sb.writeln('');
   }
   sb.writeln('DESGLOSE POR INGREDIENTE');

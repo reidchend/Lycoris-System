@@ -103,11 +103,22 @@ class ReporteSimple {
     this.ventasFueraTurno = 0,
     this.montoFueraTurno = 0,
     this.porUsuario = const [],
+    this.cuentasPendientes = 0,
+    this.montoCuentasPendientes = 0,
   });
 
   final List<LineaVenta> lineas;
   final double totalGeneral;
   final List<ResumenContorno> contornos;
+
+  /// Comandas dejadas como cuenta pendiente durante el turno cuyos consumos
+  /// YA están incluidos en [lineas] y [contornos] (descuentan inventario).
+  /// Su cobro es posterior y no suma a la caja de este turno.
+  final int cuentasPendientes;
+
+  /// Valor de los consumos de [cuentasPendientes] cargados a habitación.
+  /// Informativo (no forma parte de `CierreCaja.totalVentas` ni `cajaFinal`).
+  final double montoCuentasPendientes;
 
   /// Desglose de ventas por usuario del turno compartido. Vacío en cierres
   /// anteriores al modelo de turnos compartidos.
@@ -130,6 +141,10 @@ class ReporteSimple {
           'ventas_fuera_turno': ventasFueraTurno,
           'monto_fuera_turno': montoFueraTurno,
         },
+        if (cuentasPendientes > 0) ...{
+          'cuentas_pendientes': cuentasPendientes,
+          'monto_cuentas_pendientes': montoCuentasPendientes,
+        },
       };
 
   factory ReporteSimple.fromJson(Map<String, dynamic> j) => ReporteSimple(
@@ -146,6 +161,9 @@ class ReporteSimple {
                     e as Map<String, dynamic>))
                 .toList() ??
             const [],
+        cuentasPendientes: (j['cuentas_pendientes'] as num?)?.toInt() ?? 0,
+        montoCuentasPendientes:
+            (j['monto_cuentas_pendientes'] as num?)?.toDouble() ?? 0,
       );
 }
 

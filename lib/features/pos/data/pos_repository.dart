@@ -867,6 +867,7 @@ class PosRepository {
   /// Genera el cierre de caja completo (caja + reportes) para una sesión
   Future<CierreCaja> generarCierre(int sesionId) async {
     final ventasRepo = PosVentasRepository(_db);
+    final momentoCierre = DateTime.now();
 
     // 1. Obtener sesión y usuario
     final sRows = await _db.client
@@ -906,8 +907,12 @@ class PosRepository {
     final totalVentas = await _totalVigenteDeSesion(sesionId);
     final cajaFinal = cajaInicial + totalVentas;
 
-    // 3. Reporte simple: items vendidos agregados (desde items_json de la venta)
-    final resumen = await ventasRepo.resumenItemsVentaDeSesion(sesionId);
+    // 3. Reporte simple: items consumidos en el turno agregados (ventas
+    // cobradas + comandas dejadas como cuenta pendiente en la franja del turno,
+    // que también descontaron inventario). Las cuentas pendientes NO suman a
+    // `totalVentas`/`cajaFinal` porque su dinero todavía no entró a la caja.
+    final resumen = await ventasRepo.resumenItemsVentaDeSesion(
+        sesionId, hasta: momentoCierre);
     final Map<String, LineaVenta> lineasMap = {};
     for (final m in resumen.lineas) {
       final key = m['producto_nombre'].toString();
@@ -941,8 +946,8 @@ class PosRepository {
     //     en este cierre, pero se reportan como aviso para que el cierre no
     //     quede incompleto en silencio (p. ej. otra terminal que siguió
     //     cobrando con un turno ya cerrado).
-    final fueraTurno = await ventasFueraDeTurno(
-        sesionId, s['abierta_en'] as String?, DateTime.now().toIso8601String());
+    final fueraTurno = await ventasFueraDeTurno(sesionId,
+        s['abierta_en'] as String?, momentoCierre.toIso8601String());
 
     final reporteSimple = ReporteSimple(
       lineas: lineas,
@@ -951,11 +956,13 @@ class PosRepository {
       ventasFueraTurno: fueraTurno.cantidad,
       montoFueraTurno: fueraTurno.total,
       porUsuario: porUsuario,
+      cuentasPendientes: resumen.cuentasPendientes,
+      montoCuentasPendientes: resumen.montoCuentasPendientes,
     );
 
     // 4. Reporte detallado: desglose por ingrediente
-    final desglosesRaw =
-        await ventasRepo.desgloseIngredientesDeSesion(sesionId);
+    final desglosesRaw = await ventasRepo.desgloseIngredientesDeSesion(
+        sesionId, hasta: momentoCierre);
     final desgloses = desglosesRaw
         .map((d) => DesgloseIngrediente(
               ingrediente: d['ingrediente'] as String,
@@ -977,7 +984,7 @@ class PosRepository {
       usuarioId: aperturistaId,
       usuarioNombre: usuarioNombre,
       abiertaEn: s['abierta_en'] as String,
-      cerradaEn: DateTime.now().toIso8601String(),
+      cerradaEn: momentoCierre.toIso8601String(),
       cajaInicial: cajaInicial,
       totalVentas: totalVentas,
       cajaFinal: cajaFinal,

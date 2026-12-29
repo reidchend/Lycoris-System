@@ -126,6 +126,24 @@ class _CierreTurnoDialogState extends State<_CierreTurnoDialog> {
               bold: true,
               color: scheme.primary,
             ),
+            if (c.reporteSimple.cuentasPendientes > 0) ...[
+              const SizedBox(height: 8),
+              _ResumenRow(
+                label:
+                    'Cuentas pendientes (${c.reporteSimple.cuentasPendientes})',
+                valor:
+                    '\$${_fmtNum(c.reporteSimple.montoCuentasPendientes)}',
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  'Su consumo ya está incluido en el resumen de productos e '
+                  'ingredientes, pero no suma a la caja porque aún no se cobra.',
+                  style: TextStyle(
+                      fontSize: 11, color: scheme.onSurfaceVariant),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
 
             // Desglose por usuario del turno compartido

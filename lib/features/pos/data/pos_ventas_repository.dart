@@ -544,8 +544,16 @@ class PosVentasRepository {
       'creado_en': now,
     });
 
-    // 4. Cerrar la comanda sin crear venta
-    await cambiarEstadoComanda(comandaId, 'cerrada');
+    // 4. Cerrar la comanda sin crear venta, dejando guardados en la comanda
+    // exactamente los consumos nuevos que descontaron inventario y se cargaron
+    // al huésped (sin deudas previas integradas). Así "Ver comanda" y el cierre
+    // de turno leen los mismos ítems aunque la comanda ya estuviera guardada.
+    await _db.updateById('pos_comandas', comandaId, {
+      'estado': 'cerrada',
+      'items_json': jsonEncode(itemsSinCuentasPendientes),
+      'total': totalSinCuentasPendientes,
+      'updated_at': now,
+    });
 
     // 5. Invalidar caché de ocupación
     // (El llamador hará ref.invalidate de providers)
@@ -1089,22 +1097,182 @@ class PosVentasRepository {
     return result;
   }
 
-  /// Resumen de items vendidos en una sesión (para el reporte simple del cierre).
+  static DateTime? _fechaLocal(dynamic valor) {
+    if (valor == null) return null;
+    if (valor is DateTime) return valor.toLocal();
+    return DateTime.tryParse(valor.toString())?.toLocal();
+  }
+
+  static final RegExp _refComandaPos = RegExp(r'^POS-(\d+)$');
+  static final RegExp _descComandaPos = RegExp(r'\(comanda #(\d+)\)');
+
+  static int? _comandaIdDeCuenta(Map<String, dynamic> cuenta) {
+    final ref = (cuenta['referencia'] as String? ?? '').trim();
+    final mRef = _refComandaPos.firstMatch(ref);
+    if (mRef != null) return int.tryParse(mRef.group(1)!);
+    // Las cuentas cobradas desde Hostelería pierden la referencia `POS-...`
+    // (pasan a `PAGO-...`), pero conservan la descripción original.
+    final desc = cuenta['descripcion'] as String? ?? '';
+    final mDesc = _descComandaPos.firstMatch(desc);
+    if (mDesc != null) return int.tryParse(mDesc.group(1)!);
+    return null;
+  }
+
+  static List<Map<String, dynamic>> _itemsSinCuentasPendientes(
+      String? itemsJson) {
+    if (itemsJson == null || itemsJson.isEmpty) {
+      return const [];
+    }
+    try {
+      final decoded = jsonDecode(itemsJson);
+      if (decoded is! List) return const [];
+      return [
+        for (final raw in decoded)
+          if (raw is Map && (raw['tipo'] as String?) != 'cuenta_pendiente')
+            raw.map((k, v) => MapEntry(k.toString(), v)),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Consumos de comandas dejadas como cuenta pendiente durante la franja del
+  /// turno (`[abierta_en, hasta)` según `hosteleria_cuentas.creado_en`).
   ///
-  /// Se arma desde `pos_ventas.items_json` para que el reporte coincida con lo
-  /// realmente vendido (productos, platos y contornos, incluso platos sin
-  /// ingredientes asignados). Los contornos se agrupan aparte como referencia
-  /// informativa (su costo ya está incluido en el plato base).
-  Future<({List<Map<String, dynamic>> lineas, List<ResumenContorno> contornos})>
-      resumenItemsVentaDeSesion(int sesionId) async {
+  /// Al dejar una comanda como cuenta pendiente (`dejarComoCuentaPendiente`) se
+  /// descuenta inventario de inmediato pero NO se crea fila en `pos_ventas`.
+  /// Para que el cierre refleje ese consumo (y coincida con la baja de stock),
+  /// se leen los ítems desde la comanda asociada a esas cuentas.
+  ///
+  /// Reglas para no duplicar ni arrastrar consumos de otros turnos:
+  /// - La franja se mide por `creado_en` de la cuenta (momento en que salió el
+  ///   stock), no por `pos_comandas.sesion_id` ni `updated_at`.
+  /// - Solo comandas que siguen cerradas como cuenta pendiente: si fue
+  ///   devuelta/reabierta (`estado != 'cerrada'`), se contará cuando se cobre.
+  /// - Se excluye cualquier comanda que ya tenga una venta `pos_ventas` vigente
+  ///   posterior (reabierta y cobrada: su consumo ya entra por `pos_ventas`).
+  /// - Se procesa cada `comandaId` una sola vez aunque tenga más de una cuenta.
+  Future<({List<Map<String, dynamic>> items, int comandas, double monto})>
+      _cuentasPendientesDelTurno(int sesionId, {DateTime? hasta}) async {
+    const vacio = (
+      items: <Map<String, dynamic>>[],
+      comandas: 0,
+      monto: 0.0,
+    );
+    final sRows = await _db.client
+        .from('pos_sesiones')
+        .select('abierta_en, cerrada_en')
+        .eq('id', sesionId)
+        .limit(1);
+    if (sRows.isEmpty) return vacio;
+    final desde = _fechaLocal(sRows.first['abierta_en']);
+    if (desde == null) return vacio;
+    final limite = hasta ?? _fechaLocal(sRows.first['cerrada_en']) ?? DateTime.now();
+
+    final cuentas = await _db.client
+        .from('hosteleria_cuentas')
+        .select('id, referencia, descripcion, creado_en')
+        .eq('tipo', 'deuda')
+        .or('descripcion.ilike.Consumo POS habitación %,referencia.like.POS-%') as List;
+
+    final candidatos = <({int comandaId, DateTime creada})>[];
+    final vistos = <int>{};
+    for (final raw in cuentas) {
+      final c = (raw as Map).cast<String, dynamic>();
+      final creada = _fechaLocal(c['creado_en']);
+      if (creada == null || creada.isBefore(desde) || !creada.isBefore(limite)) {
+        continue;
+      }
+      final comandaId = _comandaIdDeCuenta(c);
+      if (comandaId == null || !vistos.add(comandaId)) continue;
+      candidatos.add((comandaId: comandaId, creada: creada));
+    }
+    if (candidatos.isEmpty) return vacio;
+
+    candidatos.sort((a, b) => a.creada.compareTo(b.creada));
+    final ids = [for (final c in candidatos) c.comandaId];
+
+    final cRows = await _db.client
+        .from('pos_comandas')
+        .select('id, estado, items_json')
+        .inFilter('id', ids) as List;
+    final comandasPorId = <int, Map<String, dynamic>>{
+      for (final r in cRows)
+        if (r is Map && r['id'] != null)
+          (r['id'] as num).toInt(): r.cast<String, dynamic>(),
+    };
+
+    final vRows = await _db.client
+        .from('pos_ventas')
+        .select('comanda_id, created_at')
+        .inFilter('comanda_id', ids)
+        .eq('estado', 'vigente') as List;
+    final cobradasDespues = <int>{};
+    for (final raw in vRows) {
+      final v = (raw as Map).cast<String, dynamic>();
+      final cid = (v['comanda_id'] as num?)?.toInt();
+      if (cid == null) continue;
+      final cand = candidatos.where((c) => c.comandaId == cid).firstOrNull;
+      if (cand == null) continue;
+      final creadaVenta = _fechaLocal(v['created_at']);
+      // Una venta posterior a la carga al huésped (reapertura y cobro) ya la
+      // contabiliza. Una anterior no debería existir, pero no la bloquea.
+      if (creadaVenta == null || !creadaVenta.isBefore(cand.creada)) {
+        cobradasDespues.add(cid);
+      }
+    }
+
+    final items = <Map<String, dynamic>>[];
+    var monto = 0.0;
+    var comandas = 0;
+    for (final cand in candidatos) {
+      if (cobradasDespues.contains(cand.comandaId)) continue;
+      final comanda = comandasPorId[cand.comandaId];
+      if (comanda == null) continue;
+      // Devuelta / reabierta: ya no está dejada como cuenta pendiente.
+      if ((comanda['estado'] as String? ?? '') != 'cerrada') continue;
+      final itemsComanda =
+          _itemsSinCuentasPendientes(comanda['items_json'] as String?);
+      if (itemsComanda.isEmpty) continue;
+      comandas++;
+      for (final item in itemsComanda) {
+        final cant = (item['cantidad'] as num?)?.toDouble() ?? 1;
+        final precio = (item['precio'] as num?)?.toDouble() ?? 0;
+        monto += cant * precio;
+        items.add(item);
+      }
+    }
+
+    return (items: items, comandas: comandas, monto: monto);
+  }
+
+  /// Resumen de items consumidos en una sesión (para el reporte simple del cierre).
+  ///
+  /// Incluye tanto lo cobrado (`pos_ventas.items_json` vigente) como los
+  /// consumos dejados como cuenta pendiente en la franja del turno (que ya
+  /// descontaron inventario). Los ítems `tipo == 'cuenta_pendiente'` de una
+  /// venta son cobro de deudas viejas ya contadas al dejarlas pendientes (o en
+  /// su turno original) y no descuentan stock: no se suman otra vez.
+  ///
+  /// Los contornos se agrupan aparte como referencia informativa (su costo ya
+  /// está incluido en el plato base).
+  Future<
+      ({
+        List<Map<String, dynamic>> lineas,
+        List<ResumenContorno> contornos,
+        int cuentasPendientes,
+        double montoCuentasPendientes,
+      })> resumenItemsVentaDeSesion(int sesionId, {DateTime? hasta}) async {
     final ventas = await getVentasPorSesion(sesionId);
     final vigentes = ventas.where((v) => v.estado == 'vigente').toList();
-    if (vigentes.isEmpty) {
-      return (
-        lineas: <Map<String, dynamic>>[],
-        contornos: <ResumenContorno>[],
-      );
+    final pendientes =
+        await _cuentasPendientesDelTurno(sesionId, hasta: hasta);
+
+    final todosItems = <Map<String, dynamic>>[];
+    for (final venta in vigentes) {
+      todosItems.addAll(_itemsSinCuentasPendientes(venta.itemsJson));
     }
+    todosItems.addAll(pendientes.items);
 
     final catCache = <String, String>{};
 
@@ -1133,57 +1301,52 @@ class PosVentasRepository {
 
     final acumulado = <String, Map<String, dynamic>>{};
     final contornosAcum = <String, Map<String, dynamic>>{};
-    for (final venta in vigentes) {
-      final itemsJson = venta.itemsJson;
-      if (itemsJson == null || itemsJson.isEmpty) continue;
-      final items = jsonDecode(itemsJson) as List;
-      for (final item in items) {
-        final pid = item['id'] as int?;
-        if (pid == null) continue;
-        final cant = (item['cantidad'] as num?)?.toDouble() ?? 1;
-        final tipo = (item['tipo'] as String? ?? '').toLowerCase();
-        final nombre = item['nombre'] as String? ?? 'Item #$pid';
-        final precio = (item['precio'] as num?)?.toDouble() ?? 0;
+    for (final item in todosItems) {
+      final pid = (item['id'] as num?)?.toInt();
+      if (pid == null) continue;
+      final cant = (item['cantidad'] as num?)?.toDouble() ?? 1;
+      final tipo = (item['tipo'] as String? ?? '').toLowerCase();
+      final nombre = item['nombre'] as String? ?? 'Item #$pid';
+      final precio = (item['precio'] as num?)?.toDouble() ?? 0;
 
-        String categoria;
-        if (tipo == 'producto') {
-          final prod = await getProductoById(pid);
-          categoria = await categoriaProducto(prod?.categoriaId);
-        } else {
-          final plato = await _getPlatoById(pid);
-          categoria = plato != null
-              ? await categoriaPlato(plato.categoriaId)
-              : 'Sin categoría';
-        }
+      String categoria;
+      if (tipo == 'producto') {
+        final prod = await getProductoById(pid);
+        categoria = await categoriaProducto(prod?.categoriaId);
+      } else {
+        final plato = await _getPlatoById(pid);
+        categoria = plato != null
+            ? await categoriaPlato(plato.categoriaId)
+            : 'Sin categoría';
+      }
 
-        final key = '$tipo-$pid';
-        final m = acumulado.putIfAbsent(
-            key,
+      final key = '$tipo-$pid';
+      final m = acumulado.putIfAbsent(
+          key,
+          () => {
+                'producto_nombre': nombre,
+                'cantidad': 0.0,
+                'precio_venta': precio,
+                'categoria': categoria,
+              });
+      m['cantidad'] = (m['cantidad'] as double) + cant;
+
+      // Contornos servidos con el plato (informativo, agrupado por contorno)
+      final contornos =
+          (item['contornos'] as List?)?.cast<String>() ?? const [];
+      final cantidades = (item['contorno_cantidades'] as List?) ?? const [];
+      for (var i = 0; i < contornos.length; i++) {
+        final cNombre = contornos[i];
+        final porcion = i < cantidades.length
+            ? ((cantidades[i] as num?)?.toDouble() ?? 1)
+            : 1;
+        final cm = contornosAcum.putIfAbsent(
+            cNombre,
             () => {
-                  'producto_nombre': nombre,
+                  'nombre': cNombre,
                   'cantidad': 0.0,
-                  'precio_venta': precio,
-                  'categoria': categoria,
                 });
-        m['cantidad'] = (m['cantidad'] as double) + cant;
-
-        // Contornos servidos con el plato (informativo, agrupado por contorno)
-        final contornos =
-            (item['contornos'] as List?)?.cast<String>() ?? const [];
-        final cantidades = (item['contorno_cantidades'] as List?) ?? const [];
-        for (var i = 0; i < contornos.length; i++) {
-          final cNombre = contornos[i];
-          final porcion = i < cantidades.length
-              ? ((cantidades[i] as num?)?.toDouble() ?? 1)
-              : 1;
-          final cm = contornosAcum.putIfAbsent(
-              cNombre,
-              () => {
-                    'nombre': cNombre,
-                    'cantidad': 0.0,
-                  });
-          cm['cantidad'] = (cm['cantidad'] as double) + cant * porcion;
-        }
+        cm['cantidad'] = (cm['cantidad'] as double) + cant * porcion;
       }
     }
 
@@ -1197,7 +1360,12 @@ class PosVentasRepository {
           cantidad: c['cantidad'] as double,
         ),
     ]..sort((a, b) => a.nombre.compareTo(b.nombre));
-    return (lineas: lineas, contornos: contornos);
+    return (
+      lineas: lineas,
+      contornos: contornos,
+      cuentasPendientes: pendientes.comandas,
+      montoCuentasPendientes: pendientes.monto,
+    );
   }
 
   Future<PosPlato?> _getPlatoById(int platoId) async {
@@ -1216,15 +1384,27 @@ class PosVentasRepository {
     return rows.isNotEmpty ? rows.first['nombre'] as String : 'Sin categoría';
   }
 
-  /// Desglose por ingrediente para una sesión: total consumido, stock final, usos por plato
+  /// Desglose por ingrediente para una sesión: total consumido, stock final, usos por plato.
+  ///
+  /// Usa la misma base de ítems que [resumenItemsVentaDeSesion] (ventas vigentes
+  /// sin ítems `cuenta_pendiente` + consumos dejados como cuenta pendiente en
+  /// el turno) para que el `total_consumido` cuadre con la bajada real de stock.
   Future<List<Map<String, dynamic>>> desgloseIngredientesDeSesion(
-      int sesionId) async {
-    // 1. Obtener ventas vigentes de la sesión con sus items
+      int sesionId, {DateTime? hasta}) async {
+    // 1. Obtener ítems consumidos en el turno (ventas vigentes + pendientes)
     final ventas = await getVentasPorSesion(sesionId);
     final ventasVigentes = ventas.where((v) => v.estado == 'vigente').toList();
-    if (ventasVigentes.isEmpty) return [];
+    final pendientes =
+        await _cuentasPendientesDelTurno(sesionId, hasta: hasta);
 
-    // 2. Acumular ingredientes a partir de items_json de cada venta
+    final items = <Map<String, dynamic>>[];
+    for (final venta in ventasVigentes) {
+      items.addAll(_itemsSinCuentasPendientes(venta.itemsJson));
+    }
+    items.addAll(pendientes.items);
+    if (items.isEmpty) return [];
+
+    // 2. Acumular ingredientes a partir de los ítems consumidos
     final Map<int, Map<String, dynamic>> ingredientesAcum = {};
 
     void acumularIngrediente(
@@ -1247,26 +1427,38 @@ class PosVentasRepository {
       usos.add({'plato': platoNombre, 'cantidad': cantidad});
     }
 
-    for (final venta in ventasVigentes) {
-      final itemsJson = venta.itemsJson;
-      if (itemsJson == null || itemsJson.isEmpty) continue;
-      final items = jsonDecode(itemsJson) as List;
-      for (final item in items) {
-        final pid = item['id'] as int?;
-        final cant = (item['cantidad'] as num?)?.toDouble() ?? 1;
-        if (pid == null) continue;
+    for (final item in items) {
+      final pid = (item['id'] as num?)?.toInt();
+      final cant = (item['cantidad'] as num?)?.toDouble() ?? 1;
+      if (pid == null) continue;
 
-        final tipo = (item['tipo'] as String? ?? '').toLowerCase();
+      final tipo = (item['tipo'] as String? ?? '').toLowerCase();
 
-        if (tipo == 'producto') {
-          // Producto para la venta: se descarga a sí mismo
-          final prod = await getProductoById(pid);
-          final prodNombre = prod?.nombre ?? 'Producto #$pid';
-          acumularIngrediente(pid, prodNombre, cant, prodNombre);
-        } else if (tipo == 'plato' || tipo == 'contorno') {
-          // Plato o contorno compuesto: desglosar ingredientes de la tabla platos
-          final ing = await getPlatoIngredientes(pid);
-          // Para el nombre del plato, consultar tabla platos
+      if (tipo == 'producto') {
+        // Producto para la venta: se descarga a sí mismo
+        final prod = await getProductoById(pid);
+        final prodNombre = prod?.nombre ?? 'Producto #$pid';
+        acumularIngrediente(pid, prodNombre, cant, prodNombre);
+      } else if (tipo == 'plato' || tipo == 'contorno') {
+        // Plato o contorno compuesto: desglosar ingredientes de la tabla platos
+        final ing = await getPlatoIngredientes(pid);
+        // Para el nombre del plato, consultar tabla platos
+        final platoRows = await _db.client
+            .from('platos')
+            .select('nombre')
+            .eq('id', pid)
+            .limit(1);
+        final platoNombre = platoRows.isNotEmpty
+            ? platoRows.first['nombre'] as String
+            : 'Plato #$pid';
+        for (final i in ing) {
+          acumularIngrediente(
+              i.productoId, i.nombre, i.cantidad * cant, platoNombre);
+        }
+      } else {
+        // Fallback: intentar como plato si no es producto explícito
+        final ing = await getPlatoIngredientes(pid);
+        if (ing.isNotEmpty) {
           final platoRows = await _db.client
               .from('platos')
               .select('nombre')
@@ -1279,50 +1471,33 @@ class PosVentasRepository {
             acumularIngrediente(
                 i.productoId, i.nombre, i.cantidad * cant, platoNombre);
           }
-        } else {
-          // Fallback: intentar como plato si no es producto explícito
-          final ing = await getPlatoIngredientes(pid);
-          if (ing.isNotEmpty) {
-            final platoRows = await _db.client
-                .from('platos')
-                .select('nombre')
-                .eq('id', pid)
-                .limit(1);
-            final platoNombre = platoRows.isNotEmpty
-                ? platoRows.first['nombre'] as String
-                : 'Plato #$pid';
-            for (final i in ing) {
-              acumularIngrediente(
-                  i.productoId, i.nombre, i.cantidad * cant, platoNombre);
-            }
-          }
         }
+      }
 
-        // Contornos
-        final cids = <int>[
-          ...?((item['contorno_ids'] as List?)
-              ?.cast<num>()
-              .map((n) => n.toInt())),
-        ];
-        final cantidades = (item['contorno_cantidades'] as List?) ?? const [];
-        for (var i = 0; i < cids.length; i++) {
-          final cid = cids[i];
-          final porcion = i < cantidades.length
-              ? ((cantidades[i] as num?)?.toDouble() ?? 1)
-              : 1;
-          final ing = await getPlatoIngredientes(cid);
-          final contornoRows = await _db.client
-              .from('platos')
-              .select('nombre')
-              .eq('id', cid)
-              .limit(1);
-          final contornoNombre = contornoRows.isNotEmpty
-              ? contornoRows.first['nombre'] as String
-              : 'Contorno #$cid';
-          for (final i in ing) {
-            acumularIngrediente(i.productoId, i.nombre,
-                i.cantidad * cant * porcion, contornoNombre);
-          }
+      // Contornos
+      final cids = <int>[
+        ...?((item['contorno_ids'] as List?)
+            ?.cast<num>()
+            .map((n) => n.toInt())),
+      ];
+      final cantidades = (item['contorno_cantidades'] as List?) ?? const [];
+      for (var i = 0; i < cids.length; i++) {
+        final cid = cids[i];
+        final porcion = i < cantidades.length
+            ? ((cantidades[i] as num?)?.toDouble() ?? 1)
+            : 1;
+        final ing = await getPlatoIngredientes(cid);
+        final contornoRows = await _db.client
+            .from('platos')
+            .select('nombre')
+            .eq('id', cid)
+            .limit(1);
+        final contornoNombre = contornoRows.isNotEmpty
+            ? contornoRows.first['nombre'] as String
+            : 'Contorno #$cid';
+        for (final i in ing) {
+          acumularIngrediente(i.productoId, i.nombre,
+              i.cantidad * cant * porcion, contornoNombre);
         }
       }
     }

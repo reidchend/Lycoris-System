@@ -24,6 +24,34 @@ class ReporteSimpleView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (reporte.cuentasPendientes > 0) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: scheme.secondaryContainer.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.hotel_outlined,
+                    size: 18, color: scheme.onSecondaryContainer),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Las cantidades incluyen ${reporte.cuentasPendientes} '
+                    'comanda(s) dejadas como cuenta pendiente '
+                    '(consumo ya descontado del inventario). Su dinero se '
+                    'cobrará aparte y no está en la caja de este turno.',
+                    style: texto.bodySmall
+                        ?.copyWith(color: scheme.onSecondaryContainer),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
         for (final entry in porCategoria.entries) ...[
           _CategoriaCard(
             categoria: entry.key,
@@ -58,19 +86,55 @@ class ReporteSimpleView extends StatelessWidget {
             color: scheme.primaryContainer,
             borderRadius: BorderRadius.circular(8),
           ),
-          child: Row(
+          child: Column(
             children: [
-              Expanded(
-                child: Text('TOTAL GENERAL',
-                    style: texto.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: scheme.onPrimaryContainer)),
+              if (reporte.cuentasPendientes > 0) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('Valor cobrado en caja',
+                          style: texto.bodySmall?.copyWith(
+                              color: scheme.onPrimaryContainer)),
+                    ),
+                    Text(
+                        '\$${fmtNumCierre(reporte.totalGeneral - reporte.montoCuentasPendientes)}',
+                        style: texto.bodySmall
+                            ?.copyWith(color: scheme.onPrimaryContainer)),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                          'Cuentas pendientes (${reporte.cuentasPendientes})',
+                          style: texto.bodySmall?.copyWith(
+                              color: scheme.onPrimaryContainer)),
+                    ),
+                    Text('\$${fmtNumCierre(reporte.montoCuentasPendientes)}',
+                        style: texto.bodySmall
+                            ?.copyWith(color: scheme.onPrimaryContainer)),
+                  ],
+                ),
+                Divider(
+                    height: 12,
+                    color: scheme.onPrimaryContainer.withValues(alpha: 0.25)),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('TOTAL GENERAL',
+                        style: texto.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: scheme.onPrimaryContainer)),
+                  ),
+                  const SizedBox(width: 8),
+                  Text('\$${fmtNumCierre(reporte.totalGeneral)}',
+                      style: texto.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: scheme.onPrimaryContainer)),
+                ],
               ),
-              const SizedBox(width: 8),
-              Text('\$${fmtNumCierre(reporte.totalGeneral)}',
-                  style: texto.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: scheme.onPrimaryContainer)),
             ],
           ),
         ),
