@@ -49,6 +49,8 @@ class ComandaScreen extends ConsumerStatefulWidget {
     required this.onBack,
     required this.onLogout,
     this.onComandaMovida,
+    this.esImpresionNativaOverride,
+    this.imprimirNativoOverride,
   });
 
   final PosSesionActiva sesion;
@@ -57,6 +59,11 @@ class ComandaScreen extends ConsumerStatefulWidget {
   final String? habitacionesTexto; // 'Particular' | '101, 103' | null
   final VoidCallback onBack;
   final VoidCallback onLogout;
+
+  /// Inyección opcional para pruebas: evita tocar la impresora física.
+  final bool Function()? esImpresionNativaOverride;
+  final Future<void> Function(String dispositivo, List<int> bytes)?
+      imprimirNativoOverride;
 
   /// Tras mover la comanda a otra casilla, reabrir con la nueva ubicación.
   final void Function(int? mesaId, int? habitacionId)? onComandaMovida;
@@ -824,6 +831,10 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
   /// Deja la comanda como cuenta pendiente en Hostelería: descuenta inventario,
   /// cierra la comanda sin crear venta y registra una deuda en
   /// `hosteleria_cuentas` asociada a la reserva/ocupante de la habitación.
+  ///
+  /// Después de registrar la deuda imprime el ticket de la comanda
+  /// (PARA COCINA, con precios, total y habitación real) para que cocina
+  /// reciba y prepare el consumo cargado al huésped.
   Future<void> _dejarCuentaPendiente() async {
     if (_cobrando || !mounted) return;
     if (widget.habitacion == null) {
@@ -832,42 +843,71 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
       return;
     }
     final habId = widget.habitacion!.id;
-    final itemsJson = [for (final i in _items) i.toJson()];
-    final total = _items.fold<double>(0, (s, i) => s + i.subtotal);
+    // Solo consumos nuevos (mismo filtro que `dejarComoCuentaPendiente`):
+    // las deudas previas integradas no se vuelven a cargar ni a enviar a cocina.
+    final consumosNuevos = [
+      for (final i in _items)
+        if (i.tipo != 'cuenta_pendiente') i,
+    ];
+    if (consumosNuevos.isEmpty) {
+      _snack('No hay consumos nuevos para cargar a la habitación.',
+          error: true);
+      return;
+    }
+    final itemsJson = [for (final i in consumosNuevos) i.toJson()];
+    final total = consumosNuevos.fold<double>(0, (s, i) => s + i.subtotal);
+    // Snapshot del ticket antes de limpiar `_items`.
+    final ticketItems = [for (final i in consumosNuevos) _aTicketItem(i)];
 
     setState(() => _cobrando = true);
     final repo = ref.read(posVentasRepoProvider)!;
-    final comandaId = _comandaId;
+    final comandaIdPrevio = _comandaId;
+    int? comandaIdCuenta;
     int? cuentaId;
     try {
-      if (comandaId == null) {
-        // No hay comanda guardada aún: guardar primero y luego procesar
-        final nuevaComandaId = await repo.guardarComanda(
-          widget.sesion.sesionId,
-          itemsJson,
-          total,
-          habitacionId: habId,
-          usuarioId: widget.sesion.usuario.id,
-          habitaciones: _habitacionesTexto,
-        );
-        cuentaId = await repo.dejarComoCuentaPendiente(
-          comandaId: nuevaComandaId,
-          habitacionId: habId,
-          sesionId: widget.sesion.sesionId,
-          usuarioId: widget.sesion.usuario.id,
-          items: itemsJson,
-          total: total,
-        );
-      } else {
-        // Comanda ya guardada: procesar directamente
-        cuentaId = await repo.dejarComoCuentaPendiente(
-          comandaId: comandaId,
-          habitacionId: habId,
-          sesionId: widget.sesion.sesionId,
-          usuarioId: widget.sesion.usuario.id,
-          items: itemsJson,
-          total: total,
-        );
+      try {
+        if (comandaIdPrevio == null) {
+          // No hay comanda guardada aún: guardar primero y luego procesar
+          final nuevaComandaId = await repo.guardarComanda(
+            widget.sesion.sesionId,
+            itemsJson,
+            total,
+            habitacionId: habId,
+            usuarioId: widget.sesion.usuario.id,
+            habitaciones: _habitacionesTexto,
+          );
+          comandaIdCuenta = nuevaComandaId;
+          cuentaId = await repo.dejarComoCuentaPendiente(
+            comandaId: nuevaComandaId,
+            habitacionId: habId,
+            sesionId: widget.sesion.sesionId,
+            usuarioId: widget.sesion.usuario.id,
+            items: itemsJson,
+            total: total,
+          );
+        } else {
+          // Comanda ya guardada: procesar directamente
+          comandaIdCuenta = comandaIdPrevio;
+          cuentaId = await repo.dejarComoCuentaPendiente(
+            comandaId: comandaIdPrevio,
+            habitacionId: habId,
+            sesionId: widget.sesion.sesionId,
+            usuarioId: widget.sesion.usuario.id,
+            items: itemsJson,
+            total: total,
+          );
+        }
+      } on SesionCerradaError {
+        _salirPorSesionCerrada();
+        return;
+      } catch (ex) {
+        if (!mounted) return;
+        final msg = ex is Exception
+            ? ex.toString().replaceFirst('Exception: ', '')
+            : '$ex';
+        mostrarSnackCopiable(context, 'Error al dejar cuenta pendiente: $msg',
+            error: true);
+        return;
       }
 
       // Refrescar ocupación y cuentas de Hostelería para que el grid y la
@@ -878,25 +918,57 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
       ref.invalidate(hostelEstadoProvider);
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(
-            'Cuenta pendiente creada (ID $cuentaId): ${formatoMoneda(total)} cargada a la habitación ${widget.habitacion!.numero}'),
-        backgroundColor: const Color(0xFF00695C),
-        duration: const Duration(seconds: 4),
-      ));
+
+      // Imprimir el ticket ANTES de salir (`_mostrarTicket` requiere que la
+      // pantalla siga montada para enviar a impresora o abrir el preview).
+      // La deuda YA quedó registrada en Hostelería: un fallo de impresión se
+      // avisa aparte y NUNCA reintenta ni revierte la carga al huésped.
+      final esNativo =
+          widget.esImpresionNativaOverride?.call() ?? puedeImprimirNativo;
+      var impresoTicket = false;
+      String? errorImpresion;
+      try {
+        final correlativo = await repo.siguienteCorrelativo();
+        if (!mounted) return;
+        impresoTicket = await _mostrarTicket(
+          items: ticketItems,
+          total: total,
+          comandaId: comandaIdCuenta ?? 0,
+          correlativo: correlativo,
+          esComandaCocina: true,
+        );
+      } catch (e) {
+        errorImpresion = '$e';
+      }
+
+      if (!mounted) return;
+      final habNumero = widget.habitacion!.numero;
+      final falloTicket =
+          errorImpresion != null || (esNativo && !impresoTicket);
+      if (falloTicket) {
+        mostrarSnackCopiable(
+          context,
+          'Cuenta pendiente CREADA (ID $cuentaId): ${formatoMoneda(total)} '
+          'cargada a la habitación $habNumero, pero no se pudo imprimir el '
+          'ticket. Avisar a cocina.'
+          '${errorImpresion != null ? '\nDetalle: $errorImpresion' : ''}',
+          error: true,
+          duration: const Duration(seconds: 12),
+        );
+      } else {
+        mostrarSnackCopiable(
+          context,
+          'Cuenta pendiente creada (ID $cuentaId): ${formatoMoneda(total)} '
+          'cargada a la habitación $habNumero'
+          '${esNativo ? ' · Ticket enviado a la impresora.' : '.'}',
+          error: false,
+          duration: const Duration(seconds: 5),
+        );
+      }
 
       _comandaId = null;
       _items.clear();
       widget.onBack();
-    } on SesionCerradaError {
-      _salirPorSesionCerrada();
-    } catch (ex) {
-      if (!mounted) return;
-      final msg = ex is Exception
-          ? ex.toString().replaceFirst('Exception: ', '')
-          : '$ex';
-      mostrarSnackCopiable(context, 'Error al dejar cuenta pendiente: $msg',
-          error: true);
     } finally {
       if (mounted) setState(() => _cobrando = false);
     }
@@ -966,7 +1038,7 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
     );
     if (!mounted) return false;
 
-    if (puedeImprimirNativo) {
+    if (widget.esImpresionNativaOverride?.call() ?? puedeImprimirNativo) {
       // Windows: enviar bytes ESC/POS raw a la impresora configurada.
       final bytes = construirTicketEscpos(
         items: items,
@@ -984,8 +1056,10 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
         esComandaCocina: esComandaCocina,
       );
       final dispositivo = await getPrinterDevice(ref.read(posRepoProvider)!);
+      final imprimir =
+          widget.imprimirNativoOverride ?? imprimirTicketNativo;
       try {
-        await imprimirTicketNativo(dispositivo ?? '', bytes);
+        await imprimir(dispositivo ?? '', bytes);
         _snack('Ticket enviado a la impresora');
         return true;
       } catch (e) {
