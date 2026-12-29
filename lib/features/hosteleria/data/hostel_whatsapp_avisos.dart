@@ -10,9 +10,10 @@ import 'hostel_whatsapp_vendidos_mensaje.dart';
 
 /// Avisos automáticos de Hostelería al tercer grupo del bot de WhatsApp.
 ///
-/// Envía el cierre de turno y las reservaciones nuevas (a futuro), sin tocar
-/// los grupos general ni de reportes del POS. Si el bot no responde, el
-/// repositorio de WhatsApp encola el mensaje en `whatsapp_queue` para reintentar.
+/// Envía el cierre de turno y las reservaciones nuevas cuya entrada es de
+/// mañana en adelante (nunca con entrada el mismo día), sin tocar los grupos
+/// general ni de reportes del POS. Si el bot no responde, el repositorio de
+/// WhatsApp encola el mensaje en `whatsapp_queue` para reintentar.
 class HostelWhatsappAvisos {
   HostelWhatsappAvisos(this._wa);
 
@@ -21,8 +22,20 @@ class HostelWhatsappAvisos {
   Future<bool> enviarCierreTurno(CierreCaja cierre) =>
       _wa.enviarHosteleria(hostelReporteCierreTexto(cierre));
 
-  Future<bool> enviarReservaNueva(HostelReserva reserva) =>
-      _wa.enviarHosteleria(mensajeNuevaReservaWhatsapp(reserva));
+  /// Envía el aviso `🏨 NUEVA RESERVA` al grupo de Hostelería SOLO si la fecha
+  /// de entrada es de mañana en adelante.
+  ///
+  /// Si la entrada es hoy (cualquier hora) o una fecha pasada, no envía ni
+  /// encola nada y retorna `true` (no queda mensaje pendiente).
+  Future<bool> enviarReservaNueva(
+    HostelReserva reserva, {
+    DateTime? ahora,
+  }) {
+    if (!esReservaFuturaParaWhatsapp(reserva, ahora: ahora)) {
+      return Future.value(true);
+    }
+    return _wa.enviarHosteleria(mensajeNuevaReservaWhatsapp(reserva));
+  }
 
   /// Aviso de habitación vendida por check-in (grupo dedicado).
   Future<bool> enviarCheckinVendido(VentaHabitacionDatos datos) =>
@@ -53,6 +66,23 @@ class HostelWhatsappAvisos {
       caption: caption ?? '📋 *Libro de huéspedes - INMV*',
     );
   }
+}
+
+/// Regla del aviso de reservaciones de WhatsApp (grupo de Hostelería):
+/// - Entrada HOY (mismo día calendario, a cualquier hora): NO se envía.
+/// - Entrada MAÑANA o cualquier día posterior: SÍ se envía al grupo.
+/// - Entrada en fechas pasadas: NO se envía.
+///
+/// Compara solo año/mes/día, ignorando la hora.
+bool esReservaFuturaParaWhatsapp(HostelReserva reserva, {DateTime? ahora}) {
+  final ref = ahora ?? DateTime.now();
+  final hoy = DateTime(ref.year, ref.month, ref.day);
+  final ingreso = DateTime(
+    reserva.fechaIngreso.year,
+    reserva.fechaIngreso.month,
+    reserva.fechaIngreso.day,
+  );
+  return ingreso.isAfter(hoy);
 }
 
 /// Texto del aviso por una reserva nueva (sin ocupar la habitación).

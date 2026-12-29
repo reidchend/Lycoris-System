@@ -6,6 +6,7 @@ import '../../../../core/utils/formato_moneda.dart';
 import '../../data/cuenta_models.dart';
 import '../../data/hostel_cuentas_repository.dart';
 import '../../data/hostel_estancia_calculos.dart';
+import '../../data/hostel_whatsapp_avisos.dart';
 import '../../data/hostel_whatsapp_vendidos_mensaje.dart';
 import '../../data/hosteleria_repository.dart';
 import '../../data/metodo_pago_models.dart';
@@ -851,7 +852,11 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
           excepcionAnticipada: _excepcionAnticipada,
           colchonAdicional: _colchonAdicional,
         );
-        if (widget.modo == CheckinModo.reserva) {
+        // Aviso de reserva nueva al grupo de Hostelería por WhatsApp:
+        // solo para reservas de mañana en adelante; si la entrada es hoy
+        // no se avisa (para el mismo día ya está el aviso de check-in).
+        if (widget.modo == CheckinModo.reserva &&
+            esReservaFuturaParaWhatsapp(reserva)) {
           widget.onReservaCreada?.call(reserva);
         }
       }
