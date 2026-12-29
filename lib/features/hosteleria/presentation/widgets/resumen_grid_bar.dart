@@ -300,10 +300,10 @@ class ResumenGridBar extends ConsumerWidget {
     ];
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.6)),
       ),
       // Un único scroll horizontal: se ve completa y centrada cuando cabe y,
@@ -315,7 +315,7 @@ class ResumenGridBar extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (var i = 0; i < chips.length; i++) ...[
-              if (i > 0) const SizedBox(width: 3),
+              if (i > 0) const SizedBox(width: 8),
               chips[i],
             ],
           ],
@@ -340,51 +340,51 @@ class ResumenGridBar extends ConsumerWidget {
     VoidCallback? onTap,
   }) {
     final contenido = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.09),
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: color.withValues(alpha: 0.28)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 6,
-            height: 6,
+            width: 8,
+            height: 8,
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
-          const SizedBox(width: 3),
+          const SizedBox(width: 6),
           if (label != null) ...[
             Text(
               label,
               maxLines: 1,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: color,
               ),
             ),
-            const SizedBox(width: 3),
+            const SizedBox(width: 6),
           ],
           Text(
             valor,
             key: ValueKey('resumen_valor_$id'),
             maxLines: 1,
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: 14,
               fontWeight: FontWeight.w800,
               color: color,
             ),
           ),
           if (extra != null) ...[
-            const SizedBox(width: 4),
+            const SizedBox(width: 8),
             Text(
               extra,
               key: ValueKey('resumen_extra_$id'),
               maxLines: 1,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w700,
                 color: color,
               ),
