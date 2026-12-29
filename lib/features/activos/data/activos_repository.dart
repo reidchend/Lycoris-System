@@ -3,6 +3,7 @@ import '../../../core/utils/prefijo_de_categoria.dart';
 import 'activo.dart';
 import 'activo_tipo.dart';
 import 'activos_categoria.dart';
+import 'ubicacion_habitacion.dart';
 
 /// Repositorio de activos — CRUD del catálogo de tipos y sus unidades.
 ///
@@ -765,10 +766,16 @@ class ActivosRepository {
 
   /// Unidades que cumplen los filtros (categoría/grupo/modelo desde el
   /// catálogo; ubicación/estado desde la unidad), con campos resueltos.
+  ///
+  /// - [ubicacion]: filtro exacto de ubicación (usado por el panel de Inventario).
+  /// - [habitacion]: número de habitación de Hostelería (ej. `'05'`). Compara
+  ///   de forma tolerante a prefijo `hab`, mayúsculas/minúsculas, espacios y
+  ///   ceros a la izquierda (`'hab05'`, `'HAB5'`, `'hab005'` son equivalentes).
   Future<List<Map<String, dynamic>>> getActivosConFiltros({
     int? categoriaId,
     String? grupo,
     String? ubicacion,
+    String? habitacion,
     String? modelo,
     String? estado,
   }) async {
@@ -788,8 +795,17 @@ class ActivosRepository {
     if (modelo != null && modelo.trim().isNotEmpty) {
       add('t.modelo = \$${i++}', modelo.trim());
     }
-    if (ubicacion != null && ubicacion.trim().isNotEmpty) {
-      add('a.ubicacion = \$${i++}', ubicacion.trim());
+    final numHabitacion =
+        habitacion != null ? numeroCanonicoUbicacion(habitacion) : null;
+    if (numHabitacion != null) {
+      add('$sqlNumeroUbicacionHabitacion = \$${i++}', numHabitacion);
+    } else {
+      final u = (ubicacion != null && ubicacion.trim().isNotEmpty)
+          ? ubicacion.trim()
+          : habitacion?.trim();
+      if (u != null && u.isNotEmpty) {
+        add('a.ubicacion = \$${i++}', u);
+      }
     }
     if (estado != null && estado.trim().isNotEmpty) {
       add('a.estado = \$${i++}', estado.trim());

@@ -5,13 +5,13 @@ import '../../../activos/data/activo.dart';
 import '../../../activos/data/activos_providers.dart';
 
 /// Diálogo de solo lectura que lista los activos del inventario cuya
-/// ubicación coincide con el número de la habitación seleccionada en el
-/// grid de Hostelería.
+/// ubicación corresponde a la habitación seleccionada en el grid de Hostelería.
 ///
-/// Vincula ambas tablas por el campo `ubicacion` de `activos`, que debe
-/// coincidir con `Habitacion.numero` (mismo identificador de habitación en
-/// Hostelería y en Inventario de Activos).
-class HabitacionActivosDialog extends ConsumerWidget {
+/// La comparación es tolerante a cómo se haya registrado la ubicación en el
+/// inventario: `'5'`, `'05'`, `'hab05'`, `'hab005'`, `'HAB05'`, `'Hab 5'`,
+/// `'habitación 5'` apuntan todas a la habitación 5, sin confundirlas con
+/// ubicaciones generales como `'Piso 5'` o `'Almacén 5'`.
+class HabitacionActivosDialog extends ConsumerStatefulWidget {
   const HabitacionActivosDialog({
     super.key,
     required this.numeroHabitacion,
@@ -19,14 +19,48 @@ class HabitacionActivosDialog extends ConsumerWidget {
   });
 
   final String numeroHabitacion;
+
+  /// Ubicación exacta alternativa si [numeroHabitacion] no es un número.
   final String? ubicacion;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final repo = ref.watch(activosRepoProvider);
-    final scheme = Theme.of(context).colorScheme;
+  ConsumerState<HabitacionActivosDialog> createState() =>
+      _HabitacionActivosDialogState();
+}
 
-    if (repo == null) {
+class _HabitacionActivosDialogState
+    extends ConsumerState<HabitacionActivosDialog> {
+  Future<List<Map<String, dynamic>>>? _fut;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final repo = ref.read(activosRepoProvider);
+    _fut = repo?.getActivosConFiltros(
+      habitacion: widget.numeroHabitacion,
+      ubicacion: widget.ubicacion ?? widget.numeroHabitacion,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant HabitacionActivosDialog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.numeroHabitacion != widget.numeroHabitacion ||
+        oldWidget.ubicacion != widget.ubicacion) {
+      final repo = ref.read(activosRepoProvider);
+      _fut = repo?.getActivosConFiltros(
+        habitacion: widget.numeroHabitacion,
+        ubicacion: widget.ubicacion ?? widget.numeroHabitacion,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final numeroHabitacion = widget.numeroHabitacion;
+
+    if (_fut == null) {
       return AlertDialog(
         title: Text('Activos de la habitación $numeroHabitacion'),
         content: const Text('Base de datos no disponible.'),
@@ -39,8 +73,7 @@ class HabitacionActivosDialog extends ConsumerWidget {
       );
     }
 
-    final filtroUbicacion = ubicacion ?? numeroHabitacion;
-    final fut = repo.getActivosConFiltros(ubicacion: filtroUbicacion);
+    final fut = _fut!;
 
     return AlertDialog(
       title: Text('Activos de la habitación $numeroHabitacion'),
