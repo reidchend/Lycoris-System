@@ -321,6 +321,7 @@ class _HabitacionDetalleDialogState extends State<HabitacionDetalleDialog> {
         costoNoche: widget.habitacion.costo ?? 0,
         salidaAnterior: renovacion.fechaSalidaAnterior,
         nuevaSalida: renovacion.reserva.fechaSalida,
+        estaPagado: pagado,
       ));
     } catch (e) {
       if (!mounted) return;
