@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/models/habitacion_models.dart';
 import '../../../../core/models/hosteleria_models.dart';
@@ -12,6 +13,11 @@ import '../../data/hosteleria_providers.dart';
 /// [mantenimiento], [libres]) son excluyentes entre sí y suman [total], usando
 /// la misma prioridad y fechas que `HostelEstado.reservasPorHabitacion` y
 /// `estadoVisualHabitacion`.
+///
+/// Cuando se proporciona [fechaAperturaTurno], [vendidas] cuenta las reservas
+/// cuyo `creadoEn` cae dentro del turno actual (desde la apertura del turno
+/// hasta ahora), en lugar de usar el criterio diario (ocupadas + reservadas
+/// de hoy).
 class ResumenHabitacionesGrid {
   const ResumenHabitacionesGrid({
     required this.total,
@@ -27,6 +33,7 @@ class ResumenHabitacionesGrid {
     required this.saldosAFavor,
     required this.montoAFavor,
     required this.clientesConFavor,
+    required this.vendidasTurno,
   });
 
   /// Total de habitaciones activas.
@@ -71,15 +78,23 @@ class ResumenHabitacionesGrid {
   /// Clientes distintos con saldo a favor disponible.
   final int clientesConFavor;
 
-  /// Habitaciones vendidas/comprometidas para hoy: ocupadas + reservadas que
-  /// cubren hoy (coincide con el criterio de ocupación diaria de reportes).
-  int get vendidas => ocupadas + reservadasHoy;
+  /// Habitaciones vendidas durante el turno actual: reservas con `creadoEn`
+  /// desde la apertura del turno hasta ahora que ocupan habitación. Si no se
+  /// conoce la apertura del turno, cae al criterio diario
+  /// (`ocupadas + reservadasHoy`).
+  final int vendidasTurno;
+
+  /// Compatibilidad: coincide con [vendidasTurno] cuando se conoce el turno,
+  /// o usa el criterio diario si no.
+  int get vendidas => vendidasTurno;
 
   factory ResumenHabitacionesGrid.desde(
     HostelEstado estado, {
     DateTime? ahora,
+    DateTime? fechaAperturaTurno,
   }) {
-    final hoy = ahora ?? DateTime.now();
+    final ref = ahora ?? DateTime.now();
+    final hoy = DateTime(ref.year, ref.month, ref.day);
     final pintadas = <int, HostelReserva>{};
     for (final r in estado.reservasActivas) {
       if (!r.ocupaHabitacion) continue;
@@ -112,6 +127,21 @@ class ResumenHabitacionesGrid {
       }
     }
 
+    // Vendidas durante el turno: reservas creadas desde la apertura del turno
+    // hasta ahora que ocupan habitación. Si no se conoce la apertura del
+    // turno, cae al criterio diario (ocupadas + reservadas de hoy).
+    int vendidasTurno;
+    if (fechaAperturaTurno != null) {
+      vendidasTurno = estado.reservasActivas.where((r) {
+        if (!r.ocupaHabitacion) return false;
+        final creado = r.creadoEn;
+        if (creado == null) return false;
+        return !creado.isBefore(fechaAperturaTurno);
+      }).length;
+    } else {
+      vendidasTurno = ocupadas + reservadasHoy;
+    }
+
     final c = estado.totalesCuentas;
     return ResumenHabitacionesGrid(
       total: estado.habitaciones.length,
@@ -129,6 +159,7 @@ class ResumenHabitacionesGrid {
       saldosAFavor: c.favorCantidad,
       montoAFavor: c.favorTotal,
       clientesConFavor: c.favorClientes,
+      vendidasTurno: vendidasTurno,
     );
   }
 }
@@ -138,7 +169,7 @@ class ResumenHabitacionesGrid {
 ///
 /// Cada chip tiene tooltip explicativo y los indicadores de cuentas permiten
 /// abrir la sección de Cuentas con un clic ([onVerCuentas]).
-class ResumenGridBar extends StatelessWidget {
+class ResumenGridBar extends ConsumerWidget {
   const ResumenGridBar({
     super.key,
     required this.estado,
@@ -153,8 +184,26 @@ class ResumenGridBar extends StatelessWidget {
   final DateTime? ahora;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final r = ResumenHabitacionesGrid.desde(estado, ahora: ahora);
+
+    // Intentar obtener la fecha de apertura del turno abierto para contar
+    // las habitaciones vendidas durante el turno en lugar de solo para hoy.
+    DateTime? fechaAperturaTurno;
+    try {
+      final turno = ref.watch(hostelTurnoAbiertoProvider).valueOrNull;
+      if (turno != null && turno.abiertaEn != null) {
+        fechaAperturaTurno = DateTime.tryParse(turno.abiertaEn!)?.toLocal();
+      }
+    } catch (_) {
+      // Si el proveedor aún no tiene datos, se usa el criterio diario.
+    }
+    final rTurno = ResumenHabitacionesGrid.desde(
+      estado,
+      ahora: ahora,
+      fechaAperturaTurno: fechaAperturaTurno,
+    );
+
     final scheme = Theme.of(context).colorScheme;
     final colorOcupadas = appColor(context, 'success');
     final colorAseo = appColor(context, 'aseo');
@@ -212,9 +261,12 @@ class ResumenGridBar extends StatelessWidget {
         id: 'vendidas',
         color: colorVendidas,
         label: null,
-        valor: '${r.vendidas}',
-        tooltip: 'Vendidas: ${r.vendidas} para hoy '
-            '(${r.ocupadas} ocupadas + ${r.reservadasHoy} reservadas hoy)',
+        valor: '${rTurno.vendidasTurno}',
+        tooltip: fechaAperturaTurno != null
+            ? 'Vendidas en el turno: ${rTurno.vendidasTurno} habitaciones '
+                'desde ${_fmtHora(fechaAperturaTurno)}'
+            : 'Vendidas: ${r.vendidas} para hoy '
+                '(${r.ocupadas} ocupadas + ${r.reservadasHoy} reservadas hoy)',
       ),
       _chip(
         id: 'reservas',
@@ -270,6 +322,12 @@ class ResumenGridBar extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Formatea una fecha/hora como HH:MM para el tooltip del turno.
+  String _fmtHora(DateTime d) {
+    String p(int v) => v.toString().padLeft(2, '0');
+    return '${p(d.hour)}:${p(d.minute)}';
   }
 
   Widget _chip({
