@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,8 +7,10 @@ import '../../../core/auth/usuarios_providers.dart';
 import '../../../core/models/pos_cierre_models.dart';
 import '../../../core/models/usuario.dart';
 import 'hostel_turno_models.dart';
+import 'hostel_whatsapp_avisos.dart';
 import 'hosteleria_providers.dart'
     show
+        hostelCuentasRepoProvider,
         hostelTurnoAbiertoProvider,
         hostelTurnosRepoProvider,
         hostelUsuariosEnTurnoProvider,
@@ -161,7 +165,35 @@ class HostelSessionNotifier extends Notifier<HostelSesionActiva?> {
       return HostelLoginResult.retomada;
     }
     await _activar(usuario, nuevoId);
+    _avisarAperturaTurno(usuario, DateTime.now());
     return HostelLoginResult.nueva;
+  }
+
+  /// Saludo al grupo de Hostelería al abrir turno. No bloquea el login y
+  /// cualquier fallo se ignora: el turno ya quedó abierto de todos modos.
+  /// Solo lo envía quien abrió el turno (resultados `retomada` no avisan),
+  /// así el mensaje sale una sola vez por turno.
+  void _avisarAperturaTurno(Usuario usuario, DateTime apertura) {
+    final avisos = ref.read(hostelWhatsappAvisosProvider);
+    if (avisos == null) return;
+    final cuentas = ref.read(hostelCuentasRepoProvider);
+    unawaited(() async {
+      var tasa = 0.0;
+      try {
+        tasa = await cuentas?.tasaCambio() ?? 0;
+      } catch (_) {
+        // Sin tasa legible se omite la línea del mensaje.
+      }
+      try {
+        await avisos.enviarAperturaTurno(
+          apertura: apertura,
+          operador: usuario.nombre,
+          tasa: tasa,
+        );
+      } catch (_) {
+        // El aviso es best-effort: no interfiere con el login.
+      }
+    }());
   }
 
   /// Abre un turno nuevo o se une al que ya esté abierto (misma regla que el

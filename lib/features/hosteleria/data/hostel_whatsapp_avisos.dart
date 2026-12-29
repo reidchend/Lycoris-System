@@ -4,6 +4,7 @@ import '../../../core/models/hosteleria_models.dart';
 import '../../../core/models/pos_cierre_models.dart';
 import '../../whatsapp/data/whatsapp_providers.dart';
 import '../../whatsapp/data/whatsapp_repository.dart';
+import 'hostel_apertura_turno_mensaje.dart';
 import 'hostel_reporte_cierre_texto.dart';
 import 'hostel_whatsapp_vendidos_mensaje.dart';
 
@@ -30,6 +31,18 @@ class HostelWhatsappAvisos {
   /// Aviso de reservación pagada (grupo dedicado de habitaciones vendidas).
   Future<bool> enviarReservaPagada(VentaHabitacionDatos datos) =>
       _wa.enviarHabitacionVendida(mensajeReservaPagada(datos));
+
+  /// Saludo al abrir turno (grupo de Hostelería).
+  Future<bool> enviarAperturaTurno({
+    required DateTime apertura,
+    required String operador,
+    double tasa = 0,
+  }) =>
+      _wa.enviarHosteleria(mensajeAperturaTurnoWhatsapp(
+        apertura: apertura,
+        operador: operador,
+        tasa: tasa,
+      ));
 
   /// Envía el libro diario de huéspedes al grupo de Hostelería.
   /// Devuelve `true` si se envió directamente, `false` si se encoló.
