@@ -18,6 +18,7 @@ import '../data/printer_service.dart';
 import '../data/tasa_bcv_service.dart';
 import '../data/ticket_escpos.dart';
 import '../data/ticket_settings.dart';
+import '../data/ticket_ubicacion_labels.dart';
 import 'comanda_acciones.dart';
 import 'dialogs/cobro_dialog.dart';
 import 'dialogs/cobro_por_cliente_dialog.dart';
@@ -905,19 +906,8 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
   // Ticket de comanda (Fase 6.6)
   // =========================================================================
 
-  static TicketItem _aTicketItem(ComandaItem item) {
-    return (
-      cantidad: item.cantidad,
-      nombre: item.nombre,
-      precio: item.precio,
-      contornos: [
-        for (final c in item.contornos)
-          c.cantidad > 1 ? '${c.cantidad}x ${c.nombre}' : c.nombre,
-      ],
-      cuenta: item.cuenta,
-      cuentaNombre: item.cuentaNombre,
-    );
-  }
+  static TicketItem _aTicketItem(ComandaItem item) =>
+      ticketItemDesdeComandaItem(item);
 
   /// Notificación breve. Con [error] se pinta como error y el texto se puede
   /// seleccionar/copiar (útil para reportar fallos de BD).
@@ -930,43 +920,17 @@ class _ComandaScreenState extends ConsumerState<ComandaScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  /// Port de `_mesa_ticket_label` (comanda_view.py:959). Nunca vacío cuando
-  /// hay mesa: si no hay número ni nombre se usa el id, para que el ticket
-  /// siempre identifique la ubicación.
-  String get _mesaTicketLabel {
-    final m = widget.mesa;
-    if (m == null) return '';
-    final numero = m.numero.trim();
-    final nombre = m.nombre?.trim() ?? '';
-    final redundante = nombre.isEmpty ||
-        nombre.toLowerCase() == numero.toLowerCase() ||
-        nombre.toLowerCase() == 'mesa ${numero.toLowerCase()}';
-    if (!redundante) {
-      return numero.isEmpty ? nombre : '$numero - $nombre';
-    }
-    return numero.isEmpty ? '#${m.id}' : numero;
-  }
+  /// Etiqueta de mesa compartida con `PosTicketService` (mismo formato
+  /// tanto si se imprime adentro como desde el panel de comandas activas).
+  String get _mesaTicketLabel => mesaTicketLabel(widget.mesa);
 
-  /// Port de `_habitacion_ticket_label` (comanda_view.py:968).
-  String get _habitacionTicketLabel {
-    // En comandas de mesa el diálogo guarda 'Particular' o la lista de
-    // habitaciones seleccionadas. 'Particular' NO es una habitación: antes se
-    // imprimía "Hab.: Particular" en todos los tickets. Solo se usa la lista
-    // cuando trae habitaciones reales.
-    final txt = _habitacionesTexto?.trim() ?? '';
-    if (txt.isNotEmpty && txt.toLowerCase() != 'particular') return txt;
-
-    final h = widget.habitacion;
-    if (h == null) return '';
-    var etiqueta = h.numero.toString();
-    if (h.tipo != null && h.tipo!.isNotEmpty) {
-      etiqueta = '${h.tipo!} $etiqueta'.trim();
-    }
-    if (h.piso != null && h.piso!.isNotEmpty) {
-      etiqueta = '$etiqueta - Piso ${h.piso}';
-    }
-    return etiqueta;
-  }
+  /// Etiqueta de habitación compartida con `PosTicketService`: usa el número
+  /// real de la habitación (o la lista de habitaciones asociadas a la mesa,
+  /// ignorando `'Particular'`).
+  String get _habitacionTicketLabel => habitacionTicketLabel(
+        habitacionesTexto: _habitacionesTexto,
+        habitacion: widget.habitacion,
+      );
 
   /// Muestra/imprime el ticket de la venta registrada (Fase 6.6 + fix
   /// plataforma): en Windows envía los bytes ESC/POS a la impresora

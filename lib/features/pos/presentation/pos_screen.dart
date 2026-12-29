@@ -5,6 +5,7 @@ import '../../../core/data/polling_providers.dart';
 import '../../../core/data/postgres_providers.dart';
 import '../../../core/models/pos_cierre_models.dart';
 import '../../../core/models/pos_models.dart';
+import '../../../core/utils/snack_copiable.dart';
 import '../../../features/whatsapp/data/whatsapp_providers.dart';
 import '../data/pos_providers.dart';
 import '../data/pos_session.dart';
@@ -84,6 +85,10 @@ class _PosRouterState extends ConsumerState<_PosRouter> {
   String? _tipoCliente; // 'particular' | 'huesped'
   String? _habitacionesTexto; // 'Particular' | '101, 103' | null
   List<void Function()> _pollingCancels = [];
+
+  /// IDs de comandas que se están imprimiendo desde el home para evitar que
+  /// un doble toque mande dos tickets iguales a la impresora.
+  final Set<int> _imprimiendoDesdeHome = <int>{};
 
   /// Polling de comandas/sesiones para el POS: detecta cuando otro
   /// dispositivo abre/cierra una comanda y refresca `mesasOcupadasProvider`,
@@ -336,21 +341,64 @@ class _PosRouterState extends ConsumerState<_PosRouter> {
   }
 
   /// Imprime el ticket de cocina de una comanda activa desde el home del POS.
-  /// Se usa desde el botón "Imprimir" del panel de comandas activas.
-  void _imprimirComandaDesdeHome(int comandaId) {
-    final tasa = ref.read(tasaCambioProvider).value ?? 0;
+  /// Hace las mismas acciones que el botón "Imprimir comanda" dentro de la
+  /// vista de comanda: imprime con PARA COCINA, avisa por SnackBar el resultado
+  /// (o el error copiable), la marca "En cocina" en BD y refresca el panel.
+  Future<void> _imprimirComandaDesdeHome(int comandaId) async {
+    if (_imprimiendoDesdeHome.contains(comandaId)) return;
     final ventasRepo = ref.read(posVentasRepoProvider);
     final posRepo = ref.read(posRepoProvider);
-    if (ventasRepo == null || posRepo == null) return;
-    final ticketService = PosTicketService(ventasRepo, posRepo);
-    ticketService.imprimirComanda(
-      comandaId: comandaId,
-      tasa: tasa,
-      cajeroNombre: widget.sesion.usuario.nombre,
-      imprimirWeb: (lineas) async {
-        return await showTicketPreview(context, lineas: lineas);
-      },
-    );
+    if (ventasRepo == null || posRepo == null) {
+      mostrarSnackCopiable(context, 'Base de datos no disponible.', error: true);
+      return;
+    }
+
+    _imprimiendoDesdeHome.add(comandaId);
+    try {
+      final tasa = ref.read(tasaCambioProvider).value ?? 0;
+      final ticketService = PosTicketService(ventasRepo, posRepo);
+      final r = await ticketService.imprimirComanda(
+        comandaId: comandaId,
+        tasa: tasa,
+        cajeroNombre: widget.sesion.usuario.nombre,
+        imprimirWeb: (lineas) async {
+          if (!mounted) return false;
+          return await showTicketPreview(context, lineas: lineas);
+        },
+      );
+      if (!mounted) return;
+
+      if (!r.impreso) {
+        // Si el usuario canceló la vista previa web no hay error que avisar.
+        if (r.error != null) {
+          mostrarSnackCopiable(context, r.error!, error: true);
+        }
+        return;
+      }
+
+      // Mismas notificaciones que ComandaScreen._imprimirComanda.
+      if (r.marcadaEnCocina || comandaId <= 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ticket enviado a la impresora')),
+        );
+      } else {
+        mostrarSnackCopiable(
+          context,
+          'La comanda se imprimió, pero no se pudo marcar "En cocina": falta '
+          'la columna pos_comandas.impresa_en. Aplique la migración '
+          '20261115000000_pos_comandas_impresa_en.sql.',
+          error: true,
+          duration: const Duration(seconds: 8),
+        );
+      }
+      ref.invalidate(comandasActivasProvider);
+    } catch (e) {
+      if (mounted) {
+        mostrarSnackCopiable(context, 'Error al imprimir:\n$e', error: true);
+      }
+    } finally {
+      _imprimiendoDesdeHome.remove(comandaId);
+    }
   }
 
   /// Etiqueta de cliente guardada en la comanda abierta de una mesa

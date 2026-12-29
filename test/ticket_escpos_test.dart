@@ -18,8 +18,17 @@ void main() {
       nombre: 'Arepa Reina Pepeada',
       precio: 5.0,
       contornos: ['Queso'],
+      cuenta: null,
+      cuentaNombre: null,
     ),
-    (cantidad: 1, nombre: 'Coca Cola 600ml', precio: 2.5, contornos: []),
+    (
+      cantidad: 1,
+      nombre: 'Coca Cola 600ml',
+      precio: 2.5,
+      contornos: [],
+      cuenta: null,
+      cuentaNombre: null,
+    ),
   ];
 
   group('construirTicketEscpos', () {
@@ -71,7 +80,14 @@ void main() {
     test('trunca nombres largos y alinea precio', () {
       final b = construirTicketEscpos(
         items: [
-          (cantidad: 1, nombre: 'x' * 40, precio: 12345.67, contornos: []),
+          (
+            cantidad: 1,
+            nombre: 'x' * 40,
+            precio: 12345.67,
+            contornos: [],
+            cuenta: null,
+            cuentaNombre: null,
+          ),
         ],
         header: header,
       );
