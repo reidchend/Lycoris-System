@@ -38,8 +38,17 @@ class HostelWhatsappAvisos {
   }
 
   /// Aviso de habitación vendida por check-in (grupo dedicado).
-  Future<bool> enviarCheckinVendido(VentaHabitacionDatos datos) =>
-      _wa.enviarHabitacionVendida(mensajeCheckinVendido(datos));
+  ///
+  /// No envía ni encola el aviso cuando la estancia queda cubierta únicamente
+  /// por el anticipo de la reserva (`cancelado con anticipo de reserva`),
+  /// porque ese pago ya fue avisado con `*Reservación*`. Si en el check-in se
+  /// cobra algo adicional, el aviso se envía normalmente.
+  Future<bool> enviarCheckinVendido(VentaHabitacionDatos datos) {
+    if (esCheckinCubiertoSoloPorAnticipo(datos)) {
+      return Future.value(true);
+    }
+    return _wa.enviarHabitacionVendida(mensajeCheckinVendido(datos));
+  }
 
   /// Aviso de reservación pagada (grupo dedicado de habitaciones vendidas).
   Future<bool> enviarReservaPagada(VentaHabitacionDatos datos) =>

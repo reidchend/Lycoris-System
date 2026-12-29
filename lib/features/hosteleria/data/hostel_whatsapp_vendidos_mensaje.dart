@@ -175,6 +175,20 @@ String mensajeCheckinVendido(VentaHabitacionDatos d) {
   return sb.toString();
 }
 
+/// `true` si un aviso de check-in estaría cubierto ÚNICAMENTE por el
+/// anticipo de una reserva (sin cobros nuevos ni saldo a favor en esta
+/// operación), es decir, produciría exactamente un mensaje repetitivo del
+/// tipo `Hab05 35$ cancelado con anticipo de reserva (35$)`.
+///
+/// Ese pago ya se avisó al grupo con `*Reservación*` cuando se registró o
+/// completó el anticipo, por lo que al hacer el check-in no se reenvía.
+/// En cambio, si el cliente paga algo adicional al ingresar (resto, colchón,
+/// etc.), el aviso de check-in SÍ se envía.
+bool esCheckinCubiertoSoloPorAnticipo(VentaHabitacionDatos d) =>
+    d.anticipoAplicado > 0.005 &&
+    d.lineas.isEmpty &&
+    d.saldoAFavorUsado <= 0.005;
+
 /// Aviso de reservación pagada (sin número de habitación: puede cambiar).
 String mensajeReservaPagada(VentaHabitacionDatos d) {
   final sb = StringBuffer('*Reservación*\n');

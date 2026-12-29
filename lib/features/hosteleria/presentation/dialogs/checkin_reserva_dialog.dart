@@ -56,7 +56,8 @@ Future<bool> showCheckinReservaDialog(
   void Function(HostelReserva reserva)? onReservaCreada,
 
   /// Se invoca cuando se concreta un check-in (directo o desde reserva) para
-  /// avisar al grupo de habitaciones vendidas por WhatsApp.
+  /// avisar al grupo de habitaciones vendidas por WhatsApp. No se invoca si
+  /// el check-in se cubre únicamente con el anticipo ya avisado de la reserva.
   void Function(HostelReserva reserva, VentaHabitacionDatos datos)?
       onCheckinRealizado,
 
@@ -868,7 +869,12 @@ class _CheckinReservaDialogState extends State<_CheckinReservaDialog> {
           widget.onReservaPagadaCreada?.call(reserva, await _datosVenta());
         }
       } else {
-        widget.onCheckinRealizado?.call(reserva, await _datosVenta());
+        final datosVenta = await _datosVenta();
+        // Si el check-in se cubre solo con el anticipo ya avisado de la
+        // reserva no se reenvía "cancelado con anticipo de reserva" al grupo.
+        if (!esCheckinCubiertoSoloPorAnticipo(datosVenta)) {
+          widget.onCheckinRealizado?.call(reserva, datosVenta);
+        }
       }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
