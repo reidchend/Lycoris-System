@@ -50,6 +50,10 @@
                     <div id="hosteleria-group-card" class="text-sm font-semibold text-gray-500">—</div>
                 </div>
                 <div class="bg-gray-950 border border-gray-700 rounded-lg p-4">
+                    <div class="text-xs text-gray-400 uppercase mb-1">Grupo de Hab. Vendidas</div>
+                    <div id="vendidas-group-card" class="text-sm font-semibold text-gray-500">—</div>
+                </div>
+                <div class="bg-gray-950 border border-gray-700 rounded-lg p-4">
                     <div class="text-xs text-gray-400 uppercase mb-1">Grupos Disponibles</div>
                     <div id="groups-count-card" class="text-sm font-semibold text-gray-500">—</div>
                 </div>
@@ -216,6 +220,26 @@
             <p id="hosteleria-info" class="text-xs text-gray-400 mt-2"></p>
         </section>
 
+        <!-- Selección de grupo de habitaciones vendidas (check-in y reservaciones pagadas) -->
+        <section class="bg-gray-800 border border-gray-700 rounded-xl p-5 mb-8 shadow-lg">
+            <div class="flex justify-between items-center mb-3 flex-wrap gap-2">
+                <span class="bg-purple-900/40 text-purple-400 text-xs font-mono px-2 py-0.5 rounded border border-purple-800/60">POST /set-habitaciones-vendidas-group</span>
+                <button onclick="cargarGruposVendidas()" class="bg-gray-700 hover:bg-gray-600 text-white text-xs px-3 py-1 rounded-lg transition-colors">↻ Recargar lista</button>
+            </div>
+            <div class="flex flex-col md:flex-row gap-3">
+                <select id="vendidasSelect" class="w-full md:flex-1 bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-purple-500">
+                    <option value="">Cargando grupos...</option>
+                </select>
+                <button onclick="establecerGrupoVendidasSeleccionado()" class="bg-purple-600 hover:bg-purple-500 text-white font-medium px-4 py-2 rounded-lg text-sm transition-colors whitespace-nowrap">
+                    Establecer como grupo de hab. vendidas
+                </button>
+            </div>
+            <p class="text-xs text-gray-400 mt-2">
+                Recibe el aviso de cada check-in y de cada reservación pagada desde la app de Hostelería.
+            </p>
+            <p id="vendidas-info" class="text-xs text-gray-400 mt-1"></p>
+        </section>
+
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div class="lg:col-span-2 space-y-6">
 
@@ -247,6 +271,17 @@
                             <textarea name="msg" required rows="2" placeholder="Prueba de cierre o reservación..." class="w-full bg-gray-950 border border-gray-700 rounded-lg p-2 text-sm focus:outline-none focus:border-green-500"></textarea>
                         </div>
                         <button type="submit" class="w-full bg-green-600 hover:bg-green-500 text-white font-medium py-2 rounded-lg text-sm transition-colors">Enviar Aviso de Hostelería</button>
+                    </form>
+                </div>
+
+                <div class="bg-gray-800 border border-gray-700 rounded-xl p-5">
+                    <span class="bg-green-900/40 text-green-400 text-xs font-mono px-2 py-0.5 rounded border border-green-800/60 inline-block mb-3">POST /send-habitaciones-vendidas</span>
+                    <form onsubmit="ejecutarPost(event, '/send-habitaciones-vendidas', { message: this.msg.value })" class="space-y-3">
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">Mensaje de prueba al Grupo de Hab. Vendidas</label>
+                            <textarea name="msg" required rows="2" placeholder="Hab20 35$ cancelado por pago móvil (33.251,69bs) Ref 1538 TLF 91" class="w-full bg-gray-950 border border-gray-700 rounded-lg p-2 text-sm focus:outline-none focus:border-green-500"></textarea>
+                        </div>
+                        <button type="submit" class="w-full bg-green-600 hover:bg-green-500 text-white font-medium py-2 rounded-lg text-sm transition-colors">Enviar Aviso de Habitación Vendida</button>
                     </form>
                 </div>
 
@@ -417,7 +452,7 @@
             const spin = document.getElementById('refresh-spin');
             spin.classList.add('animate-spin');
             actualizarEstatus("Consultando estado...");
-            await Promise.all([cargarEstado(), cargarGrupos(), cargarGruposHosteleria()]);
+            await Promise.all([cargarEstado(), cargarGrupos(), cargarGruposHosteleria(), cargarGruposVendidas()]);
             spin.classList.remove('animate-spin');
             actualizarEstatus("Estado actualizado");
         }
@@ -635,6 +670,7 @@
             const groupCard = document.getElementById('active-group-card');
             const reportCard = document.getElementById('report-group-card');
             const hosteleriaCard = document.getElementById('hosteleria-group-card');
+            const vendidasCard = document.getElementById('vendidas-group-card');
             const groupsCard = document.getElementById('groups-count-card');
             const detail = document.getElementById('active-group-detail');
             try {
@@ -646,6 +682,7 @@
                     groupCard.textContent = '—';
                     reportCard.textContent = '—';
                     hosteleriaCard.textContent = '—';
+                    vendidasCard.textContent = '—';
                     groupsCard.textContent = '—';
                     detail.classList.add('hidden');
                     actualizarEstatus(esToken ? 'Token faltante o inválido' : `Error ${r.status}`, true);
@@ -693,6 +730,14 @@
                     hosteleriaCard.textContent = '⚠️ No configurado';
                     hosteleriaCard.className = "text-sm font-semibold text-yellow-400";
                 }
+                constivid = d.habitaciones_vendidas_group_id;
+                if (ivid) {
+                    vendidasCard.textContent = d.habitaciones_vendidas_group_name || ivid;
+                    vendidasCard.className = "text-sm font-semibold text-green-400";
+                } else {
+                    vendidasCard.textContent = '⚠️ No configurado';
+                    vendidasCard.className = "text-sm font-semibold text-yellow-400";
+                }
                 groupsCard.textContent = cachedGroups.length > 0 ? `${cachedGroups.length}` : '—';
                 groupsCard.className = "text-sm font-semibold text-green-400";
             } catch (e) {
@@ -700,6 +745,8 @@
                 card.className = "text-sm font-semibold text-red-400";
                 groupCard.textContent = '—';
                 reportCard.textContent = '—';
+                hosteleriaCard.textContent = '—';
+                vendidasCard.textContent = '—';
                 groupsCard.textContent = '—';
                 detail.classList.add('hidden');
                 actualizarEstatus("Fallo de Red", true);
@@ -739,6 +786,7 @@
                 const activeId = config.ok ? config.data.group_id : null;
                 const reportId = config.ok ? config.data.report_group_id : null;
                 const hosteleriaId = config.ok ? config.data.hosteleria_group_id : null;
+                const vendidasId = config.ok ? config.data.habitaciones_vendidas_group_id : null;
 
                 if (groups.length === 0) {
                     select.innerHTML = '<option value="">No hay grupos disponibles</option>';
@@ -763,6 +811,7 @@
                         g.id === activeId ? '📢 General' : '',
                         g.id === reportId ? '📊 Reportes' : '',
                         g.id === hosteleriaId ? '🏨 Hostelería' : '',
+                        g.id === vendidasId ? '🛒 Hab. Vendidas' : '',
                     ].filter(Boolean);
                     return `
                         <div class="flex justify-between items-center bg-gray-950 border ${roles.length ? 'border-green-700' : 'border-gray-700'} rounded-lg px-3 py-2">
@@ -919,6 +968,65 @@
             }
         }
 
+        async function cargarGruposVendidas() {
+            const select = document.getElementById('vendidasSelect');
+            const info = document.getElementById('vendidas-info');
+            select.innerHTML = '<option value="">Cargando...</option>';
+            info.textContent = 'Consultando grupos...';
+            try {
+                const r = await apiGET('/groups');
+                if (!r.ok) {
+                    select.innerHTML = '<option value="">Error al cargar grupos</option>';
+                    info.textContent = r.data && r.data.error ? r.data.error : `HTTP ${r.status}`;
+                    return;
+                }
+                const groups = (r.data && r.data.groups) || [];
+                const config = await apiGET('/config');
+                const activeId = config.ok ? config.data.habitaciones_vendidas_group_id : null;
+
+                if (groups.length === 0) {
+                    select.innerHTML = '<option value="">No hay grupos disponibles</option>';
+                    info.textContent = 'El número del bot no está en ningún grupo.';
+                    return;
+                }
+
+                let options = '<option value="">Selecciona un grupo...</option>';
+                groups.forEach(g => {
+                    const sel = activeId === g.id ? ' selected' : '';
+                    options += `<option value="${escapeHtml(g.id)}"${sel}>${escapeHtml(g.name)} (${g.participants})${sel ? ' ✓ hab. vendidas' : ''}</option>`;
+                });
+                select.innerHTML = options;
+
+                if (activeId && !groups.some(g => g.id === activeId)) {
+                    select.innerHTML += `<option value="${escapeHtml(activeId)}" selected>👁 Grupo de hab. vendidas no listado</option>`;
+                }
+                const activo = activeId ? groups.find(g => g.id === activeId) : null;
+                info.textContent = activo
+                    ? `Grupo de hab. vendidas actual: ${activo.name}`
+                    : `${groups.length} grupo(s) encontrado(s). Selecciona uno para check-in y reservaciones pagadas.`;
+            } catch (e) {
+                select.innerHTML = '<option value="">Error de conexión</option>';
+                info.textContent = `No se pudo conectar: ${e.message}`;
+                actualizarEstatus("Fallo de Red", true);
+            }
+        }
+
+        async function establecerGrupoVendidasSeleccionado() {
+            const select = document.getElementById('vendidasSelect');
+            const gid = select.value;
+            if (!gid) {
+                actualizarEstatus("Selecciona un grupo de hab. vendidas", true);
+                return;
+            }
+            const r = await ejecutarPostRaw('/set-habitaciones-vendidas-group', { habitacionesVendidasGroupId: gid });
+            if (r && r.ok) {
+                await cargarEstado();
+                await cargarGrupos();
+                await cargarGruposVendidas();
+                actualizarEstatus("Grupo de hab. vendidas actualizado");
+            }
+        }
+
         async function ejecutarPostRaw(endpoint, bodyData) {
             const { url, token } = getCredentials();
             const headers = { 'Content-Type': 'application/json' };
@@ -939,10 +1047,11 @@
                 if (r.ok) {
                     actualizarEstatus("Petición Exitosa 200 OK");
                     event.target.reset();
-                    if (endpoint === '/set-group' || endpoint === '/set-report-group' || endpoint === '/set-hosteleria-group') {
+                    if (endpoint === '/set-group' || endpoint === '/set-report-group' || endpoint === '/set-hosteleria-group' || endpoint === '/set-habitaciones-vendidas-group') {
                         await cargarEstado();
                         await cargarGrupos();
                         if (endpoint === '/set-hosteleria-group') await cargarGruposHosteleria();
+                        if (endpoint === '/set-habitaciones-vendidas-group') await cargarGruposVendidas();
                     }
                 } else {
                     actualizarEstatus(`Error ${r.status}`, true);
