@@ -632,26 +632,28 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
 
     return Column(
       children: [
-        HabitacionGrid(
-          habitaciones: estado.habitaciones,
-          reservasPorHabitacion: reservaDe,
-          onTap: (hab) =>
-              _abrirHabitacion(context, ref, hab, reserva: reservaDe[hab.id]),
-          onCambiarEstado: (c) => _cambiarEstadoHabitacion(context, ref, c),
-          onVerActivos: (numero) => _verActivos(context, ref, numero),
-          onMoverReserva: (reserva, destino) =>
-              _moverReserva(context, ref, reserva, destino),
-          deudaPorReserva: estado.deudaPorReserva,
-          saldoAFavorPorReserva: estado.saldoAFavorPorReserva,
-          pagoReservaPorReserva: estado.pagoReservaPorReserva,
-          habitacionesConConsumo:
-              consumoPos.maybeWhen(data: (s) => s, orElse: () => const <int>{}),
-          habitacionesSeleccionadas: seleccionadas,
-          onSeleccionToggle: _modoGruposActivo
-              ? (id) => ref
-                  .read(habitacionesSeleccionadasGrupoProvider.notifier)
-                  .toggle(id)
-              : null,
+        Expanded(
+          child: HabitacionGrid(
+            habitaciones: estado.habitaciones,
+            reservasPorHabitacion: reservaDe,
+            onTap: (hab) =>
+                _abrirHabitacion(context, ref, hab, reserva: reservaDe[hab.id]),
+            onCambiarEstado: (c) => _cambiarEstadoHabitacion(context, ref, c),
+            onVerActivos: (numero) => _verActivos(context, ref, numero),
+            onMoverReserva: (reserva, destino) =>
+                _moverReserva(context, ref, reserva, destino),
+            deudaPorReserva: estado.deudaPorReserva,
+            saldoAFavorPorReserva: estado.saldoAFavorPorReserva,
+            pagoReservaPorReserva: estado.pagoReservaPorReserva,
+            habitacionesConConsumo:
+                consumoPos.maybeWhen(data: (s) => s, orElse: () => const <int>{}),
+            habitacionesSeleccionadas: seleccionadas,
+            onSeleccionToggle: _modoGruposActivo
+                ? (id) => ref
+                    .read(habitacionesSeleccionadasGrupoProvider.notifier)
+                    .toggle(id)
+                : null,
+          ),
         ),
         if (tieneSeleccion)
           Padding(
