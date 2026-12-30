@@ -1,23 +1,51 @@
 {
-  "version": 1,
   "skills": {
+    "ask-emil": {
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "computedHash": "f29036f7008343cee847c21dcb138ec1b8a65c56cdc7426bb25dee4f771b6dbb",
+      "skillPath": "skills/ask-emil/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "better-interface": {
+      "commit": "46f3c57bdbdf8667df2722cd2ae8a2ea6fde9df6",
+      "computedHash": "d2b23792726b6dca483cb51066507c00c89f98540105905691e9c959f6fb5c7e",
+      "skillPath": "skills/better-interface/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "frontend-design": {
+      "commit": "719bc4d770751e89b8937629f83a2f87bcdef070",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
     "neon": {
-      "source": "neondatabase/agent-skills",
-      "sourceType": "github",
+      "computedHash": "07cc8c4f47c7f817046cea85805b03d5eeaedcb30716598d5b5d7dcca7522e71",
       "skillPath": "skills/neon/SKILL.md",
-      "computedHash": "a008e354dade553f451dd1d8a33872cdeb8d3ff8ea1efbc3f561c7f3119c760a"
+      "source": "neondatabase/agent-skills",
+      "sourceType": "github"
     },
     "neon-functions": {
-      "source": "neondatabase/agent-skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/neon-functions/SKILL.md",
-      "computedHash": "31e44885cd6754a274aa2fe5afa6c729f99b1bae77cb8f90b9ea05b0c126e902"
+      "source": "neondatabase/agent-skills",
+      "sourceType": "github"
     },
     "neon-postgres": {
-      "source": "neondatabase/agent-skills",
-      "sourceType": "github",
+      "computedHash": "ab00f882fb42225f6d6ad032804a2b0ac1df6e45e0304c85799ff5c8d749764f",
       "skillPath": "skills/neon-postgres/SKILL.md",
-      "computedHash": "9386efb7f97bd96f01d0c84f467e8e6e41be54f73cc1ece9c92f4f1dbd76f10f"
+      "source": "neondatabase/agent-skills",
+      "sourceType": "github"
+    },
+    "supabase-postgres-best-practices": {
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+      "computedHash": "3eb972c2d7c818e544e35cc33ea8d7147d4d78ae08142ef40037b0fbac7a2505",
+      "skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
+      "source": "supabase/agent-skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
