@@ -95,6 +95,11 @@ class _CheckinGrupalDialogState extends State<CheckinGrupalDialog> {
   final Map<int, double> _costos = {};
   final Map<int, double> _costosAnticipada = {};
 
+  /// Saldos de estancias anteriores que el check-in trasladará a las
+  /// estancias del grupo (`_trasladarPendientes`). Se suman al total del
+  /// paso 3 para que el cobro cubra las deudas reales.
+  double _deudaPreviaGrupo = 0;
+
   // Pago grupal.
   List<MetodoPago> _metodosPago = const [MetodoPago.efectivoPorDefecto];
   List<LineaPago> _lineas = const [];
@@ -127,8 +132,9 @@ class _CheckinGrupalDialogState extends State<CheckinGrupalDialog> {
     return base + colchon + anticipada;
   }
 
-  double get _totalGrupal =>
-      _rooms.fold<double>(0, (sum, r) => sum + _costoHabitacion(r.habitacion.id));
+  double get _totalGrupal => _rooms.fold<double>(
+          0, (sum, r) => sum + _costoHabitacion(r.habitacion.id)) +
+      _deudaPreviaGrupo;
 
   @override
   void initState() {
@@ -370,6 +376,30 @@ class _CheckinGrupalDialogState extends State<CheckinGrupalDialog> {
         _costos[room.habitacion.id] = costo;
         _costosAnticipada[room.habitacion.id] = costoAnt;
       }
+      // Saldos de estancias anteriores que el check-in trasladará al grupo:
+      // deudas pendientes del huésped cuya reserva no es futura (las reservas
+      // 'reservada' conservan su deuda y no se trasladan).
+      final reservas = await widget.repo.getReservas();
+      final estadoPorReserva = <int, HostelReservaEstado>{
+        for (final r in reservas) r.id: r.estado,
+      };
+      final huespedesContados = <int>{};
+      var previa = 0.0;
+      for (final room in _rooms) {
+        final id = room.titular.huespedId;
+        if (id == null || !huespedesContados.add(id)) continue;
+        final pendientes =
+            await widget.repo.cuentas.pendientesPorHuesped(id);
+        for (final c in pendientes) {
+          if (!c.esDeuda || c.saldoPendiente <= 0.005) continue;
+          final rid = c.reservaId;
+          if (rid != null &&
+              estadoPorReserva[rid] == HostelReservaEstado.reservada) {
+            continue;
+          }
+          previa += c.saldoPendiente;
+        }
+      }
       if (!mounted) return;
       setState(() {
         _metodosPago = metodos.where((m) => m.activo).toList();
@@ -378,6 +408,7 @@ class _CheckinGrupalDialogState extends State<CheckinGrupalDialog> {
         }
         _tasaCambio = tasa;
         _tasaActualizadaEn = tasaFecha;
+        _deudaPreviaGrupo = previa;
         _lineas = const [];
         _guardando = false;
         _paso = 3;
@@ -510,20 +541,24 @@ class _CheckinGrupalDialogState extends State<CheckinGrupalDialog> {
             .where((c) => c.esDeuda && c.saldoPendiente > 0.005)
             .map((c) => c.id)
             .toList();
-        if (cuentaIds.isNotEmpty) {
-          final pago = PagoCheckin(
-            metodo: _lineas.first.metodo,
-            montoRecibido: _totalLineas,
-            cuentaIds: cuentaIds,
-            lineas: _lineas,
-          );
-          await widget.repo.cuentas.registrarPagoGrupo(
-            pago: pago,
-            cuentaIds: cuentaIds,
-            grupoId: _grupoId,
-            grupoNombre: _grupoSel?.nombre,
+        if (cuentaIds.isEmpty) {
+          throw StateError(
+            'El grupo no tiene deudas pendientes que cobrar. Las estancias '
+            'se registraron, pero no se aplicó ningún pago.',
           );
         }
+        final pago = PagoCheckin(
+          metodo: _lineas.first.metodo,
+          montoRecibido: _totalLineas,
+          cuentaIds: cuentaIds,
+          lineas: _lineas,
+        );
+        await widget.repo.cuentas.registrarPagoGrupo(
+          pago: pago,
+          cuentaIds: cuentaIds,
+          grupoId: _grupoId,
+          grupoNombre: _grupoSel?.nombre,
+        );
       }
 
       if (!mounted) return;
@@ -899,10 +934,13 @@ class _CheckinGrupalDialogState extends State<CheckinGrupalDialog> {
               Row(
                 children: [
                   SizedBox(
-                    width: 130,
+                    width: 165,
                     child: DropdownButtonFormField<String>(
                       value: room.tipoDoc,
-                      decoration: const InputDecoration(labelText: 'Tipo doc.'),
+                      decoration: const InputDecoration(
+                        labelText: 'Tipo doc.',
+                        isDense: true,
+                      ),
                       items: [
                         for (final t in DocumentoTipo.opciones)
                           DropdownMenuItem<String>(
@@ -1025,6 +1063,26 @@ class _CheckinGrupalDialogState extends State<CheckinGrupalDialog> {
                     ],
                   ),
                 ),
+              if (_deudaPreviaGrupo > 0.005) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Saldos previos trasladados al grupo',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      formatoMoneda(_deudaPreviaGrupo),
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ],
+                ),
+              ],
               const Divider(height: 16),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1053,8 +1111,10 @@ class _CheckinGrupalDialogState extends State<CheckinGrupalDialog> {
                 ),
                 child: Text(
                   'El cobro se aplica como pago grupal único sobre las deudas '
-                  'pendientes del grupo "${_grupoSel?.nombre ?? ''}". '
-                  '"Dejar pendiente" registra los check-ins sin cobrar.',
+                  'pendientes del grupo "${_grupoSel?.nombre ?? ''}", incluidos '
+                  'los saldos de estancias anteriores. Si el monto es menor, '
+                  'la diferencia queda pendiente. "Dejar pendiente" registra '
+                  'los check-ins sin cobrar.',
                   style: TextStyle(
                     fontSize: 11.5,
                     color: scheme.onSurfaceVariant,

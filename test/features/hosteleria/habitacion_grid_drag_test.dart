@@ -73,6 +73,10 @@ void main() {
     expect(movida?.id, reserva.id);
     expect(destino?.id, habB.id);
 
+    // Flutter 3.50 verifica las variables de debug antes de tearDown: se
+    // restaura aquí para que `_verifyInvariants` no falle.
+    debugDefaultTargetPlatformOverride = null;
+
     // Desmontar para cancelar el ticker periódico del grid.
     await tester.pumpWidget(const SizedBox());
   });
@@ -126,6 +130,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(abierta?.id, habA.id);
+
+    // Flutter 3.50 verifica las variables de debug antes de tearDown: se
+    // restaura aquí para que `_verifyInvariants` no falle.
+    debugDefaultTargetPlatformOverride = null;
+
     await tester.pumpWidget(const SizedBox());
   });
 }

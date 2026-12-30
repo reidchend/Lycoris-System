@@ -63,7 +63,7 @@ void main() {
   });
 
   testWidgets(
-      'la tarjeta muestra el chip del grupo cuando la reserva tiene uno',
+      'la tarjeta muestra el indicador del grupo cuando la reserva tiene uno',
       (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
@@ -110,7 +110,11 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Empresa XYZ'), findsOneWidget);
+    // El diseño actual muestra el grupo como indicador circular de color con
+    // tooltip (el nombre no se pinta en la tarjeta para distinguirlas sin
+    // saturar la card).
+    expect(find.byTooltip('Grupo: Empresa XYZ'), findsOneWidget);
+    expect(find.text('Empresa XYZ'), findsNothing);
     expect(find.text('05'), findsOneWidget);
 
     // Desmontar para cancelar el ticker periódico del grid.
