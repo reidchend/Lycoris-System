@@ -8,6 +8,7 @@ import '../../../core/models/hosteleria_models.dart';
 import 'hostel_db_backend.dart';
 /// Models for the hostel guest book (libro de huéspedes).
 import 'hostel_libro_huespedes.dart';
+import 'metodo_pago_models.dart';
 
 class HostelReporteRepository {
   HostelReporteRepository(this._db);
@@ -646,8 +647,9 @@ class HostelReporteRepository {
         montoEfectivo: (r['monto_efectivo'] as num?)?.toDouble() ?? 0,
         montoFavor: (r['monto_favor'] as num?)?.toDouble() ?? 0,
         // La moneda se deriva del catálogo; `hosteleria_pagos` no guarda
-        // columnas `moneda` ni `monto_original`.
-        moneda: metodo,
+        // columnas `moneda` ni `monto_original`. Los métodos `_bs` son en
+        // bolívares; el resto, en dólares (misma regla que `MetodoPago.esBs`).
+        moneda: metodo.endsWith('_bs') ? PagoMoneda.bs : PagoMoneda.usd,
         referencia: r['referencia'] as String?,
         reservaId: (r['reserva_id'] as num?)?.toInt(),
         habitacionNumero: r['habitacion_numero'] as String?,

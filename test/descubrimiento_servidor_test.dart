@@ -27,9 +27,10 @@ void main() {
     gist = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     unawaited(gist.forEach((request) async {
       await request.drain<void>();
+      // HttpHeaders no tiene addAll: se copia par por par con set().
+      cabeceras.forEach((k, v) => request.response.headers.set(k, v));
       request.response
         ..statusCode = status
-        ..headers.addAll(cabeceras)
         ..headers.contentType = ContentType.json
         ..write(responder);
       await request.response.close();

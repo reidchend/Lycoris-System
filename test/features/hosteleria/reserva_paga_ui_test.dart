@@ -274,7 +274,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    var resultadoDialogo = false;
+    AbonoReservaResultado? resultadoDialogo;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -346,7 +346,7 @@ void main() {
     await tester.tap(find.text('Listo'));
     await asentar(tester);
     expect(find.byType(AbonarReservaDialog), findsNothing);
-    expect(resultadoDialogo, isTrue);
+    expect(resultadoDialogo?.huboCobro, isTrue);
     expect(tester.takeException(), isNull);
   });
 }

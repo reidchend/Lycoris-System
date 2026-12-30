@@ -11,7 +11,8 @@ void main() {
       operador: 'Dervis',
       tasa: 949.22,
     );
-    expect(msg.split('\n'), [
+    // El mensaje termina en '\n' (writeln): se recorta antes de partir.
+    expect(msg.trimRight().split('\n'), [
       '*BUENAS TARDES*',
       '28/12/2026',
       '*DERVIS*',
@@ -26,7 +27,7 @@ void main() {
       operador: 'manuel',
       tasa: 0,
     );
-    expect(msg.split('\n'), [
+    expect(msg.trimRight().split('\n'), [
       '*BUENOS DIAS*',
       '28/12/2026',
       '*MANUEL*',

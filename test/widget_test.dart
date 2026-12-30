@@ -9,7 +9,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          sessionProvider.overrideWith((ref) => SessionController(null)
+          sessionProvider.overrideWith((ref) => SessionController(() => null)
             ..state = const SessionState.unauthenticated()),
         ],
         child: const AppShell(),

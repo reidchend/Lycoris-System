@@ -42,7 +42,7 @@ void main() {
           .update({'factura_id': 12})
           .eq('id', 45);
 
-      expect(sesion.sql, 'UPDATE movimientos SET factura_id = $1 WHERE id = $2');
+      expect(sesion.sql, r'UPDATE movimientos SET factura_id = $1 WHERE id = $2');
       expect(sesion.params, [12, 45]);
     });
 
@@ -54,7 +54,7 @@ void main() {
 
       expect(
         sesion.sql,
-        'UPDATE movimientos SET factura_id = $1 WHERE id IN ($2, $3)',
+        r'UPDATE movimientos SET factura_id = $1 WHERE id IN ($2, $3)',
       );
       expect(sesion.params, [12, 45, 46]);
     });
@@ -68,8 +68,8 @@ void main() {
 
       expect(
         sesion.sql,
-        'UPDATE existencias SET cantidad = $1, observacion = $2 '
-        'WHERE producto_id = $3 AND almacen = $4',
+        r'UPDATE existencias SET cantidad = $1, observacion = $2 '
+        r'WHERE producto_id = $3 AND almacen = $4',
       );
       expect(sesion.params, [10.5, 'recuento', 7, 'Principal']);
     });
@@ -77,7 +77,7 @@ void main() {
     test('UPDATE sin condiciones', () async {
       await PgClient(sesion).from('movimientos').update({'factura_id': 12});
 
-      expect(sesion.sql, 'UPDATE movimientos SET factura_id = $1');
+      expect(sesion.sql, r'UPDATE movimientos SET factura_id = $1');
       expect(sesion.params, [12]);
     });
 
@@ -90,30 +90,33 @@ void main() {
 
       expect(
         sesion.sql,
-        'SELECT id FROM movimientos WHERE tipo = $1 AND factura_id = $2',
+        r'SELECT id FROM movimientos WHERE tipo = $1 AND factura_id = $2',
       );
       expect(sesion.params, ['entrada', 12]);
     });
 
     test('INSERT con RETURNING ordena sus columnas', () async {
-      await PgClient(sesion)
+      // single() exige al menos una fila: el espía global devuelve rows vacías.
+      final conFila =
+          SesionEspia(const SqlResult(rows: [{'id': 1}], affectedRows: 1));
+      await PgClient(conFila)
           .from('facturas')
           .insert({'numero_factura': '0001', 'total_neto': 50.0})
           .select('id')
           .single();
 
       expect(
-        sesion.sql,
-        'INSERT INTO facturas (numero_factura, total_neto) VALUES ($1, $2) '
-        'RETURNING id',
+        conFila.sql,
+        r'INSERT INTO facturas (numero_factura, total_neto) VALUES ($1, $2) '
+        r'RETURNING id',
       );
-      expect(sesion.params, ['0001', 50.0]);
+      expect(conFila.params, ['0001', 50.0]);
     });
 
     test('DELETE con inFilter()', () async {
       await PgClient(sesion).from('compras_lista').delete().inFilter('id', [3, 4]);
 
-      expect(sesion.sql, 'DELETE FROM compras_lista WHERE id IN ($1, $2)');
+      expect(sesion.sql, r'DELETE FROM compras_lista WHERE id IN ($1, $2)');
       expect(sesion.params, [3, 4]);
     });
 

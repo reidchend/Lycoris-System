@@ -41,7 +41,9 @@ void main() {
     await pumpPos(tester);
     await tester.pump(const Duration(milliseconds: 100));
 
-    await tester.tap(find.text('Configurar conexión').first);
+    // El texto vive en el tooltip del IconButton (no es un objetivo de tap
+    // confiable); se pulsa el widget del tooltip, que ocupa el botón.
+    await tester.tap(find.byTooltip('Configurar conexión').first);
     await tester.pumpAndSettle();
 
     // El panel de configuración pide host o URL del proxy.
