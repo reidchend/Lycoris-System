@@ -16,11 +16,12 @@ import 'habitacion_estado.dart';
 ///
 /// Mejoras visuales aplicadas:
 /// - Jerarquía clara: número de habitación → nombre/huésped → estado.
+/// - Indicador de grupo como pequeño círculo de color junto al número de
+///   habitación (visible de inmediato, sin hacer scroll).
 /// - Indicadores (deuda, saldo a favor, OP, sale hoy, vencida, colchón,
 ///   consumo POS) como chips agrupados en lugar de filas apiladas.
 /// - Colores del tema (`appColor`, `colorScheme`) en vez de colores
 ///   hardcodeados; legible en tema claro y oscuro.
-/// - Chip de estado en esquina superior derecha de la tarjeta.
 class HabitacionTile extends StatefulWidget {
   const HabitacionTile({
     super.key,
@@ -124,7 +125,6 @@ class _HabitacionTileState extends State<HabitacionTile> {
   }
 
   /// Construye los chips de indicadores operativos (deuda, saldo, OP, etc.).
-  /// Devuelve una lista de widgets ya envueltos en SizedBox para espaciado.
   List<Widget> _indicadores(BuildContext context, {
     required EstadoVisualHabitacion visual,
     required bool tieneDeuda,
@@ -134,7 +134,6 @@ class _HabitacionTileState extends State<HabitacionTile> {
     required Color colorDeuda,
     required int? restantes,
   }) {
-    final tinta = Theme.of(context).colorScheme.onSurfaceVariant;
     final chips = <Widget>[];
 
     if (widget.reservaPaga) {
@@ -208,9 +207,7 @@ class _HabitacionTileState extends State<HabitacionTile> {
   }) {
     final scheme = Theme.of(context).colorScheme;
     final esOscuro = Theme.of(context).brightness == Brightness.dark;
-    final bg = color.withValues(
-      alpha: esOscuro ? 0.18 : 0.12,
-    );
+    final bg = color.withValues(alpha: esOscuro ? 0.18 : 0.12);
     return Container(
       constraints: const BoxConstraints(minHeight: 22),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
@@ -238,6 +235,31 @@ class _HabitacionTileState extends State<HabitacionTile> {
                 color: esOscuro ? scheme.onSurface : color,
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Pequeño círculo de color del grupo, usado como indicador visual junto al
+  /// número de habitación. Permite distinguir las habitaciones de un grupo sin
+  /// mostrar el nombre del grupo (opcional, por tooltip).
+  Widget _indicadorGrupo(BuildContext context, {required Color colorGrupo}) {
+    return Container(
+      width: 10,
+      height: 10,
+      decoration: BoxDecoration(
+        color: colorGrupo,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.9),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.15),
+            blurRadius: 3,
+            offset: const Offset(0, 1),
           ),
         ],
       ),
@@ -330,52 +352,89 @@ class _HabitacionTileState extends State<HabitacionTile> {
                   alignment: Alignment.center,
                   padding: const EdgeInsets.all(10),
                   clipBehavior: Clip.antiAlias,
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                      // Número de la habitación: protagonista visual.
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: catColor.withValues(alpha: 0.85),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              blurRadius: 8,
-                              color: catColor.withValues(alpha: 0.35),
-                              offset: const Offset(0, 3),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // Número de la habitación con indicador de grupo.
+                      // El círculo usa el color del estado operativo; si hay
+                      // grupo, se agrega un pequeño círculo de color del grupo
+                      // en la esquina superior derecha para distinguirla visualmente.
+                      Tooltip(
+                        message: hayGrupo
+                            ? 'Grupo: $nombreGrupo'
+                            : _ocupantesTooltip() ?? '',
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          alignment: Alignment.center,
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: catColor.withValues(alpha: 0.85),
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    blurRadius: 8,
+                                    color: catColor.withValues(alpha: 0.35),
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                widget.habitacion.numero,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
                             ),
+                            if (hayGrupo)
+                              Positioned(
+                                top: -2,
+                                right: -2,
+                                child: _indicadorGrupo(
+                                  context,
+                                  colorGrupo: colorGrupo,
+                                ),
+                              ),
                           ],
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          widget.habitacion.numero,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
                         ),
                       ),
                       const SizedBox(height: 10),
                       // Nombre del huésped / capacidad: texto principal.
                       Tooltip(
                         message: _ocupantesTooltip() ?? '',
-                        child: Text(
-                          _personasLabel(),
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: widget.reserva != null
-                                ? FontWeight.w700
-                                : FontWeight.w600,
-                            color: tinta,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Text(
+                              _personasLabel(),
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: widget.reserva != null
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                color: tinta,
+                              ),
+                            ),
+                            if (hayGrupo)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 4),
+                                child: _indicadorGrupo(
+                                  context,
+                                  colorGrupo: colorGrupo,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                       if (info.isNotEmpty) ...[
@@ -453,67 +512,11 @@ class _HabitacionTileState extends State<HabitacionTile> {
                             restantes: restantes,
                           ),
                         ),
-                      // Franja inferior con el color del grupo: nombre del
-                      // grupo (badge) y cantidad de ocupantes. Se pinta como
-                      // último hijo de la columna para no tapar el contenido
-                      // y con border-radius inferior para coincidir con las
-                      // esquinas de la tarjeta (recortado por clipBehavior).
-                      if (hayGrupo)
-                        Container(
-                          width: double.infinity,
-                          height: 28,
-                          margin: const EdgeInsets.only(top: 8),
-                          decoration: BoxDecoration(
-                            color: colorGrupo,
-                            borderRadius: const BorderRadius.vertical(
-                              bottom: Radius.circular(12),
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Tooltip(
-                            message: _ocupantesTooltip() ?? '',
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.people_outline,
-                                  size: 12,
-                                  color: Colors.white,
-                                ),
-                                const SizedBox(width: 4),
-                                Flexible(
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white
-                                          .withValues(alpha: 0.22),
-                                      borderRadius:
-                                          BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      nombreGrupo,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                    ],
                   ),
                 ),
-                // Chip de consumo POS (restaurante) en esquina superior derecha.
+              ),
+              // Chip de consumo POS (restaurante) en esquina superior derecha.
               if (widget.consumoPos)
                 Positioned(
                   top: 6,
