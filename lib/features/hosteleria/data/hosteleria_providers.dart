@@ -123,6 +123,35 @@ final grupoIdSeleccionadoProvider = StateProvider<int>((ref) => 0);
 /// Se usa al crear cuentas manuales asociadas al grupo.
 final grupoLiderIdProvider = StateProvider<int>((ref) => 0);
 
+/// IDs de habitaciones seleccionadas para check-in grupal.
+final habitacionesSeleccionadasGrupoProvider =
+    StateNotifierProvider<HabitacionesSeleccionadasGrupoNotifier, Set<int>>(
+  (ref) => HabitacionesSeleccionadasGrupoNotifier(),
+);
+
+/// Indica si el modo selección de grupos está activo en el grid.
+final modoSeleccionGrupoProvider = StateProvider<bool>((ref) => false);
+
+/// Notifier para seleccionar/deseleccionar habitaciones en el modo grupos.
+class HabitacionesSeleccionadasGrupoNotifier
+    extends StateNotifier<Set<int>> {
+  HabitacionesSeleccionadasGrupoNotifier() : super(const <int>{});
+
+  void toggle(int habitacionId) {
+    state = state.contains(habitacionId)
+        ? state.where((id) => id != habitacionId).toSet()
+        : {...state, habitacionId};
+  }
+
+  void seleccionarTodas(Iterable<int> ids) {
+    state = {...state, ...ids};
+  }
+
+  void limpiar() {
+    state = const <int>{};
+  }
+}
+
 /// Usuarios de recepción leídos desde SQLite local (modo pruebas sin Postgres).
 final hostelUsuariosSqliteProvider =
     FutureProvider.autoDispose<List<Usuario>>((ref) async {

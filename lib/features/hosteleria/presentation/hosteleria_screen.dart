@@ -20,6 +20,7 @@ import 'dialogs/habitacion_detalle_dialog.dart';
 import 'dialogs/cuenta_nueva_dialog.dart';
 import 'dialogs/cuentas_cliente_dialog.dart';
 import 'dialogs/checkin_reserva_dialog.dart';
+import 'dialogs/checkin_grupal_dialog.dart';
 import 'dialogs/hostel_cierre_turno_dialog.dart';
 import 'dialogs/hostel_reporte_generado_dialog.dart';
 import 'dialogs/nueva_reserva_dialog.dart';
@@ -68,6 +69,12 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
   /// Evita usar [ref] después de que el widget empiece a disponerse.
   /// Se marca true al inicio de [dispose], antes de cancelar timers.
   bool _disposed = false;
+
+  /// IDs de habitaciones seleccionadas para check-in grupal.
+  Set<int> _habitacionesSeleccionadas = const {};
+
+  /// Indica si el modo selección de grupos está activo en el grid.
+  bool _modoGruposActivo = false;
 
   @override
   void initState() {
@@ -486,6 +493,7 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
     required DateTime ancla,
     required HostelEstado? estadoActual,
   }) {
+    final scheme = Theme.of(context).colorScheme;
     final selector = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -512,6 +520,33 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
       label: const Text('Reservar'),
     );
 
+    final botonModoGrupos = FilledButton.icon(
+      key: const Key('btn_modo_grupos'),
+      onPressed: estadoActual == null
+          ? null
+          : () {
+              setState(() {
+                _modoGruposActivo = !_modoGruposActivo;
+                if (!_modoGruposActivo) {
+                  ref.read(habitacionesSeleccionadasGrupoProvider.notifier).limpiar();
+                }
+              });
+            },
+      icon: Icon(
+        _modoGruposActivo ? Icons.groups_2 : Icons.groups_2_outlined,
+        size: 18,
+      ),
+      label: Text(_modoGruposActivo ? 'Cancelar grupos' : 'Modo grupos'),
+      style: FilledButton.styleFrom(
+        backgroundColor: _modoGruposActivo
+            ? scheme.primary
+            : null,
+        foregroundColor: _modoGruposActivo
+            ? scheme.onPrimary
+            : null,
+      ),
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: LayoutBuilder(
@@ -526,6 +561,8 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
                     child: selector,
                   ),
                 ),
+                const SizedBox(width: 8),
+                botonModoGrupos,
                 const SizedBox(width: 8),
                 botonReservar,
               ],
@@ -559,6 +596,8 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
+                    botonModoGrupos,
+                    const SizedBox(width: 8),
                     botonReservar,
                   ],
                 ),
@@ -572,6 +611,8 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
             children: [
               selector,
               const SizedBox(width: 12),
+              botonModoGrupos,
+              const SizedBox(width: 8),
               Expanded(child: Center(child: resumen)),
               const SizedBox(width: 12),
               botonReservar,
@@ -586,20 +627,62 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
       BuildContext context, WidgetRef ref, HostelEstado estado) {
     final reservaDe = estado.reservasPorHabitacion;
     final consumoPos = ref.watch(hostelComandasPosProvider);
-    return HabitacionGrid(
-      habitaciones: estado.habitaciones,
-      reservasPorHabitacion: reservaDe,
-      onTap: (hab) =>
-          _abrirHabitacion(context, ref, hab, reserva: reservaDe[hab.id]),
-      onCambiarEstado: (c) => _cambiarEstadoHabitacion(context, ref, c),
-      onVerActivos: (numero) => _verActivos(context, ref, numero),
-      onMoverReserva: (reserva, destino) =>
-          _moverReserva(context, ref, reserva, destino),
-      deudaPorReserva: estado.deudaPorReserva,
-      saldoAFavorPorReserva: estado.saldoAFavorPorReserva,
-      pagoReservaPorReserva: estado.pagoReservaPorReserva,
-      habitacionesConConsumo:
-          consumoPos.maybeWhen(data: (s) => s, orElse: () => const <int>{}),
+    final seleccionadas = ref.watch(habitacionesSeleccionadasGrupoProvider);
+    final tieneSeleccion = seleccionadas.isNotEmpty && _modoGruposActivo;
+
+    return Column(
+      children: [
+        HabitacionGrid(
+          habitaciones: estado.habitaciones,
+          reservasPorHabitacion: reservaDe,
+          onTap: (hab) =>
+              _abrirHabitacion(context, ref, hab, reserva: reservaDe[hab.id]),
+          onCambiarEstado: (c) => _cambiarEstadoHabitacion(context, ref, c),
+          onVerActivos: (numero) => _verActivos(context, ref, numero),
+          onMoverReserva: (reserva, destino) =>
+              _moverReserva(context, ref, reserva, destino),
+          deudaPorReserva: estado.deudaPorReserva,
+          saldoAFavorPorReserva: estado.saldoAFavorPorReserva,
+          pagoReservaPorReserva: estado.pagoReservaPorReserva,
+          habitacionesConConsumo:
+              consumoPos.maybeWhen(data: (s) => s, orElse: () => const <int>{}),
+          habitacionesSeleccionadas: seleccionadas,
+          onSeleccionToggle: _modoGruposActivo
+              ? (id) => ref
+                  .read(habitacionesSeleccionadasGrupoProvider.notifier)
+                  .toggle(id)
+              : null,
+        ),
+        if (tieneSeleccion)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Text(
+                  '${seleccionadas.length} habitación'
+                      '${seleccionadas.length == 1 ? '' : 's'} seleccionada'
+                      '${seleccionadas.length == 1 ? '' : 's'}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const Spacer(),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    setState(() => _modoGruposActivo = false);
+                    ref.read(habitacionesSeleccionadasGrupoProvider.notifier).limpiar();
+                  },
+                  icon: const Icon(Icons.cancel, size: 18),
+                  label: const Text('Cancelar'),
+                ),
+                const SizedBox(width: 12),
+                FilledButton.icon(
+                  onPressed: () => _abrirCheckinGrupal(context, ref, seleccionadas),
+                  icon: const Icon(Icons.login, size: 18),
+                  label: const Text('Aceptar check-in'),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 
@@ -690,6 +773,49 @@ class _HosteleriaScreenState extends ConsumerState<HosteleriaScreen> {
     if (ok) {
       ref.invalidate(hostelReservasActivasProvider);
       ref.invalidate(hostelEstadoProvider);
+    }
+  }
+
+  /// Abre el diálogo de check-in grupal para las habitaciones seleccionadas.
+  /// Luego de registrar los huéspedes, se procede al pago grupal.
+  Future<void> _abrirCheckinGrupal(
+      BuildContext context, WidgetRef ref, Set<int> idsSeleccionadas) async {
+    final repo = ref.read(hosteleriaRepoProvider);
+    if (repo == null) return;
+
+    // Recopila habitaciones y reservas de las seleccionadas.
+    final habitaciones = ref.read(hostelEstadoProvider).valueOrNull;
+    if (habitaciones == null) return;
+    final listaHabitaciones = habitaciones.habitaciones
+        .where((h) => idsSeleccionadas.contains(h.id))
+        .toList();
+
+    final reservasPorHabitacion = <int, HostelReserva>{};
+    for (final h in listaHabitaciones) {
+      final r = habitaciones.reservasPorHabitacion[h.id];
+      if (r != null) reservasPorHabitacion[h.id] = r;
+    }
+
+    final resultado = await showDialog<bool>(
+      context: context,
+      builder: (_) => CheckinGrupalDialog(
+        repo: repo,
+        habitaciones: listaHabitaciones,
+        reservasPorHabitacion: reservasPorHabitacion,
+      ),
+    );
+
+    if (resultado == true && context.mounted) {
+      // Cerrar modo grupos y limpiar selección tras éxito.
+      setState(() {
+        _modoGruposActivo = false;
+        _habitacionesSeleccionadas = const {};
+      });
+      ref.read(habitacionesSeleccionadasGrupoProvider.notifier).limpiar();
+      _invalidar(ref);
+      _mensaje(context,
+          'Check-in grupal completado para ${listaHabitaciones.length} habitación'
+          '${listaHabitaciones.length == 1 ? '' : 's'}.');
     }
   }
 

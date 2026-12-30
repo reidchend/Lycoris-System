@@ -12,7 +12,7 @@ import 'habitacion_estado.dart';
 /// borde inferior del color del estado (3 px), avatar circular con el número
 /// de la habitación, hover con escala 1.05 y sombra sutil. Se conserva la
 /// regla de colores por estado de habitación y toda la información operativa
-/// (deuda, OP, sale hoy, personas, grupo, consumo POS).
+/// (deuda, saldo a favor, OP, sale hoy, personas, grupo, consumo POS).
 ///
 /// Mejoras visuales aplicadas:
 /// - Jerarquía clara: número de habitación → nombre/huésped → estado.
@@ -34,6 +34,8 @@ class HabitacionTile extends StatefulWidget {
     this.saldoAFavor,
     this.reservaPaga = false,
     this.consumoPos = false,
+    this.seleccionada = false,
+    this.onSeleccionToggle,
   });
 
   final Habitacion habitacion;
@@ -58,6 +60,12 @@ class HabitacionTile extends StatefulWidget {
   /// Hay una comanda POS abierta para esta habitación: el huésped está
   /// consumiendo en el restaurante.
   final bool consumoPos;
+
+  /// Si la habitación está seleccionada en el modo grupos.
+  final bool seleccionada;
+
+  /// Callback para alternar la selección de esta habitación en modo grupos.
+  final ValueChanged<int>? onSeleccionToggle;
 
   @override
   State<HabitacionTile> createState() => _HabitacionTileState();
@@ -299,6 +307,8 @@ class _HabitacionTileState extends State<HabitacionTile> {
 
     final catColor = color;
 
+    final modoSeleccion = widget.onSeleccionToggle != null;
+
     return MouseRegion(
       onEnter: (_) => _onEnter(true),
       onExit: (_) => _onEnter(false),
@@ -313,7 +323,9 @@ class _HabitacionTileState extends State<HabitacionTile> {
           child: Stack(
             children: [
               InkWell(
-                onTap: widget.onTap,
+                onTap: modoSeleccion
+                    ? () => widget.onSeleccionToggle!(widget.habitacion.id)
+                    : widget.onTap,
                 onSecondaryTap: widget.onVerActivos,
                 onLongPress: widget.onVerActivos,
                 borderRadius: BorderRadius.circular(12),
@@ -384,13 +396,36 @@ class _HabitacionTileState extends State<HabitacionTile> {
                                 ],
                               ),
                               alignment: Alignment.center,
-                              child: Text(
-                                widget.habitacion.numero,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Text(
+                                    widget.habitacion.numero,
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  if (widget.seleccionada)
+                                    Container(
+                                      width: 14,
+                                      height: 14,
+                                      decoration: BoxDecoration(
+                                        color: scheme.primary,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: Colors.white,
+                                          width: 2,
+                                        ),
+                                      ),
+                                      child: const Icon(
+                                        Icons.check,
+                                        size: 10,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
                             if (hayGrupo)

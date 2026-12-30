@@ -23,6 +23,8 @@ class HabitacionGrid extends StatefulWidget {
     this.saldoAFavorPorReserva = const {},
     this.pagoReservaPorReserva = const {},
     this.habitacionesConConsumo = const <int>{},
+    this.habitacionesSeleccionadas = const <int>{},
+    this.onSeleccionToggle,
   });
 
   final List<Habitacion> habitaciones;
@@ -50,6 +52,12 @@ class HabitacionGrid extends StatefulWidget {
   /// IDs de habitaciones con una comanda POS abierta (huésped consumiendo en
   /// el restaurante). Se muestra un icono en la tarjeta.
   final Set<int> habitacionesConConsumo;
+
+  /// IDs de habitaciones seleccionadas en modo grupos.
+  final Set<int> habitacionesSeleccionadas;
+
+  /// Callback para alternar la selección de una habitación en modo grupos.
+  final ValueChanged<int>? onSeleccionToggle;
 
   @override
   State<HabitacionGrid> createState() => _HabitacionGridState();
@@ -122,6 +130,10 @@ class _HabitacionGridState extends State<HabitacionGrid> {
           reserva == null ? null : widget.saldoAFavorPorReserva[reserva.id],
       reservaPaga: reservaPaga,
       consumoPos: widget.habitacionesConConsumo.contains(hab.id),
+      seleccionada: widget.habitacionesSeleccionadas.contains(hab.id),
+      onSeleccionToggle: widget.onSeleccionToggle != null
+          ? (id) => widget.onSeleccionToggle!(id)
+          : null,
     );
 
     final mover = widget.onMoverReserva;
