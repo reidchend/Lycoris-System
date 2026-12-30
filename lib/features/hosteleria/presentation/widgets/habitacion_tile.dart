@@ -209,8 +209,8 @@ class _HabitacionTileState extends State<HabitacionTile> {
     final esOscuro = Theme.of(context).brightness == Brightness.dark;
     final bg = color.withValues(alpha: esOscuro ? 0.18 : 0.12);
     return Container(
-      constraints: const BoxConstraints(minHeight: 22),
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      constraints: const BoxConstraints(minHeight: 18),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(10),
@@ -222,15 +222,15 @@ class _HabitacionTileState extends State<HabitacionTile> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 11, color: color),
-          const SizedBox(width: 5),
+          Icon(icon, size: 10, color: color),
+          const SizedBox(width: 4),
           Flexible(
             child: Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 9.5,
+                fontSize: 9,
                 fontWeight: FontWeight.w700,
                 color: esOscuro ? scheme.onSurface : color,
               ),
@@ -350,7 +350,7 @@ class _HabitacionTileState extends State<HabitacionTile> {
                     ],
                   ),
                   alignment: Alignment.center,
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(6),
                   clipBehavior: Clip.antiAlias,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -369,24 +369,17 @@ class _HabitacionTileState extends State<HabitacionTile> {
                           alignment: Alignment.center,
                           children: [
                             Container(
-                              width: 40,
-                              height: 40,
+                              width: 34,
+                              height: 34,
                               decoration: BoxDecoration(
                                 color: catColor.withValues(alpha: 0.85),
                                 shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    blurRadius: 8,
-                                    color: catColor.withValues(alpha: 0.35),
-                                    offset: const Offset(0, 3),
-                                  ),
-                                ],
                               ),
                               alignment: Alignment.center,
                               child: Text(
                                 widget.habitacion.numero,
                                 style: const TextStyle(
-                                  fontSize: 16,
+                                  fontSize: 14,
                                   fontWeight: FontWeight.w800,
                                   color: Colors.white,
                                 ),
@@ -404,7 +397,7 @@ class _HabitacionTileState extends State<HabitacionTile> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 6),
                       // Nombre del huésped / capacidad: texto principal.
                       Tooltip(
                         message: _ocupantesTooltip() ?? '',
@@ -419,7 +412,7 @@ class _HabitacionTileState extends State<HabitacionTile> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 13,
+                                fontSize: 12,
                                 fontWeight: widget.reserva != null
                                     ? FontWeight.w700
                                     : FontWeight.w600,
@@ -438,7 +431,7 @@ class _HabitacionTileState extends State<HabitacionTile> {
                         ),
                       ),
                       if (info.isNotEmpty) ...[
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 3),
                         Text(
                           info.toUpperCase(),
                           textAlign: TextAlign.center,
@@ -450,13 +443,13 @@ class _HabitacionTileState extends State<HabitacionTile> {
                           ),
                         ),
                       ],
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       // Chip de estado operativo (Disponible / Ocupada / OP /
                       // Reservada / Aseo / Mantenimiento).
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
+                          horizontal: 6,
+                          vertical: 2,
                         ),
                         decoration: BoxDecoration(
                           color: catColor.withValues(
@@ -476,7 +469,7 @@ class _HabitacionTileState extends State<HabitacionTile> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 8.5,
+                            fontSize: 8,
                             fontWeight: FontWeight.w800,
                             color: esOscuro
                                 ? scheme.onSurface
@@ -485,7 +478,7 @@ class _HabitacionTileState extends State<HabitacionTile> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       // Indicadores operativos agrupados en una sola fila.
                       if (_indicadores(
                             context,
@@ -499,8 +492,8 @@ class _HabitacionTileState extends State<HabitacionTile> {
                           ).isNotEmpty)
                         Wrap(
                           alignment: WrapAlignment.center,
-                          spacing: 6,
-                          runSpacing: 4,
+                          spacing: 4,
+                          runSpacing: 2,
                           children: _indicadores(
                             context,
                             visual: visual,
