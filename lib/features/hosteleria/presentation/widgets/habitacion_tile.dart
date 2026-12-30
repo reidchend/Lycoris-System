@@ -352,10 +352,11 @@ class _HabitacionTileState extends State<HabitacionTile> {
                   alignment: Alignment.center,
                   padding: const EdgeInsets.all(10),
                   clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
                       // Número de la habitación con indicador de grupo.
                       // El círculo usa el color del estado operativo; si hay
                       // grupo, se agrega un pequeño círculo de color del grupo
@@ -513,6 +514,7 @@ class _HabitacionTileState extends State<HabitacionTile> {
                           ),
                         ),
                     ],
+                  ),
                   ),
                 ),
               ),
