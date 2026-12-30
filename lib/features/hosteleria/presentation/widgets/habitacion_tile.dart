@@ -330,10 +330,11 @@ class _HabitacionTileState extends State<HabitacionTile> {
                   alignment: Alignment.center,
                   padding: const EdgeInsets.all(10),
                   clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
                       // Número de la habitación: protagonista visual.
                       Container(
                         width: 40,
@@ -507,11 +508,12 @@ class _HabitacionTileState extends State<HabitacionTile> {
                             ),
                           ),
                         ),
-                    ],
+                      ],
+                    ),
+                  ),
                   ),
                 ),
-              ),
-              // Chip de consumo POS (restaurante) en esquina superior derecha.
+                // Chip de consumo POS (restaurante) en esquina superior derecha.
               if (widget.consumoPos)
                 Positioned(
                   top: 6,
