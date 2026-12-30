@@ -19,6 +19,72 @@ Rules:
 - No ejecutar los DDL por cuenta propia a menos que el usuario lo pida explícitamente.
 - Al confirmar que un pendiente se ejecutó, borrar su casilla del archivo; si el archivo queda sin pendientes, borrar el archivo.
 
+## Herramientas de desarrollo (servidores MCP)
+
+**Regla obligatoria para estaciones de trabajo:** instalar y conectar los servidores MCP de OpenCode para que el agente tenga contexto de GitHub y del historial de chats.
+
+### 1. Servidor GitHub MCP (remoto)
+
+Agregar a `~/.config/opencode/opencode.jsonc`:
+
+```json
+{
+  "mcp": {
+    "github": {
+      "type": "remote",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "enabled": true,
+      "oauth": false,
+      "headers": {
+        "Authorization": "Bearer {env:GITHUB_PERSONAL_ACCESS_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+Definir `GITHUB_PERSONAL_ACCESS_TOKEN` (scope `repo`) en el entorno antes de iniciar OpenCode.
+
+### 2. Servidor Beehaus MCP (local, historial de chats)
+
+Instalar una vez por estación:
+
+```bash
+uv tool install beehaus
+beehaus setup
+beehaus add /home/shinigam1/control-entradas-salidas
+beehaus add ~/.config/opencode
+beehaus add ~/.claude
+```
+
+Agregar a `~/.config/opencode/opencode.jsonc` (junto a `github`):
+
+```json
+{
+  "mcp": {
+    "beehaus": {
+      "type": "local",
+      "command": [
+        "/home/shinigam1/.local/share/uv/tools/beehaus/bin/beehaus",
+        "serve"
+      ],
+      "enabled": true
+    }
+  }
+}
+```
+
+Verificar en cada terminal:
+
+```bash
+opencode mcp list
+# debe mostrar github y beehaus conectados
+```
+
+### Instrucciones cargadas por defecto
+
+OpenCode carga como instrucciones permanentes: `AGENTS.md`, `versions.json` y `PENDIENTES_PRODUCCION.md`.
+
 ## Estilo de codificación modular (separación de responsabilidades)
 
 **Regla obligatoria:** Dividir el código por responsabilidad en archivos separados. No crear archivos "todo en uno" de cientos de líneas.
