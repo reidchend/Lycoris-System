@@ -308,8 +308,21 @@ class _CheckinGrupalDialogState extends State<CheckinGrupalDialog> {
     }
   }
 
-  void _aplicarIngreso(DateTime ingreso) {
-    _ingreso = ingreso;
+  void _aplicarIngreso(DateTime fecha) {
+    // showDatePicker devuelve medianoche. Si se usara tal cual, toda llegada
+    // caería en la franja de madrugada (00:00-05:59) y la regla del
+    // repositorio descartaría la fecha de salida seleccionada (fuerza las
+    // 12:00 del mismo día). Se conserva la hora real del día para que la
+    // regla evalúe la hora efectiva de la llegada.
+    final anterior = _ingreso;
+    _ingreso = DateTime(
+      fecha.year,
+      fecha.month,
+      fecha.day,
+      anterior.hour,
+      anterior.minute,
+      anterior.second,
+    );
     _entradaAnticipada = true;
     _excepcionAnticipada = false;
     if (_calculoSalida.esMadrugada) _noches = 1;
@@ -779,49 +792,67 @@ class _CheckinGrupalDialogState extends State<CheckinGrupalDialog> {
                         },
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _FechaCampo(
-                        label: 'Salida',
-                        fecha: _salida,
-                        onTap: () async {
-                          final d = await showDatePicker(
-                            context: context,
-                            initialDate: _salida,
-                            firstDate: _ingreso,
-                            lastDate: DateTime.now()
-                                .add(const Duration(days: 365)),
-                          );
-                          if (d == null) return;
-                          setState(() {
-                            _salida = anclarSalidaMediodia(d);
-                            final diff = diaDe(_salida)
-                                .difference(diaDe(_ingreso))
-                                .inDays;
-                            _noches = diff < 1 ? 1 : diff;
-                          });
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      width: 90,
-                      child: TextFormField(
-                        initialValue: '$_noches',
-                        decoration: const InputDecoration(labelText: 'Noches'),
-                        keyboardType: TextInputType.number,
-                        onChanged: (v) {
-                          final n = int.tryParse(v.trim());
-                          if (n == null || n < 1) return;
-                          setState(() {
-                            _noches = n;
-                            _syncSalidaDesdeNoches();
-                          });
-                        },
-                      ),
-                    ),
-                  ],
-                ),
+                     const SizedBox(width: 8),
+                     Expanded(
+                       child: _FechaCampo(
+                         label: 'Salida',
+                         fecha: _salida,
+                         habilitado: !_calculoSalida.esMadrugada,
+                         onTap: () async {
+                           final d = await showDatePicker(
+                             context: context,
+                             initialDate: _salida,
+                             firstDate: _ingreso,
+                             lastDate: DateTime.now()
+                                 .add(const Duration(days: 365)),
+                           );
+                           if (d == null) return;
+                           setState(() {
+                             _salida = anclarSalidaMediodia(d);
+                             final diff = diaDe(_salida)
+                                 .difference(diaDe(_ingreso))
+                                 .inDays;
+                             _noches = diff < 1 ? 1 : diff;
+                           });
+                         },
+                       ),
+                     ),
+                     const SizedBox(width: 8),
+                     SizedBox(
+                       width: 90,
+                       child: TextFormField(
+                         // Se reconstruye cuando cambian las noches o la
+                         // modalidad de madrugada para mostrar el valor
+                         // vigente (initialValue no se actualiza solo).
+                         key: ValueKey('noches-$_noches-${_modalidad == ModalidadEstancia.noche && _calculoSalida.esMadrugada}'),
+                         initialValue: '$_noches',
+                         enabled: !_calculoSalida.esMadrugada,
+                         decoration: const InputDecoration(labelText: 'Noches'),
+                         keyboardType: TextInputType.number,
+                         onChanged: (v) {
+                           final n = int.tryParse(v.trim());
+                           if (n == null || n < 1) return;
+                           setState(() {
+                             _noches = n;
+                             _syncSalidaDesdeNoches();
+                           });
+                         },
+                       ),
+                     ),
+                   ],
+                 ),
+                 if (_calculoSalida.esMadrugada) ...[
+                   const SizedBox(height: 8),
+                   Text(
+                     'Llegada de madrugada (antes de las 06:00): la salida es '
+                     'a las 12:00 del mismo día por regla de la posada y se '
+                     'cobra una noche, sin entrada anticipada.',
+                     style: TextStyle(
+                       fontSize: 11.5,
+                       color: scheme.onSurfaceVariant,
+                     ),
+                   ),
+                 ],
                 const SizedBox(height: 10),
                 CheckboxListTile(
                   dense: true,
@@ -1170,11 +1201,15 @@ class _FechaCampo extends StatelessWidget {
     required this.label,
     required this.fecha,
     required this.onTap,
+    this.habilitado = true,
   });
 
   final String label;
   final DateTime fecha;
   final VoidCallback onTap;
+
+  /// `false` desactiva la edición (campo fijado por regla de negocio).
+  final bool habilitado;
 
   @override
   Widget build(BuildContext context) {
@@ -1182,16 +1217,27 @@ class _FechaCampo extends StatelessWidget {
     final texto = '${fecha.day.toString().padLeft(2, '0')}/'
         '${fecha.month.toString().padLeft(2, '0')}/'
         '${fecha.year}';
+    final contenido = InputDecorator(
+      decoration: InputDecoration(
+        labelText: label,
+        suffixIcon: Icon(
+          Icons.calendar_today,
+          size: 16,
+          color: habilitado ? null : scheme.onSurfaceVariant,
+        ),
+      ),
+      child: Text(
+        texto,
+        style: TextStyle(
+          color: habilitado ? scheme.onSurface : scheme.onSurfaceVariant,
+        ),
+      ),
+    );
+    if (!habilitado) return contenido;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: label,
-          suffixIcon: const Icon(Icons.calendar_today, size: 16),
-        ),
-        child: Text(texto, style: TextStyle(color: scheme.onSurface)),
-      ),
+      child: contenido,
     );
   }
 }
