@@ -85,7 +85,7 @@ class _HabitacionGridState extends State<HabitacionGrid> {
     // "por pagar", la deuda y la ocupación, y la última fila desbordaba.
     // Además se escala con el tamaño de texto del sistema para no recortar.
     final escalaTexto = MediaQuery.textScalerOf(context).scale(1);
-    final altoTarjeta = (168.0 * escalaTexto).clamp(168.0, 340.0);
+    final altoTarjeta = (190.0 * escalaTexto).clamp(190.0, 340.0);
     return GridView.builder(
       padding: const EdgeInsets.all(16),
       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
