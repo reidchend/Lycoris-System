@@ -13,6 +13,14 @@ import 'habitacion_estado.dart';
 /// de la habitación, hover con escala 1.05 y sombra sutil. Se conserva la
 /// regla de colores por estado de habitación y toda la información operativa
 /// (deuda, OP, sale hoy, personas, grupo, consumo POS).
+///
+/// Mejoras visuales aplicadas:
+/// - Jerarquía clara: número de habitación → nombre/huésped → estado.
+/// - Indicadores (deuda, saldo a favor, OP, sale hoy, vencida, colchón,
+///   consumo POS) como chips agrupados en lugar de filas apiladas.
+/// - Colores del tema (`appColor`, `colorScheme`) en vez de colores
+///   hardcodeados; legible en tema claro y oscuro.
+/// - Chip de estado en esquina superior derecha de la tarjeta.
 class HabitacionTile extends StatefulWidget {
   const HabitacionTile({
     super.key,
@@ -115,6 +123,127 @@ class _HabitacionTileState extends State<HabitacionTile> {
     return salida.isBefore(hoy);
   }
 
+  /// Construye los chips de indicadores operativos (deuda, saldo, OP, etc.).
+  /// Devuelve una lista de widgets ya envueltos en SizedBox para espaciado.
+  List<Widget> _indicadores(BuildContext context, {
+    required EstadoVisualHabitacion visual,
+    required bool tieneDeuda,
+    required bool estadiaVencida,
+    required Color colorFavor,
+    required Color colorVencida,
+    required Color colorDeuda,
+    required int? restantes,
+  }) {
+    final tinta = Theme.of(context).colorScheme.onSurfaceVariant;
+    final chips = <Widget>[];
+
+    if (widget.reservaPaga) {
+      chips.add(_chipEstado(
+        context,
+        icon: Icons.check_circle,
+        label: 'Reserva paga',
+        color: colorFavor,
+      ));
+    }
+    if (tieneDeuda) {
+      chips.add(_chipEstado(
+        context,
+        icon: Icons.receipt_long_outlined,
+        label: formatoMoneda(widget.deudaPendiente!),
+        color: colorDeuda,
+      ));
+    }
+    if (widget.saldoAFavor != null) {
+      chips.add(_chipEstado(
+        context,
+        icon: Icons.account_balance_wallet_outlined,
+        label: formatoMoneda(widget.saldoAFavor!),
+        color: colorFavor,
+      ));
+    }
+    if (estadiaVencida) {
+      chips.add(_chipEstado(
+        context,
+        icon: Icons.error_outline,
+        label: 'Estadía vencida',
+        color: colorVencida,
+      ));
+    } else if (_esDiaDeSalida()) {
+      chips.add(_chipEstado(
+        context,
+        icon: Icons.logout,
+        label: 'Sale hoy',
+        color: appColor(context, 'info'),
+      ));
+    }
+    if (widget.reserva?.colchonAdicional == true) {
+      chips.add(_chipEstado(
+        context,
+        icon: Icons.bed,
+        label: 'Colchón adicional',
+        color: appColor(context, 'warning'),
+      ));
+    }
+    if (restantes != null) {
+      chips.add(_chipEstado(
+        context,
+        icon: Icons.timer,
+        label: restantes < 0 ? 'OP vencida' : 'OP · $restantes min',
+        color: restantes < 0 ? colorVencida : visual.color,
+      ));
+    }
+
+    return chips.map((w) => Padding(
+      padding: const EdgeInsets.only(right: 6, bottom: 4),
+      child: w,
+    )).toList();
+  }
+
+  /// Chip pequeño y redondeado para un indicador operativo.
+  Widget _chipEstado(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required Color color,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final esOscuro = Theme.of(context).brightness == Brightness.dark;
+    final bg = color.withValues(
+      alpha: esOscuro ? 0.18 : 0.12,
+    );
+    return Container(
+      constraints: const BoxConstraints(minHeight: 22),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: color.withValues(alpha: esOscuro ? 0.55 : 0.45),
+          width: 1,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: color),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+                color: esOscuro ? scheme.onSurface : color,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -200,314 +329,199 @@ class _HabitacionTileState extends State<HabitacionTile> {
                   ),
                   alignment: Alignment.center,
                   padding: const EdgeInsets.all(10),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Número de la habitación (discreto; el color del borde
-                        // ya comunica el estado operativo).
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // Número de la habitación: protagonista visual.
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: catColor.withValues(alpha: 0.85),
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              blurRadius: 8,
+                              color: catColor.withValues(alpha: 0.35),
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          widget.habitacion.numero,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      // Nombre del huésped / capacidad: texto principal.
+                      Tooltip(
+                        message: _ocupantesTooltip() ?? '',
+                        child: Text(
+                          _personasLabel(),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: widget.reserva != null
+                                ? FontWeight.w700
+                                : FontWeight.w600,
+                            color: tinta,
+                          ),
+                        ),
+                      ),
+                      if (info.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          info.toUpperCase(),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 9,
+                            color: tintaSuave,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      // Chip de estado operativo (Disponible / Ocupada / OP /
+                      // Reservada / Aseo / Mantenimiento).
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: catColor.withValues(
+                            alpha: esOscuro ? 0.22 : 0.14,
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: catColor.withValues(
+                              alpha: esOscuro ? 0.5 : 0.4,
+                            ),
+                            width: 1,
+                          ),
+                        ),
+                        child: Text(
+                          visual.label.toUpperCase(),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w800,
+                            color: esOscuro
+                                ? scheme.onSurface
+                                : catColor,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      // Indicadores operativos agrupados en una sola fila.
+                      if (_indicadores(
+                            context,
+                            visual: visual,
+                            tieneDeuda: tieneDeuda,
+                            estadiaVencida: estadiaVencida,
+                            colorFavor: colorFavor,
+                            colorVencida: colorVencida,
+                            colorDeuda: colorDeuda,
+                            restantes: restantes,
+                          ).isNotEmpty)
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: _indicadores(
+                            context,
+                            visual: visual,
+                            tieneDeuda: tieneDeuda,
+                            estadiaVencida: estadiaVencida,
+                            colorFavor: colorFavor,
+                            colorVencida: colorVencida,
+                            colorDeuda: colorDeuda,
+                            restantes: restantes,
+                          ),
+                        ),
+                      // Franja inferior con el color del grupo: nombre del
+                      // grupo (badge) y cantidad de ocupantes. Se pinta como
+                      // último hijo de la columna para no tapar el contenido
+                      // y con border-radius inferior para coincidir con las
+                      // esquinas de la tarjeta (recortado por clipBehavior).
+                      if (hayGrupo)
                         Container(
-                          width: 34,
-                          height: 34,
+                          width: double.infinity,
+                          height: 28,
+                          margin: const EdgeInsets.only(top: 8),
                           decoration: BoxDecoration(
-                            color: catColor.withValues(alpha: 0.75),
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                blurRadius: 6,
-                                color: catColor.withValues(alpha: 0.30),
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
+                            color: colorGrupo,
+                            borderRadius: const BorderRadius.vertical(
+                              bottom: Radius.circular(12),
+                            ),
                           ),
                           alignment: Alignment.center,
-                          child: Text(
-                            widget.habitacion.numero,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        // Nombre del huésped / estado libre: protagonista de la
-                        // tarjeta (el color del borde ya indica el estado).
-                        Tooltip(
-                          message: _ocupantesTooltip() ?? '',
-                          child: Text(
-                            _personasLabel(),
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: widget.reserva != null
-                                  ? FontWeight.w700
-                                  : FontWeight.w600,
-                              color: tinta,
-                            ),
-                          ),
-                        ),
-                        if (info.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            info.toUpperCase(),
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 9,
-                              color: tintaSuave,
-                            ),
-                          ),
-                        ],
-                        if (widget.reservaPaga) ...[
-                          const SizedBox(height: 5),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.green.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                  color: Colors.green.withValues(alpha: 0.45)),
-                            ),
+                          child: Tooltip(
+                            message: _ocupantesTooltip() ?? '',
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.check_circle,
-                                    size: 11, color: colorFavor),
-                                const SizedBox(width: 3),
+                                const Icon(
+                                  Icons.people_outline,
+                                  size: 12,
+                                  color: Colors.white,
+                                ),
+                                const SizedBox(width: 4),
                                 Flexible(
-                                  child: Text(
-                                    'Reserva paga',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                      color: colorFavor,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white
+                                          .withValues(alpha: 0.22),
+                                      borderRadius:
+                                          BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      nombreGrupo,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                        ],
-                        if (widget.deudaPendiente != null) ...[
-                          const SizedBox(height: 5),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.receipt_long_outlined,
-                                  size: 12, color: scheme.error),
-                              const SizedBox(width: 3),
-                              Flexible(
-                                child: Text(
-                                  formatoMoneda(widget.deudaPendiente!),
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.redAccent,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                        if (widget.saldoAFavor != null) ...[
-                          const SizedBox(height: 5),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.account_balance_wallet_outlined,
-                                  size: 12, color: colorFavor),
-                              const SizedBox(width: 3),
-                              Flexible(
-                                child: Text(
-                                  formatoMoneda(widget.saldoAFavor!),
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.green,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                        if (_estadiaVencida()) ...[
-                          const SizedBox(height: 5),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.error_outline,
-                                  size: 12, color: scheme.error),
-                              const SizedBox(width: 3),
-                              Flexible(
-                                child: Text(
-                                  'Estadía vencida',
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: scheme.error,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ] else if (_esDiaDeSalida()) ...[
-                          const SizedBox(height: 5),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.logout,
-                                  size: 12, color: appColor(context, 'info')),
-                              const SizedBox(width: 3),
-                              Flexible(
-                                child: Text(
-                                  'Sale hoy',
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                    color: appColor(context, 'info'),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                        if (widget.reserva?.colchonAdicional == true) ...[
-                          const SizedBox(height: 5),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.bed,
-                                  size: 12,
-                                  color: appColor(context, 'warning')),
-                              const SizedBox(width: 3),
-                              Flexible(
-                                child: Text(
-                                  'Colchón adicional',
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                    color: appColor(context, 'warning'),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                        if (restantes != null) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            restantes < 0
-                                ? 'OP vencida'
-                                : 'OP · $restantes min',
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w600,
-                              color: restantes < 0 ? scheme.error : catColor,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
                 ),
               ),
-              // Franja inferior de borde a borde con el color del grupo:
-              // nombre del cliente a la izquierda y etiqueta del grupo a la
-              // derecha. Sin grupo no se muestra.
-              if (hayGrupo)
-                Positioned(
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  child: Container(
-                    height: 28,
-                    color: colorGrupo,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Tooltip(
-                      message: _ocupantesTooltip() ?? '',
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.people_outline,
-                            size: 12,
-                            color: Colors.white,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              _personasLabel(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.25),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                nombreGrupo,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              // Indicador de consumo POS (restaurante).
+              // Chip de consumo POS (restaurante) en esquina superior derecha.
               if (widget.consumoPos)
                 Positioned(
-                  top: 8,
-                  right: 8,
+                  top: 6,
+                  right: 6,
                   child: Tooltip(
                     message:
                         'El huésped está consumiendo en el restaurante (POS)',
                     child: Container(
-                      width: 20,
-                      height: 20,
+                      width: 22,
+                      height: 22,
                       decoration: BoxDecoration(
                         color: const Color(0xFF00695C),
                         borderRadius: BorderRadius.circular(6),
@@ -522,8 +536,8 @@ class _HabitacionTileState extends State<HabitacionTile> {
                 ),
               // Menú para cambiar el estado de la habitación.
               Positioned(
-                top: 8,
-                right: 32,
+                top: 6,
+                right: 34,
                 child: PopupMenuButton<String>(
                   tooltip: 'Cambiar estado de la habitación',
                   icon: const Icon(Icons.more_vert, size: 20),
